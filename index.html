@@ -1306,18 +1306,18 @@ scene.add(fillLight);
 
 /* MATERIALS */
 
-const aluminum=new THREE.MeshPhysicalMaterial({
-  color:0x9aa8b8,
-  metalness:.92,
-  roughness:.24,
-  clearcoat:.85,
-  clearcoatRoughness:.20
+const aluminum = new THREE.MeshPhysicalMaterial({
+  color: 0x15385d,
+  metalness: 0.97,
+  roughness: 0.19,
+  clearcoat: 1,
+  clearcoatRoughness: 0.12
 });
 
-const darkMetal=new THREE.MeshStandardMaterial({
-  color:0x101722,
-  metalness:.8,
-  roughness:.28
+const darkMetal = new THREE.MeshStandardMaterial({
+  color: 0x0a2038,
+  metalness: 0.94,
+  roughness: 0.22
 });
 
 const black=new THREE.MeshStandardMaterial({
@@ -1519,9 +1519,9 @@ const BP_mainChassis = BP_createBeveledPlate(
 
 const BP_underbodyMaterial =
   new THREE.MeshStandardMaterial({
-    color: 0x182333,
-    metalness: 0.86,
-    roughness: 0.30
+    color: 0x07182a,
+    metalness: 0.92,
+    roughness: 0.25
   });
 
 BP_createBeveledPlate(
@@ -1546,18 +1546,18 @@ BP_createBeveledPlate(
 
 const BP_bodyTrimMaterial =
   new THREE.MeshStandardMaterial({
-    color: 0x111b29,
-    metalness: 0.88,
-    roughness: 0.24
+    color: 0x102b49,
+    metalness: 0.96,
+    roughness: 0.20
   });
 
 const BP_blueEdgeMaterial =
   new THREE.MeshStandardMaterial({
-    color: 0x087cff,
-    metalness: 0.45,
-    roughness: 0.22,
-    emissive: 0x087cff,
-    emissiveIntensity: 1.35
+    color: 0x075ca8,
+    metalness: 0.72,
+    roughness: 0.25,
+    emissive: 0x063d78,
+    emissiveIntensity: 0.55
   });
 
 const BP_silverTrimMaterial =
@@ -1585,6 +1585,7 @@ BP_deckTrim.position.set(0, 0.123, 0);
 BP_deckTrim.name = "BP_Premium_Deck_Trim";
 
 laptop.add(BP_deckTrim);
+BP_deckTrim.visible = false;
 
 
 /* ---------------------------------------------------------
@@ -1779,11 +1780,15 @@ const BP_keyboardMaterial =
   new THREE.MeshStandardMaterial({
     map: BP_keyboardTexture,
     color: 0xffffff,
-    metalness: 0.12,
-    roughness: 0.3,
+    metalness: 0.20,
+    roughness: 0.27,
     emissive: 0x07182a,
-    emissiveIntensity: 0.13,
-    side: THREE.DoubleSide
+    emissiveIntensity: 0.10,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1
   });
 
 const BP_keyboardSurface =
@@ -2163,14 +2168,42 @@ function BP_drawKeyboard() {
 
   BP_keyboardHits = [];
 
+  // Transparent rounded canvas surface.
+  ctx.clearRect(0, 0, BP_KW, BP_KH);
+  ctx.save();
+
+  BP_roundRect(
+    ctx,
+    8,
+    8,
+    BP_KW - 16,
+    BP_KH - 16,
+    42
+  );
+  ctx.clip();
+
+  // Dark blue brushed-steel deck finish.
   const bg = ctx.createLinearGradient(
     0, 0, 0, BP_KH
   );
 
-  bg.addColorStop(0, "#0b1725");
-  bg.addColorStop(1, "#101f30");
+  bg.addColorStop(0, "#142d49");
+  bg.addColorStop(0.48, "#0b2037");
+  bg.addColorStop(1, "#07182b");
 
   ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, BP_KW, BP_KH);
+
+  // Soft metallic reflection.
+  const sheen = ctx.createLinearGradient(
+    0, 0, BP_KW, BP_KH
+  );
+
+  sheen.addColorStop(0, "rgba(100,170,230,0.10)");
+  sheen.addColorStop(0.35, "rgba(70,130,190,0.025)");
+  sheen.addColorStop(1, "rgba(0,0,0,0.12)");
+
+  ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, BP_KW, BP_KH);
 
   BP_drawTabs(ctx);
@@ -2288,6 +2321,8 @@ function BP_drawKeyboard() {
 
   }
 
+  ctx.restore();
+
   BP_keyboardTexture.needsUpdate = true;
 
 }
@@ -2315,11 +2350,88 @@ laptop.add(lid);
 lid.position.set(0,.19,-1.75);
 
 
+
+/* BP_DARK_BLUE_STEEL_V3 — ROUNDED DISPLAY HELPERS */
+
+function BP_createRoundedLidShell(
+  parent, width, height, radius, thickness,
+  material, x, y, z
+) {
+  const shape = BP_createRoundedShape(
+    width, height, radius
+  );
+
+  const geometry = new THREE.ExtrudeGeometry(
+    shape,
+    {
+      depth: thickness,
+      steps: 1,
+      bevelEnabled: true,
+      bevelSegments: 5,
+      bevelSize: 0.018,
+      bevelThickness: 0.012,
+      curveSegments: 16
+    }
+  );
+
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = "BP_Rounded_Display_Shell";
+  parent.add(mesh);
+
+  return mesh;
+}
+
+function BP_createRoundedLidFace(
+  parent, width, height, radius,
+  material, x, y, z
+) {
+  const shape = BP_createRoundedShape(
+    width, height, radius
+  );
+
+  const geometry = new THREE.ShapeGeometry(
+    shape, 16
+  );
+
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.name = "BP_Rounded_Display_Face";
+  parent.add(mesh);
+
+  return mesh;
+}
+
+/* END BP_DARK_BLUE_STEEL_V3 HELPERS */
+
+
 /* SCREEN SHELL */
 
-box(lid,5.9,3.72,.16,aluminum,0,1.86,0);
-box(lid,5.72,3.54,.035,black,0,1.86,.095);
-box(lid,5.57,3.39,.025,glass,0,1.86,.12);
+// Rounded Dell XPS 13-inspired display frame.
+BP_createRoundedLidShell(
+  lid,
+  5.9, 3.72, 0.20, 0.16,
+  aluminum,
+  0, 1.86, -0.08
+);
+
+// Black inner bezel.
+BP_createRoundedLidFace(
+  lid,
+  5.72, 3.54, 0.16,
+  black,
+  0, 1.86, 0.095
+);
+
+// Display glass.
+BP_createRoundedLidFace(
+  lid,
+  5.57, 3.45, 0.14,
+  glass,
+  0, 1.86, 0.12
+);
 
 
 /* CAMERA */
