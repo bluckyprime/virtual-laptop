@@ -1568,6 +1568,64 @@ const BP_silverTrimMaterial =
   });
 
 
+
+/* =========================================================
+   BP_SOLID_OPAQUE_BODY_V1
+   Force all structural laptop body materials to be solid.
+   Screen glass and digital keyboard are intentionally excluded.
+   ========================================================= */
+
+function BP_makeBodyMaterialOpaque(material, label) {
+
+  if (!material) {
+    throw new Error("Missing body material: " + label);
+  }
+
+  material.transparent = false;
+  material.opacity = 1;
+  material.depthWrite = true;
+  material.depthTest = true;
+  material.side = THREE.DoubleSide;
+
+  material.alphaTest = 0;
+  material.needsUpdate = true;
+
+  console.log("Solid body material:", label);
+}
+
+// Main chassis and aluminium lid.
+BP_makeBodyMaterialOpaque(aluminum, "aluminum");
+
+// Hinge barrels and dark metal parts.
+BP_makeBodyMaterialOpaque(darkMetal, "darkMetal");
+
+// Bottom structural shell.
+BP_makeBodyMaterialOpaque(
+  BP_underbodyMaterial,
+  "underbody"
+);
+
+// Body trim.
+BP_makeBodyMaterialOpaque(
+  BP_bodyTrimMaterial,
+  "bodyTrim"
+);
+
+// Side and edge structural accents.
+BP_makeBodyMaterialOpaque(
+  BP_blueEdgeMaterial,
+  "blueEdge"
+);
+
+// Metallic trim.
+BP_makeBodyMaterialOpaque(
+  BP_silverTrimMaterial,
+  "silverTrim"
+);
+
+// BP_SOLID_OPAQUE_BODY_V1 END
+
+
 // Dark precision border around digital deck.
 const BP_deckShape = BP_createRoundedShape(
   5.76,
