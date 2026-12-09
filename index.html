@@ -1306,11 +1306,11 @@ scene.add(fillLight);
 /* MATERIALS */
 
 const aluminum=new THREE.MeshPhysicalMaterial({
-  color:0x252d3a,
-  metalness:.88,
-  roughness:.25,
-  clearcoat:.65,
-  clearcoatRoughness:.25
+  color:0x9aa8b8,
+  metalness:.92,
+  roughness:.24,
+  clearcoat:.85,
+  clearcoatRoughness:.20
 });
 
 const darkMetal=new THREE.MeshStandardMaterial({
@@ -1377,44 +1377,9 @@ function box(parent,w,h,d,mat,x,y,z){
    BODY MATERIALS
    --------------------------------------------------------- */
 
-// Premium silver aluminum.
-const aluminum = new THREE.MeshPhysicalMaterial({
-  color: 0x9aa8b8,
-  metalness: 0.92,
-  roughness: 0.24,
-  clearcoat: 0.85,
-  clearcoatRoughness: 0.20
-});
-
-// Dark graphite inner deck and structural metal.
-const darkMetal = new THREE.MeshStandardMaterial({
-  color: 0x101722,
-  metalness: 0.86,
-  roughness: 0.25
-});
-
-// Deep black details.
-const black = new THREE.MeshStandardMaterial({
-  color: 0x03070d,
-  metalness: 0.42,
-  roughness: 0.24
-});
-
-// Existing digital keyboard material.
-const keyMaterial = new THREE.MeshStandardMaterial({
-  color: 0x101a28,
-  metalness: 0.42,
-  roughness: 0.38
-});
-
-// Screen glass.
-const glass = new THREE.MeshPhysicalMaterial({
-  color: 0x08121e,
-  metalness: 0.18,
-  roughness: 0.12,
-  clearcoat: 1,
-  clearcoatRoughness: 0.05
-});
+// Reuse the original scene materials declared above.
+// The original aluminum material has been updated to silver.
+// darkMetal, black, keyMaterial and glass remain unchanged.
 
 
 /* ---------------------------------------------------------
