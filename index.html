@@ -1360,25 +1360,224 @@ function box(parent,w,h,d,mat,x,y,z){
 }
 
 
-/* BASE BODY */
 
-box(laptop,5.9,.20,3.8,aluminum,0,0,0);
-box(laptop,5.72,.035,3.62,darkMetal,0,.115,0);
-
-
-/* FRONT LIP */
-
-box(laptop,5.55,.045,.09,aluminum,0,.10,1.83);
-
-
-/* BP_BODY_KEYBOARD_DESIGN_V2_START */
+/* =========================================================
+   BLUCKY PRIME — PREMIUM UNIBODY CHASSIS V1
+   Rounded aluminum shell with precision bevels
+   ========================================================= */
 
 /*
-  Premium reference-inspired laptop body.
-  The existing laptop dimensions and camera remain unchanged.
+  Main dimensions are intentionally preserved.
+  Keyboard, screen, hinge and interaction systems remain
+  in their original positions.
 */
 
-// Dark graphite deck trim.
+
+/* ---------------------------------------------------------
+   BODY MATERIALS
+   --------------------------------------------------------- */
+
+// Premium silver aluminum.
+const aluminum = new THREE.MeshPhysicalMaterial({
+  color: 0x9aa8b8,
+  metalness: 0.92,
+  roughness: 0.24,
+  clearcoat: 0.85,
+  clearcoatRoughness: 0.20
+});
+
+// Dark graphite inner deck and structural metal.
+const darkMetal = new THREE.MeshStandardMaterial({
+  color: 0x101722,
+  metalness: 0.86,
+  roughness: 0.25
+});
+
+// Deep black details.
+const black = new THREE.MeshStandardMaterial({
+  color: 0x03070d,
+  metalness: 0.42,
+  roughness: 0.24
+});
+
+// Existing digital keyboard material.
+const keyMaterial = new THREE.MeshStandardMaterial({
+  color: 0x101a28,
+  metalness: 0.42,
+  roughness: 0.38
+});
+
+// Screen glass.
+const glass = new THREE.MeshPhysicalMaterial({
+  color: 0x08121e,
+  metalness: 0.18,
+  roughness: 0.12,
+  clearcoat: 1,
+  clearcoatRoughness: 0.05
+});
+
+
+/* ---------------------------------------------------------
+   ROUNDED SHAPE GENERATOR
+   --------------------------------------------------------- */
+
+function BP_createRoundedShape(width, depth, radius) {
+
+  const w = width / 2;
+  const d = depth / 2;
+  const r = Math.min(radius, w, d);
+
+  const shape = new THREE.Shape();
+
+  shape.moveTo(-w + r, -d);
+
+  shape.lineTo(w - r, -d);
+  shape.quadraticCurveTo(
+    w, -d,
+    w, -d + r
+  );
+
+  shape.lineTo(w, d - r);
+  shape.quadraticCurveTo(
+    w, d,
+    w - r, d
+  );
+
+  shape.lineTo(-w + r, d);
+  shape.quadraticCurveTo(
+    -w, d,
+    -w, d - r
+  );
+
+  shape.lineTo(-w, -d + r);
+  shape.quadraticCurveTo(
+    -w, -d,
+    -w + r, -d
+  );
+
+  return shape;
+}
+
+
+/* ---------------------------------------------------------
+   BEVELED 3D PLATE GENERATOR
+   --------------------------------------------------------- */
+
+function BP_createBeveledPlate(
+  parent,
+  width,
+  depth,
+  radius,
+  thickness,
+  bevelSize,
+  bevelThickness,
+  material,
+  x,
+  y,
+  z,
+  name
+) {
+
+  const shape = BP_createRoundedShape(
+    width,
+    depth,
+    radius
+  );
+
+  const geometry = new THREE.ExtrudeGeometry(
+    shape,
+    {
+      depth: thickness,
+      steps: 1,
+      bevelEnabled: true,
+      bevelSegments: 5,
+      bevelSize: bevelSize,
+      bevelThickness: bevelThickness,
+      curveSegments: 12
+    }
+  );
+
+  geometry.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(
+    geometry,
+    material
+  );
+
+  // Shape lies in XY. Rotate into horizontal XZ.
+  mesh.rotation.x = -Math.PI / 2;
+
+  mesh.position.set(x, y, z);
+
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  mesh.name = name;
+
+  parent.add(mesh);
+
+  return mesh;
+}
+
+
+/* ---------------------------------------------------------
+   MAIN ALUMINUM CHASSIS
+   --------------------------------------------------------- */
+
+// Main shell:
+// Approx. 5.9 x 3.8 units.
+// Total thickness including bevels: approx. 0.20.
+
+const BP_mainChassis = BP_createBeveledPlate(
+  laptop,
+  5.82,
+  3.72,
+  0.24,
+  0.12,
+  0.04,
+  0.04,
+  aluminum,
+  0,
+  -0.10,
+  0,
+  "BP_Premium_Aluminum_Chassis"
+);
+
+
+/* ---------------------------------------------------------
+   DARK UNDERBODY LAYER
+   --------------------------------------------------------- */
+
+// A subtle lower structural layer.
+// Mostly visible from low camera angles.
+
+const BP_underbodyMaterial =
+  new THREE.MeshStandardMaterial({
+    color: 0x182333,
+    metalness: 0.86,
+    roughness: 0.30
+  });
+
+BP_createBeveledPlate(
+  laptop,
+  5.66,
+  3.56,
+  0.20,
+  0.035,
+  0.018,
+  0.012,
+  BP_underbodyMaterial,
+  0,
+  -0.145,
+  0,
+  "BP_Dark_Underbody"
+);
+
+
+/* ---------------------------------------------------------
+   TOP DECK TRIM
+   --------------------------------------------------------- */
+
 const BP_bodyTrimMaterial =
   new THREE.MeshStandardMaterial({
     color: 0x111b29,
@@ -1386,84 +1585,28 @@ const BP_bodyTrimMaterial =
     roughness: 0.24
   });
 
-// Electric blue illuminated edge.
 const BP_blueEdgeMaterial =
   new THREE.MeshStandardMaterial({
     color: 0x087cff,
     metalness: 0.45,
     roughness: 0.22,
     emissive: 0x087cff,
-    emissiveIntensity: 1.5
+    emissiveIntensity: 1.35
   });
 
-// Thin brushed-metal border.
 const BP_silverTrimMaterial =
   new THREE.MeshStandardMaterial({
-    color: 0x64788f,
-    metalness: 0.92,
-    roughness: 0.22
+    color: 0xc2d1df,
+    metalness: 0.96,
+    roughness: 0.19
   });
 
 
-// Beveled-looking upper deck panel.
-// This sits around the digital keyboard surface.
-const BP_deckShape = new THREE.Shape();
-
-const BP_deckW = 5.76;
-const BP_deckH = 3.66;
-const BP_corner = 0.16;
-
-BP_deckShape.moveTo(
-  -BP_deckW / 2 + BP_corner,
-  -BP_deckH / 2
-);
-
-BP_deckShape.lineTo(
-  BP_deckW / 2 - BP_corner,
-  -BP_deckH / 2
-);
-
-BP_deckShape.quadraticCurveTo(
-  BP_deckW / 2,
-  -BP_deckH / 2,
-  BP_deckW / 2,
-  -BP_deckH / 2 + BP_corner
-);
-
-BP_deckShape.lineTo(
-  BP_deckW / 2,
-  BP_deckH / 2 - BP_corner
-);
-
-BP_deckShape.quadraticCurveTo(
-  BP_deckW / 2,
-  BP_deckH / 2,
-  BP_deckW / 2 - BP_corner,
-  BP_deckH / 2
-);
-
-BP_deckShape.lineTo(
-  -BP_deckW / 2 + BP_corner,
-  BP_deckH / 2
-);
-
-BP_deckShape.quadraticCurveTo(
-  -BP_deckW / 2,
-  BP_deckH / 2,
-  -BP_deckW / 2,
-  BP_deckH / 2 - BP_corner
-);
-
-BP_deckShape.lineTo(
-  -BP_deckW / 2,
-  -BP_deckH / 2 + BP_corner
-);
-
-BP_deckShape.quadraticCurveTo(
-  -BP_deckW / 2,
-  -BP_deckH / 2,
-  -BP_deckW / 2 + BP_corner,
-  -BP_deckH / 2
+// Dark precision border around digital deck.
+const BP_deckShape = BP_createRoundedShape(
+  5.76,
+  3.66,
+  0.18
 );
 
 const BP_deckTrim = new THREE.Mesh(
@@ -1473,64 +1616,70 @@ const BP_deckTrim = new THREE.Mesh(
 
 BP_deckTrim.rotation.x = -Math.PI / 2;
 BP_deckTrim.position.set(0, 0.123, 0);
-BP_deckTrim.name = "bpPremiumDeckTrim";
+BP_deckTrim.name = "BP_Premium_Deck_Trim";
 
 laptop.add(BP_deckTrim);
 
 
-// Blue illuminated side rails.
+/* ---------------------------------------------------------
+   BLUE EDGE LIGHTING
+   --------------------------------------------------------- */
+
+// Left and right side accents.
 box(
   laptop,
-  0.035, 0.026, 3.48,
+  0.025, 0.018, 3.38,
   BP_blueEdgeMaterial,
   -2.945, -0.045, 0
 );
 
 box(
   laptop,
-  0.035, 0.026, 3.48,
+  0.025, 0.018, 3.38,
   BP_blueEdgeMaterial,
   2.945, -0.045, 0
 );
 
-
-// Front blue light strip.
+// Fine front edge light.
 box(
   laptop,
-  5.42, 0.026, 0.035,
+  5.28, 0.018, 0.025,
   BP_blueEdgeMaterial,
   0, -0.045, 1.885
 );
 
-
-// Rear subtle blue light strip.
+// Very subtle rear accent.
 box(
   laptop,
-  5.20, 0.018, 0.025,
+  4.90, 0.012, 0.018,
   BP_blueEdgeMaterial,
   0, -0.045, -1.885
 );
 
 
-// Fine silver front trim.
+/* ---------------------------------------------------------
+   FRONT METALLIC DETAIL
+   --------------------------------------------------------- */
+
+// Fine silver front highlight.
 box(
   laptop,
-  5.48, 0.018, 0.025,
+  5.38, 0.014, 0.025,
   BP_silverTrimMaterial,
   0, 0.025, 1.89
 );
 
 
-// Front center BLUCKY badge.
+// Centered, low-profile BP badge.
 box(
   laptop,
-  0.72, 0.075, 0.10,
+  0.68, 0.055, 0.085,
   BP_bodyTrimMaterial,
   0, 0.055, 1.925
 );
 
 
-// Small illuminated B mark on the front badge.
+// Blue illuminated B mark.
 const BP_badgeCanvas =
   document.createElement("canvas");
 
@@ -1567,7 +1716,7 @@ BP_badgeTexture.colorSpace =
   THREE.SRGBColorSpace;
 
 const BP_badgeMark = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.30, 0.15),
+  new THREE.PlaneGeometry(0.28, 0.14),
   new THREE.MeshBasicMaterial({
     map: BP_badgeTexture,
     transparent: true,
@@ -1578,14 +1727,26 @@ const BP_badgeMark = new THREE.Mesh(
 BP_badgeMark.position.set(
   0,
   0.06,
-  1.982
+  1.972
 );
 
 laptop.add(BP_badgeMark);
 
 
-/* BP_BODY_KEYBOARD_DESIGN_V2_END */
+/* ---------------------------------------------------------
+   FRONT EDGE DETAIL
+   --------------------------------------------------------- */
 
+// Fine dark seam under the front lip.
+box(
+  laptop,
+  5.35, 0.018, 0.035,
+  BP_underbodyMaterial,
+  0, -0.035, 1.90
+);
+
+
+/* END PREMIUM UNIBODY CHASSIS V1 */
 
 
 /* HINGE CYLINDERS */
