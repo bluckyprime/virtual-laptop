@@ -1498,15 +1498,15 @@ const BP_mainChassis = BP_createBeveledPlate(
   laptop,
   5.82,
   3.72,
-  0.24,
-  0.12,
-  0.04,
-  0.04,
+  0.20,
+  0.075,
+  0.012,
+  0.012,
   aluminum,
   0,
-  -0.10,
+  -0.065,
   0,
-  "BP_Premium_Aluminum_Chassis"
+  "BP_Ultra_Slim_Unibody_Chassis"
 );
 
 
@@ -1528,15 +1528,15 @@ BP_createBeveledPlate(
   laptop,
   5.66,
   3.56,
-  0.20,
-  0.035,
-  0.018,
+  0.17,
   0.012,
+  0.005,
+  0.004,
   BP_underbodyMaterial,
   0,
-  -0.145,
+  -0.085,
   0,
-  "BP_Dark_Underbody"
+  "BP_Thin_Underbody"
 );
 
 
@@ -1733,35 +1733,42 @@ function cylinder(parent,r1,r2,len,mat,x,y,z,rotation){
   return m;
 }
 
-// XPS 13-inspired precision hinge barrels.
-cylinder(
-  laptop, .095, .095, 1.8,
-  darkMetal, -1.55, .115, -1.72, Math.PI/2
-);
+// Ultra-slim dual-screen laptop hinge assembly.
+// Both barrels sit inside the rear body edge.
 
 cylinder(
-  laptop, .095, .095, 1.8,
-  darkMetal, 1.55, .115, -1.72, Math.PI/2
+  laptop,
+  .055, .055, 1.55,
+  darkMetal,
+  -1.48, .015, -1.72,
+  Math.PI / 2
 );
 
-// Reinforced hinge mounting blocks.
-// These overlap the base and hinge barrels to create
-// a continuous physical connection.
+cylinder(
+  laptop,
+  .055, .055, 1.55,
+  darkMetal,
+  1.48, .015, -1.72,
+  Math.PI / 2
+);
+
+// Low-profile hinge mounting brackets.
 box(
   laptop,
-  .42, .11, .22,
+  .38, .05, .18,
   darkMetal,
-  -1.55, .045, -1.80
+  -1.48, .005, -1.78
 );
 
 box(
   laptop,
-  .42, .11, .22,
+  .38, .05, .18,
   darkMetal,
-  1.55, .045, -1.80
+  1.48, .005, -1.78
 );
 
-// BP_XPS13_HINGE_V4
+// BP_ULTRA_SLIM_DUAL_SCREEN_V1
+
 
 
 
@@ -1777,11 +1784,32 @@ box(
 
 const BP_keyboardMeshes = [];
 
+// Integrated secondary display glass frame.
+// The frame is mounted directly above the thin chassis.
+const BP_secondaryDisplayFrameShape =
+  BP_createRoundedShape(5.58, 3.35, 0.14);
+
+const BP_secondaryDisplayFrame =
+  new THREE.Mesh(
+    new THREE.ShapeGeometry(
+      BP_secondaryDisplayFrameShape,
+      16
+    ),
+    black
+  );
+
+BP_secondaryDisplayFrame.rotation.x = -Math.PI / 2;
+BP_secondaryDisplayFrame.position.set(0, 0.024, 0);
+BP_secondaryDisplayFrame.name =
+  "BP_Integrated_Secondary_Display_Glass_Frame";
+
+laptop.add(BP_secondaryDisplayFrame);
+
 const BP_keyboardGroup = new THREE.Group();
 
 // Integrated keyboard display mounting level.
 // The group sits almost flush with the laptop deck.
-BP_keyboardGroup.position.set(0, 0.124, 0);
+BP_keyboardGroup.position.set(0, 0.028, 0);
 
 laptop.add(BP_keyboardGroup);
 
@@ -2363,9 +2391,14 @@ BP_drawKeyboard();
 
 /* BOTTOM RUBBER FEET */
 
-for(const x of [-2.45,2.45]){
-  for(const z of [-1.55,1.55]){
-    box(laptop,.32,.06,.18,black,x,-.13,z);
+for (const x of [-2.45, 2.45]) {
+  for (const z of [-1.55, 1.55]) {
+    box(
+      laptop,
+      .28, .025, .15,
+      black,
+      x, -.092, z
+    );
   }
 }
 
@@ -2375,7 +2408,7 @@ for(const x of [-2.45,2.45]){
 const lid=new THREE.Group();
 laptop.add(lid);
 
-lid.position.set(0, 0.115, -1.72);
+lid.position.set(0, 0.028, -1.72);
 
 
 
@@ -2396,8 +2429,8 @@ function BP_createRoundedLidShell(
       steps: 1,
       bevelEnabled: true,
       bevelSegments: 5,
-      bevelSize: 0.018,
-      bevelThickness: 0.012,
+      bevelSize: 0.010,
+      bevelThickness: 0.008,
       curveSegments: 16
     }
   );
@@ -2437,28 +2470,28 @@ function BP_createRoundedLidFace(
 
 /* SCREEN SHELL */
 
-// Rounded Dell XPS 13-inspired display frame.
+// Thin XPS-inspired integrated main display.
 BP_createRoundedLidShell(
   lid,
-  5.9, 3.72, 0.20, 0.16,
+  5.90, 3.72, 0.19, 0.085,
   aluminum,
-  0, 1.86, -0.08
+  0, 1.86, -0.0425
 );
 
-// Black inner bezel.
+// Thin black bezel.
 BP_createRoundedLidFace(
   lid,
   5.72, 3.54, 0.16,
   black,
-  0, 1.86, 0.095
+  0, 1.86, 0.063
 );
 
-// Display glass.
+// Main display glass.
 BP_createRoundedLidFace(
   lid,
   5.57, 3.45, 0.14,
   glass,
-  0, 1.86, 0.12
+  0, 1.86, 0.066
 );
 
 
@@ -2469,7 +2502,7 @@ const cameraDot=new THREE.Mesh(
   black
 );
 
-cameraDot.position.set(0,3.56,.15);
+cameraDot.position.set(0, 3.56, 0.078);
 lid.add(cameraDot);
 
 
@@ -2479,7 +2512,7 @@ const screenElement=document.getElementById("screen-ui");
 
 const screenObject=new CSS3DObject(screenElement);
 
-screenObject.position.set(0,1.86,.145);
+screenObject.position.set(0, 1.86, 0.069);
 screenObject.scale.set(5.48/960,3.43/600,1);
 
 lid.add(screenObject);
@@ -2512,7 +2545,7 @@ const logo=new THREE.Mesh(
   })
 );
 
-logo.position.set(0,.16,.15);
+logo.position.set(0, .16, .078);
 lid.add(logo);
 
 
