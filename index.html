@@ -1733,8 +1733,36 @@ function cylinder(parent,r1,r2,len,mat,x,y,z,rotation){
   return m;
 }
 
-cylinder(laptop,.095,.095,1.8,darkMetal,-1.55,.18,-1.72,Math.PI/2);
-cylinder(laptop,.095,.095,1.8,darkMetal,1.55,.18,-1.72,Math.PI/2);
+// XPS 13-inspired precision hinge barrels.
+cylinder(
+  laptop, .095, .095, 1.8,
+  darkMetal, -1.55, .115, -1.72, Math.PI/2
+);
+
+cylinder(
+  laptop, .095, .095, 1.8,
+  darkMetal, 1.55, .115, -1.72, Math.PI/2
+);
+
+// Reinforced hinge mounting blocks.
+// These overlap the base and hinge barrels to create
+// a continuous physical connection.
+box(
+  laptop,
+  .42, .11, .22,
+  darkMetal,
+  -1.55, .045, -1.80
+);
+
+box(
+  laptop,
+  .42, .11, .22,
+  darkMetal,
+  1.55, .045, -1.80
+);
+
+// BP_XPS13_HINGE_V4
+
 
 
 
@@ -2347,7 +2375,7 @@ for(const x of [-2.45,2.45]){
 const lid=new THREE.Group();
 laptop.add(lid);
 
-lid.position.set(0,.19,-1.75);
+lid.position.set(0, 0.115, -1.72);
 
 
 
