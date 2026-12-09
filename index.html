@@ -1,0 +1,3733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d18">
+<title>BLUCKY Virtual Laptop</title>
+
+<style>
+*{box-sizing:border-box}
+
+html,body{
+  margin:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:transparent;
+  font-family:Arial,Helvetica,sans-serif;
+  color:#eaf3ff;
+}
+
+#scene{
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  touch-action:none;
+  background:transparent;
+}
+
+canvas{
+  display:block;
+  outline:none;
+}
+
+#screen-ui{
+  width:960px;
+  height:600px;
+  overflow:hidden;
+  position:relative;
+  background:#071326;
+  color:#eff6ff;
+  font-family:Arial,sans-serif;
+  user-select:none;
+  pointer-events:auto;
+}
+
+.desktop{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 75% 25%,#174d83 0%,transparent 38%),
+    radial-gradient(ellipse at 20% 90%,#34236d 0%,transparent 42%),
+    linear-gradient(135deg,#102a49,#07101f 75%);
+}
+
+.wall-grid{
+  position:absolute;
+  inset:0;
+  opacity:.13;
+  background-image:
+    linear-gradient(#7dbdff22 1px,transparent 1px),
+    linear-gradient(90deg,#7dbdff22 1px,transparent 1px);
+  background-size:42px 42px;
+}
+
+.topbar{
+  height:37px;
+  padding:0 20px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#050d1bcc;
+  border-bottom:1px solid #ffffff13;
+  position:relative;
+  z-index:2;
+  font-size:13px;
+}
+
+.bpbrand{
+  font-weight:900;
+  letter-spacing:3px;
+}
+
+.bpbrand span{color:#50adff}
+.topright{color:#a9c5e5}
+
+.desktop-icons{
+  position:absolute;
+  left:18px;
+  top:58px;
+  display:grid;
+  grid-template-columns:repeat(2,90px);
+  gap:14px 8px;
+  z-index:2;
+}
+
+.deskicon{
+  height:84px;
+  border:1px solid transparent;
+  background:transparent;
+  color:#eef6ff;
+  border-radius:9px;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  flex-direction:column;
+  justify-content:center;
+  gap:8px;
+  font-size:12px;
+  text-shadow:0 2px 6px #000;
+}
+
+.deskicon:hover{
+  background:#6cb5ff25;
+  border-color:#7abfff55;
+}
+
+.deskicon b{
+  font-size:30px;
+  font-weight:400;
+}
+
+.welcome{
+  position:absolute;
+  right:65px;
+  top:165px;
+  text-align:right;
+  pointer-events:none;
+}
+
+.welcome small{
+  color:#77baff;
+  letter-spacing:5px;
+  font-size:13px;
+}
+
+.welcome h1{
+  margin:12px 0;
+  font-size:67px;
+  letter-spacing:-4px;
+}
+
+.welcome h1 span{color:#52adff}
+.welcome p{color:#9cb5d4;font-size:16px}
+
+.taskbar{
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  height:48px;
+  z-index:10;
+  background:#050b16ef;
+  border-top:1px solid #ffffff18;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 15px;
+}
+
+.task-left{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.taskbtn{
+  border:0;
+  border-radius:8px;
+  height:34px;
+  min-width:38px;
+  color:white;
+  background:#ffffff10;
+  cursor:pointer;
+  font-size:18px;
+}
+
+.taskbtn:hover{background:#348ddd55}
+
+.clock{
+  text-align:right;
+  color:#d7e8fa;
+  font-size:12px;
+  line-height:1.5;
+}
+
+.window{
+  position:absolute;
+  z-index:7;
+  left:17%;
+  top:12%;
+  width:68%;
+  height:73%;
+  border:1px solid #8cbcff55;
+  border-radius:12px;
+  overflow:hidden;
+  display:none;
+  flex-direction:column;
+  background:#0d1b2df5;
+  box-shadow:0 25px 70px #0008;
+}
+
+.window.active{display:flex}
+
+.wtitle{
+  height:42px;
+  flex-shrink:0;
+  padding:0 14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#182c47;
+  font-size:14px;
+  font-weight:bold;
+}
+
+.wclose{
+  width:27px;
+  height:27px;
+  border:0;
+  border-radius:6px;
+  background:#ffffff18;
+  color:white;
+  cursor:pointer;
+}
+
+.wbody{
+  padding:16px;
+  overflow:auto;
+  flex:1;
+  font-size:14px;
+}
+
+.wbody input,.wbody textarea{
+  background:#071323;
+  color:#eaf4ff;
+  border:1px solid #ffffff22;
+  border-radius:7px;
+  padding:10px;
+}
+
+.wbody textarea{
+  width:100%;
+  height:100%;
+  resize:none;
+  font:14px/1.6 monospace;
+}
+
+.notes-body{height:100%}
+
+.calc{
+  width:280px;
+  max-width:100%;
+  margin:auto;
+}
+
+.calcdisplay{
+  background:#06101e;
+  padding:17px;
+  border:1px solid #ffffff18;
+  border-radius:8px;
+  text-align:right;
+  font-size:25px;
+  margin-bottom:10px;
+  overflow:hidden;
+}
+
+.calcgrid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:7px;
+}
+
+.calcgrid button{
+  padding:15px 5px;
+  border:0;
+  border-radius:7px;
+  background:#1b3554;
+  color:white;
+  font-size:17px;
+  cursor:pointer;
+}
+
+.calcgrid button:hover{background:#2869a5}
+
+.browserbar{
+  display:flex;
+  gap:8px;
+  margin-bottom:15px;
+}
+
+.browserbar input{
+  flex:1;
+  min-width:0;
+}
+
+.browserpage{
+  background:#f4f8ff;
+  color:#10233c;
+  border-radius:9px;
+  padding:25px;
+  min-height:75%;
+}
+
+.browserpage h2{font-size:30px}
+.browserpage p{color:#52657c;line-height:1.6}
+
+.fileitem{
+  padding:15px;
+  border-bottom:1px solid #ffffff16;
+}
+
+.termout{
+  white-space:pre-wrap;
+  color:#8be3ae;
+  font:14px/1.7 monospace;
+  min-height:70%;
+}
+
+.terminalinput{
+  width:100%;
+  font:14px monospace;
+}
+
+.editor{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  height:100%;
+}
+
+.editor textarea{
+  flex:1;
+  min-height:180px;
+}
+
+.editor iframe{
+  width:100%;
+  height:145px;
+  border:1px solid #ffffff33;
+  background:white;
+  border-radius:6px;
+}
+
+.startmenu{
+  display:none;
+  position:absolute;
+  z-index:20;
+  bottom:55px;
+  left:14px;
+  width:245px;
+  padding:13px;
+  border:1px solid #ffffff25;
+  border-radius:12px;
+  background:#0b1728f5;
+  box-shadow:0 15px 45px #0009;
+}
+
+.startmenu.show{display:block}
+
+.startmenu h3{
+  font-size:14px;
+  margin:5px 8px 12px;
+}
+
+.startmenu button{
+  width:100%;
+  text-align:left;
+  padding:11px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:white;
+  cursor:pointer;
+  font-size:13px;
+}
+
+.startmenu button:hover{background:#ffffff17}
+
+#cursor{
+  position:absolute;
+  z-index:30;
+  width:18px;
+  height:24px;
+  pointer-events:none;
+  display:none;
+  left:0;
+  top:0;
+  filter:drop-shadow(1px 2px 2px #000);
+}
+
+#cursor svg{width:100%;height:100%}
+
+#screen-hint{
+  position:absolute;
+  right:15px;
+  top:14px;
+  color:#9ab9da;
+  font-size:11px;
+  opacity:.65;
+  pointer-events:none;
+}
+
+@media(max-width:700px){
+  .welcome{right:28px;top:180px}
+  .welcome h1{font-size:58px}
+  .desktop-icons{grid-template-columns:repeat(2,78px)}
+  .window{left:7%;width:86%;top:10%;height:76%}
+}
+</style>
+
+<!-- Three.js import map fixes OrbitControls module resolution -->
+<script type="importmap">
+{
+  "imports":{
+    "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<style id="bp-reference-design-v1">
+
+/* =========================================
+   BLUCKY PRIME — PREMIUM DESKTOP WALLPAPER
+   ========================================= */
+
+#screen-ui {
+  background: #020817 !important;
+  color: #edf6ff !important;
+}
+
+.desktop {
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      #0a2e59 0%,
+      #06172e 42%,
+      #020817 78%
+    ) !important;
+  overflow: hidden;
+}
+
+/* Hide old top branding bar */
+.desktop > .topbar {
+  display: none !important;
+}
+
+/* Remove old grid wallpaper */
+.wall-grid {
+  display: none !important;
+}
+
+/* Blue flowing light-wave wallpaper */
+.desktop::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  opacity: .95;
+
+  background:
+    radial-gradient(
+      ellipse at 20% 60%,
+      transparent 35%,
+      #087cff22 36%,
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 75% 45%,
+      transparent 38%,
+      #168bff33 39%,
+      transparent 51%
+    ),
+    linear-gradient(
+      155deg,
+      transparent 38%,
+      #087bff00 43%,
+      #087bff65 48%,
+      #55c4ff22 50%,
+      transparent 57%
+    ),
+    linear-gradient(
+      22deg,
+      transparent 43%,
+      #006dff00 47%,
+      #087bff65 51%,
+      #54baff22 54%,
+      transparent 61%
+    );
+
+  filter: blur(1px);
+  transform: rotate(-4deg) scale(1.05);
+}
+
+/* Extra subtle blue light curves */
+.desktop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 100%,
+      #087bff18,
+      transparent 55%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 25%,
+      #168bff0c 48%,
+      transparent 70%
+    );
+}
+
+/* =========================================
+   LEFT DESKTOP ICON COLUMN
+   ========================================= */
+
+.desktop-icons {
+  position: absolute !important;
+  z-index: 4 !important;
+
+  left: 17px !important;
+  top: 25px !important;
+
+  display: flex !important;
+  flex-direction: column !important;
+
+  grid-template-columns: none !important;
+
+  gap: 5px !important;
+  width: 90px !important;
+}
+
+.deskicon {
+  height: 83px !important;
+  width: 86px !important;
+
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+
+  background: transparent !important;
+
+  color: #edf6ff !important;
+
+  font-size: 12px !important;
+  text-shadow: 0 2px 7px #000 !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-direction: column !important;
+
+  gap: 5px !important;
+}
+
+.deskicon b {
+  font-size: 31px !important;
+  font-weight: 400 !important;
+  color: #39aaff !important;
+
+  text-shadow:
+    0 0 10px #168bff88,
+    0 0 20px #168bff55 !important;
+}
+
+.deskicon:hover {
+  background: #258bff20 !important;
+  border-color: #5db8ff55 !important;
+}
+
+/* =========================================
+   CENTRAL BLUCKY PRIME LOGO
+   ========================================= */
+
+.welcome {
+  position: absolute !important;
+
+  left: 52% !important;
+  right: auto !important;
+
+  top: 48% !important;
+
+  transform: translate(-50%, -50%) !important;
+
+  width: 480px !important;
+  max-width: 70% !important;
+
+  text-align: center !important;
+
+  z-index: 3 !important;
+  pointer-events: none !important;
+}
+
+.bp-reference-mark {
+  font-family: Arial, sans-serif;
+
+  font-size: 142px;
+  line-height: .95;
+
+  font-weight: 900;
+  font-style: italic;
+
+  letter-spacing: -15px;
+
+  padding-right: 15px;
+
+  background: linear-gradient(
+    145deg,
+    #f1fbff 0%,
+    #55caff 22%,
+    #087bff 48%,
+    #d9f5ff 68%,
+    #0874df 100%
+  );
+
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+
+  filter:
+    drop-shadow(0 0 9px #168bff88)
+    drop-shadow(0 0 25px #087bff55);
+}
+
+.welcome h1 {
+  margin: 12px 0 0 !important;
+
+  font-size: 61px !important;
+  line-height: 1.05 !important;
+
+  font-weight: 500 !important;
+  letter-spacing: 3px !important;
+
+  color: #e7f3ff !important;
+
+  text-shadow:
+    0 2px 5px #000,
+    0 0 18px #8bcaff22 !important;
+}
+
+.welcome h1 span {
+  color: #e7f3ff !important;
+}
+
+.bp-reference-prime {
+  margin: 12px 0 0 !important;
+
+  color: #25aaff !important;
+
+  font-size: 20px !important;
+  font-weight: 600 !important;
+
+  letter-spacing: 12px !important;
+
+  text-align: center !important;
+
+  text-shadow: 0 0 15px #168bff88 !important;
+}
+
+/* =========================================
+   RIGHT SIDE TAGLINE
+   ========================================= */
+
+.bp-reference-tagline {
+  position: absolute;
+
+  right: 42px;
+  top: 105px;
+
+  z-index: 3;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: flex-end;
+  gap: 9px;
+
+  color: #d4e6fa;
+
+  font-size: 13px;
+  letter-spacing: 4px;
+
+  text-align: right;
+
+  pointer-events: none;
+}
+
+.bp-reference-tagline i {
+  display: block;
+
+  width: 2px;
+  height: 70px;
+
+  margin-top: -65px;
+  margin-right: -13px;
+
+  background: #1aa9ff;
+
+  box-shadow: 0 0 12px #168bff;
+}
+
+/* =========================================
+   PREMIUM WINDOWS-STYLE TASKBAR
+   ========================================= */
+
+.taskbar {
+  z-index: 10 !important;
+
+  height: 48px !important;
+
+  background: #050b16eF !important;
+
+  border-top: 1px solid #ffffff22 !important;
+
+  backdrop-filter: blur(16px) !important;
+
+  padding: 0 17px !important;
+}
+
+.taskbtn {
+  background: #ffffff0d !important;
+
+  border: 1px solid #ffffff12 !important;
+
+  color: #eaf5ff !important;
+
+  border-radius: 7px !important;
+}
+
+.taskbtn:hover {
+  background: #168bff44 !important;
+}
+
+/* =========================================
+   APP WINDOWS
+   ========================================= */
+
+.window {
+  z-index: 8 !important;
+
+  border: 1px solid #3d9fff77 !important;
+
+  box-shadow:
+    0 20px 70px #000b,
+    0 0 22px #168bff16 !important;
+}
+
+/* =========================================
+   SMALL SCREEN ADJUSTMENTS
+   ========================================= */
+
+@media (max-width: 700px) {
+
+  .desktop-icons {
+    left: 5px !important;
+    top: 12px !important;
+    width: 72px !important;
+    gap: 2px !important;
+  }
+
+  .deskicon {
+    width: 70px !important;
+    height: 72px !important;
+    font-size: 10px !important;
+  }
+
+  .deskicon b {
+    font-size: 26px !important;
+  }
+
+  .welcome {
+    left: 53% !important;
+    top: 47% !important;
+    max-width: 66% !important;
+  }
+
+  .bp-reference-mark {
+    font-size: 100px !important;
+  }
+
+  .welcome h1 {
+    font-size: 39px !important;
+    letter-spacing: 1px !important;
+  }
+
+  .bp-reference-prime {
+    font-size: 14px !important;
+    letter-spacing: 7px !important;
+  }
+
+  .bp-reference-tagline {
+    right: 18px !important;
+    top: 72px !important;
+    font-size: 9px !important;
+    letter-spacing: 2px !important;
+    gap: 6px !important;
+  }
+
+}
+
+</style>
+
+
+<style id="bp-body-keyboard-design-v2">
+
+/* Digital keyboard visual theme */
+#screen-ui {
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Keep the screen and all app controls unchanged. */
+#cursor {
+  filter:
+    drop-shadow(0 0 4px #168bff)
+    drop-shadow(0 0 8px #000);
+}
+
+/* Premium blue selection accents */
+.deskicon:focus-visible,
+.taskbtn:focus-visible {
+  outline: 2px solid #4ab5ff !important;
+  outline-offset: 2px;
+}
+
+/* Refined desktop window borders */
+.window {
+  border-color: #398dce88 !important;
+}
+
+/* Ensure the existing virtual keyboard remains crisp. */
+canvas {
+  image-rendering: auto;
+}
+
+</style>
+
+</head>
+
+<body>
+<div id="scene"></div>
+
+<div id="screen-ui">
+  <div class="desktop" id="desktop">
+    <div class="wall-grid"></div>
+
+    <div class="topbar">
+      <div class="bpbrand">BLUCKY<span>.</span></div>
+      <div class="topright" id="topdate">SYSTEM ONLINE</div>
+    </div>
+
+    
+<div class="desktop-icons">
+
+  <button class="deskicon" data-app="files">
+    <b>▣</b>
+    This PC
+  </button>
+
+  <button class="deskicon" data-app="notes">
+    <b>♲</b>
+    Recycle Bin
+  </button>
+
+  <button class="deskicon" data-app="projects">
+    <b>☁</b>
+    BLUCKY Cloud
+  </button>
+
+  <button class="deskicon" data-app="about">
+    <b>⚙</b>
+    Settings
+  </button>
+
+  <button class="deskicon" data-app="browser">
+    <b>◎</b>
+    Browser
+  </button>
+
+</div>
+
+
+    
+<div class="welcome">
+
+  <div class="bp-reference-mark">B</div>
+
+  <h1>BLUCKY</h1>
+
+  <p class="bp-reference-prime">P R I M E</p>
+
+</div>
+
+<div class="bp-reference-tagline">
+  <span>WORK SMARTER</span>
+  <span>CREATE BIGGER</span>
+  <span>LIVE BEYOND</span>
+  <i></i>
+</div>
+
+
+    <div class="window" id="app-browser">
+      <div class="wtitle">🌐 Mini Browser
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody">
+        <div class="browserbar">
+          <input id="address" value="bluckyprime.github.io">
+          <button class="bluebtn" id="go">Go</button>
+        </div>
+        <div class="browserpage" id="browserpage">
+          <small>BLUCKY PRIME · DIGITAL STUDIO</small>
+          <h2>Ideas into digital experiences.</h2>
+          <p>Explore the work and experiments of BLUCKY PRIME.</p>
+          <button class="bluebtn" id="visit">Visit Portfolio ↗</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="window" id="app-projects">
+      <div class="wtitle">💻 BLUCKY Projects
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody">
+        <h2>Explore the work</h2>
+        <p>Discover projects and experiments.</p>
+        <p>
+          <a style="color:#65baff" target="_blank" rel="noopener"
+          href="https://bluckyprime.github.io/bluckyweb/pages/projects.html">
+          Open Projects Portfolio ↗</a>
+        </p>
+        <p>
+          <a style="color:#65baff" target="_blank" rel="noopener"
+          href="https://bluckyprime.github.io/nexi-social-hub/">
+          NEXI Social Hub ↗</a>
+        </p>
+      </div>
+    </div>
+
+    <div class="window" id="app-notes">
+      <div class="wtitle">📝 Notes
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody notes-body">
+        <textarea id="notes" placeholder="Write anything..."></textarea>
+      </div>
+    </div>
+
+    <div class="window" id="app-calculator">
+      <div class="wtitle">🧮 Calculator
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody">
+        <div class="calc">
+          <div class="calcdisplay" id="calcdisplay">0</div>
+          <div class="calcgrid">
+            <button data-calc="7">7</button>
+            <button data-calc="8">8</button>
+            <button data-calc="9">9</button>
+            <button data-calc="/">÷</button>
+            <button data-calc="4">4</button>
+            <button data-calc="5">5</button>
+            <button data-calc="6">6</button>
+            <button data-calc="*">×</button>
+            <button data-calc="1">1</button>
+            <button data-calc="2">2</button>
+            <button data-calc="3">3</button>
+            <button data-calc="-">−</button>
+            <button data-calc="0">0</button>
+            <button data-calc=".">.</button>
+            <button data-calc="clear">C</button>
+            <button data-calc="+">+</button>
+            <button data-calc="=" style="grid-column:span 4">Calculate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="window" id="app-files">
+      <div class="wtitle">📁 File Explorer
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody">
+        <div class="fileitem">📁 &nbsp; Documents</div>
+        <div class="fileitem">📁 &nbsp; Projects</div>
+        <div class="fileitem">📁 &nbsp; Downloads</div>
+        <div class="fileitem">📄 &nbsp; Welcome.txt</div>
+        <div class="fileitem">🖼️ &nbsp; Wallpaper.png</div>
+        <p style="color:#91a9c4">
+          Virtual files only. This app does not access private files on your device.
+        </p>
+      </div>
+    </div>
+
+    <div class="window" id="app-terminal">
+      <div class="wtitle">⌨️ BP Terminal
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody">
+        <div class="termout" id="termout">BLUCKY PRIME TERMINAL
+
+Virtual environment V2
+Type "help" to see commands.
+
+</div>
+        <input class="terminalinput" id="terminalinput"
+        placeholder="Enter command and press Enter">
+      </div>
+    </div>
+
+    <div class="window" id="app-editor">
+      <div class="wtitle">🧑‍💻 Mini Code Editor
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody editor">
+        <div>
+          <button class="bluebtn" id="run">Run Preview</button>
+        </div>
+        <textarea id="code" spellcheck="false"><!DOCTYPE html>
+<html>
+<body style="font-family:Arial;text-align:center;padding:20px">
+<h1>Hello, BLUCKY!</h1>
+<p>I made this little website.</p>
+<button onclick="alert('Hello!')">Click me</button>
+</body>
+</html></textarea>
+        <iframe id="preview" sandbox="allow-scripts"></iframe>
+      </div>
+    </div>
+
+    <div class="window" id="app-about">
+      <div class="wtitle">ℹ️ About
+        <button class="wclose" data-close>×</button>
+      </div>
+      <div class="wbody">
+        <h2 style="color:#5db7ff">BLUCKY Virtual Laptop</h2>
+        <p>A miniature interactive computer experience.</p>
+        <p>Version: 2.0</p>
+        <p>3D environment powered by Three.js.</p>
+      </div>
+    </div>
+
+    <div class="startmenu" id="startmenu">
+      <h3>BLUCKY MENU</h3>
+      <button data-launch="browser">🌐 Browser</button>
+      <button data-launch="editor">🧑‍💻 Code Editor</button>
+      <button data-launch="notes">📝 Notes</button>
+      <button data-launch="calculator">🧮 Calculator</button>
+      <button data-launch="terminal">⌨️ Terminal</button>
+      <button data-launch="projects">💻 Projects</button>
+    </div>
+
+    <div class="taskbar">
+      <div class="task-left">
+        <button class="taskbtn" id="start">⊞</button>
+        <button class="taskbtn" data-launch="browser">🌐</button>
+        <button class="taskbtn" data-launch="editor">⌨️</button>
+        <button class="taskbtn" data-launch="files">📁</button>
+      </div>
+      <div class="clock">
+        <div id="clocktime">00:00</div>
+        <div id="clockdate">--/--/----</div>
+      </div>
+    </div>
+
+    <div id="cursor">
+      <svg viewBox="0 0 24 32">
+        <path d="M2 1 L2 25 L8 19 L13 30 L17 28 L12 17 L21 17 Z"
+        fill="white" stroke="#101820" stroke-width="1.5"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+import {OrbitControls} from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+import {CSS3DRenderer,CSS3DObject} from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/renderers/CSS3DRenderer.js";
+
+
+const mount=document.getElementById("scene");
+const scene=new THREE.Scene();
+
+
+
+/*
+  BLUCKY PRIME V8 — CONTROLLED FULLSCREEN SIZE
+
+  Normal mode preserves the original apparent laptop size.
+  Expanded mode targets approximately 1.2x that size.
+*/
+
+const BP_VIEWPORT_SCALE = 2.2;
+const BP_BASE_CAMERA_FOV = 34;
+const BP_FULLSCREEN_SIZE = 1.32;
+
+const BP_INITIAL_VIEWPORT_HEIGHT = window.innerHeight;
+
+const BP_NORMAL_CAMERA_FOV =
+  2 * Math.atan(
+    BP_VIEWPORT_SCALE *
+    Math.tan(
+      THREE.MathUtils.degToRad(
+        BP_BASE_CAMERA_FOV / 2
+      )
+    )
+  ) * 180 / Math.PI;
+
+const camera = new THREE.PerspectiveCamera(
+  BP_NORMAL_CAMERA_FOV,
+  window.innerWidth / window.innerHeight,
+  .1,
+  100
+);
+
+let BP_IS_EXPANDED = false;
+let BP_SAVED_ORBIT = null;
+
+function BP_updateCameraView() {
+
+  if (BP_IS_EXPANDED) {
+
+    const heightRatio =
+      window.innerHeight /
+      (BP_INITIAL_VIEWPORT_HEIGHT * BP_FULLSCREEN_SIZE);
+
+    camera.fov =
+      2 * Math.atan(
+        heightRatio *
+        Math.tan(
+          THREE.MathUtils.degToRad(
+            BP_BASE_CAMERA_FOV / 2
+          )
+        )
+      ) * 180 / Math.PI;
+
+  } else {
+
+    camera.fov = BP_NORMAL_CAMERA_FOV;
+
+  }
+
+  camera.updateProjectionMatrix();
+}
+
+/* Receive fullscreen state from the parent website. */
+
+window.addEventListener("message", function(event) {
+
+  if (event.source !== window.parent) return;
+
+  const data = event.data;
+
+  if (!data || data.type !== "bp-laptop-view-mode") {
+    return;
+  }
+
+  const shouldExpand = !!data.expanded;
+
+  // Enter fullscreen: save the current angle first.
+  if (shouldExpand && !BP_IS_EXPANDED) {
+
+    BP_SAVED_ORBIT = orbitState.clone();
+
+    BP_IS_EXPANDED = true;
+    BP_updateCameraView();
+
+    // Face the laptop screen directly toward the viewer.
+    // A slight elevated angle keeps some keyboard visible.
+    orbitState.setFromVector3(
+      new THREE.Vector3(0, 0.36, 16)
+    );
+
+    updateCameraFromOrbit();
+
+    return;
+  }
+
+  // Exit fullscreen: restore the previous camera angle.
+  if (!shouldExpand && BP_IS_EXPANDED) {
+
+    BP_IS_EXPANDED = false;
+    BP_updateCameraView();
+
+    if (BP_SAVED_ORBIT) {
+
+      orbitState.copy(BP_SAVED_ORBIT);
+
+      updateCameraFromOrbit();
+
+      BP_SAVED_ORBIT = null;
+    }
+
+    return;
+  }
+
+  BP_IS_EXPANDED = shouldExpand;
+  BP_updateCameraView();
+
+});
+
+/* Recalculate after viewport changes or device rotation. */
+
+window.addEventListener("resize", function() {
+
+  if (BP_IS_EXPANDED) {
+    BP_updateCameraView();
+  }
+
+});
+
+
+
+camera.position.set(7,5.2,9.5);
+
+
+const renderer=new THREE.WebGLRenderer({
+  alpha:true,
+  antialias:true
+});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+
+mount.appendChild(renderer.domElement);
+
+
+const cssRenderer=new CSS3DRenderer();
+
+cssRenderer.setSize(window.innerWidth,window.innerHeight);
+cssRenderer.domElement.style.position="absolute";
+cssRenderer.domElement.style.inset="0";
+cssRenderer.domElement.style.pointerEvents="none";
+
+mount.appendChild(cssRenderer.domElement);
+
+
+const controls=new OrbitControls(camera,renderer.domElement);
+
+controls.enableDamping=true;
+controls.dampingFactor=.055;
+controls.enablePan=false;
+controls.minDistance=5.2;
+controls.maxDistance=16;
+
+/* Wider vertical rotation range */
+controls.minPolarAngle=.05;
+controls.maxPolarAngle=Math.PI-.05;
+
+controls.target.set(0,1.45,0);
+controls.rotateSpeed=.72;
+controls.zoomSpeed=.8;
+
+/*
+  OrbitControls input is disabled.
+  Custom hit-tested controls are used below.
+  This prevents the invisible canvas area from
+  responding to rotation or zoom gestures.
+*/
+controls.enabled = false;
+controls.enableRotate = false;
+controls.enableZoom = false;
+controls.enablePan = false;
+
+/* START AT MAXIMUM ZOOM-OUT DISTANCE */
+camera.position.copy(controls.target).add(
+  new THREE.Vector3(0.43,0.36,0.83)
+    .normalize()
+    .multiplyScalar(16)
+);
+
+camera.lookAt(controls.target);
+
+
+/* LIGHTING */
+
+scene.add(new THREE.HemisphereLight(0xc8e2ff,0x182238,2.0));
+
+const keyLight=new THREE.DirectionalLight(0xffffff,3.2);
+keyLight.position.set(5,9,7);
+keyLight.castShadow=true;
+keyLight.shadow.mapSize.set(2048,2048);
+scene.add(keyLight);
+
+const rimLight=new THREE.PointLight(0x398fff,85,15);
+rimLight.position.set(-5,3,-3);
+scene.add(rimLight);
+
+const fillLight=new THREE.PointLight(0x7c5cff,42,12);
+fillLight.position.set(5,1,4);
+scene.add(fillLight);
+
+
+/* MATERIALS */
+
+const aluminum=new THREE.MeshPhysicalMaterial({
+  color:0x252d3a,
+  metalness:.88,
+  roughness:.25,
+  clearcoat:.65,
+  clearcoatRoughness:.25
+});
+
+const darkMetal=new THREE.MeshStandardMaterial({
+  color:0x101722,
+  metalness:.8,
+  roughness:.28
+});
+
+const black=new THREE.MeshStandardMaterial({
+  color:0x03070d,
+  metalness:.35,
+  roughness:.22
+});
+
+const keyMaterial=new THREE.MeshStandardMaterial({
+  color:0x101a28,
+  metalness:.42,
+  roughness:.38
+});
+
+const glass=new THREE.MeshPhysicalMaterial({
+  color:0x08121e,
+  metalness:.18,
+  roughness:.12,
+  clearcoat:1,
+  clearcoatRoughness:.05
+});
+
+
+/* LAPTOP ROOT */
+
+const laptop=new THREE.Group();
+scene.add(laptop);
+
+
+function box(parent,w,h,d,mat,x,y,z){
+  const geo=new THREE.BoxGeometry(w,h,d);
+  const mesh=new THREE.Mesh(geo,mat);
+
+  mesh.position.set(x,y,z);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+
+  parent.add(mesh);
+
+  return mesh;
+}
+
+
+/* BASE BODY */
+
+box(laptop,5.9,.20,3.8,aluminum,0,0,0);
+box(laptop,5.72,.035,3.62,darkMetal,0,.115,0);
+
+
+/* FRONT LIP */
+
+box(laptop,5.55,.045,.09,aluminum,0,.10,1.83);
+
+
+/* BP_BODY_KEYBOARD_DESIGN_V2_START */
+
+/*
+  Premium reference-inspired laptop body.
+  The existing laptop dimensions and camera remain unchanged.
+*/
+
+// Dark graphite deck trim.
+const BP_bodyTrimMaterial =
+  new THREE.MeshStandardMaterial({
+    color: 0x111b29,
+    metalness: 0.88,
+    roughness: 0.24
+  });
+
+// Electric blue illuminated edge.
+const BP_blueEdgeMaterial =
+  new THREE.MeshStandardMaterial({
+    color: 0x087cff,
+    metalness: 0.45,
+    roughness: 0.22,
+    emissive: 0x087cff,
+    emissiveIntensity: 1.5
+  });
+
+// Thin brushed-metal border.
+const BP_silverTrimMaterial =
+  new THREE.MeshStandardMaterial({
+    color: 0x64788f,
+    metalness: 0.92,
+    roughness: 0.22
+  });
+
+
+// Beveled-looking upper deck panel.
+// This sits around the digital keyboard surface.
+const BP_deckShape = new THREE.Shape();
+
+const BP_deckW = 5.76;
+const BP_deckH = 3.66;
+const BP_corner = 0.16;
+
+BP_deckShape.moveTo(
+  -BP_deckW / 2 + BP_corner,
+  -BP_deckH / 2
+);
+
+BP_deckShape.lineTo(
+  BP_deckW / 2 - BP_corner,
+  -BP_deckH / 2
+);
+
+BP_deckShape.quadraticCurveTo(
+  BP_deckW / 2,
+  -BP_deckH / 2,
+  BP_deckW / 2,
+  -BP_deckH / 2 + BP_corner
+);
+
+BP_deckShape.lineTo(
+  BP_deckW / 2,
+  BP_deckH / 2 - BP_corner
+);
+
+BP_deckShape.quadraticCurveTo(
+  BP_deckW / 2,
+  BP_deckH / 2,
+  BP_deckW / 2 - BP_corner,
+  BP_deckH / 2
+);
+
+BP_deckShape.lineTo(
+  -BP_deckW / 2 + BP_corner,
+  BP_deckH / 2
+);
+
+BP_deckShape.quadraticCurveTo(
+  -BP_deckW / 2,
+  BP_deckH / 2,
+  -BP_deckW / 2,
+  BP_deckH / 2 - BP_corner
+);
+
+BP_deckShape.lineTo(
+  -BP_deckW / 2,
+  -BP_deckH / 2 + BP_corner
+);
+
+BP_deckShape.quadraticCurveTo(
+  -BP_deckW / 2,
+  -BP_deckH / 2,
+  -BP_deckW / 2 + BP_corner,
+  -BP_deckH / 2
+);
+
+const BP_deckTrim = new THREE.Mesh(
+  new THREE.ShapeGeometry(BP_deckShape),
+  BP_bodyTrimMaterial
+);
+
+BP_deckTrim.rotation.x = -Math.PI / 2;
+BP_deckTrim.position.set(0, 0.123, 0);
+BP_deckTrim.name = "bpPremiumDeckTrim";
+
+laptop.add(BP_deckTrim);
+
+
+// Blue illuminated side rails.
+box(
+  laptop,
+  0.035, 0.026, 3.48,
+  BP_blueEdgeMaterial,
+  -2.945, -0.045, 0
+);
+
+box(
+  laptop,
+  0.035, 0.026, 3.48,
+  BP_blueEdgeMaterial,
+  2.945, -0.045, 0
+);
+
+
+// Front blue light strip.
+box(
+  laptop,
+  5.42, 0.026, 0.035,
+  BP_blueEdgeMaterial,
+  0, -0.045, 1.885
+);
+
+
+// Rear subtle blue light strip.
+box(
+  laptop,
+  5.20, 0.018, 0.025,
+  BP_blueEdgeMaterial,
+  0, -0.045, -1.885
+);
+
+
+// Fine silver front trim.
+box(
+  laptop,
+  5.48, 0.018, 0.025,
+  BP_silverTrimMaterial,
+  0, 0.025, 1.89
+);
+
+
+// Front center BLUCKY badge.
+box(
+  laptop,
+  0.72, 0.075, 0.10,
+  BP_bodyTrimMaterial,
+  0, 0.055, 1.925
+);
+
+
+// Small illuminated B mark on the front badge.
+const BP_badgeCanvas =
+  document.createElement("canvas");
+
+BP_badgeCanvas.width = 256;
+BP_badgeCanvas.height = 128;
+
+const BP_badgeContext =
+  BP_badgeCanvas.getContext("2d");
+
+BP_badgeContext.clearRect(
+  0, 0, 256, 128
+);
+
+BP_badgeContext.font =
+  "italic 900 105px Arial";
+
+BP_badgeContext.textAlign = "center";
+BP_badgeContext.textBaseline = "middle";
+
+BP_badgeContext.shadowColor = "#168bff";
+BP_badgeContext.shadowBlur = 22;
+BP_badgeContext.fillStyle = "#42baff";
+
+BP_badgeContext.fillText(
+  "B",
+  128,
+  66
+);
+
+const BP_badgeTexture =
+  new THREE.CanvasTexture(BP_badgeCanvas);
+
+BP_badgeTexture.colorSpace =
+  THREE.SRGBColorSpace;
+
+const BP_badgeMark = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.30, 0.15),
+  new THREE.MeshBasicMaterial({
+    map: BP_badgeTexture,
+    transparent: true,
+    side: THREE.DoubleSide
+  })
+);
+
+BP_badgeMark.position.set(
+  0,
+  0.06,
+  1.982
+);
+
+laptop.add(BP_badgeMark);
+
+
+/* BP_BODY_KEYBOARD_DESIGN_V2_END */
+
+
+
+/* HINGE CYLINDERS */
+
+function cylinder(parent,r1,r2,len,mat,x,y,z,rotation){
+  const m=new THREE.Mesh(
+    new THREE.CylinderGeometry(r1,r2,len,32),
+    mat
+  );
+
+  m.position.set(x,y,z);
+  m.rotation.z=rotation||Math.PI/2;
+  m.castShadow=true;
+
+  parent.add(m);
+
+  return m;
+}
+
+cylinder(laptop,.095,.095,1.8,darkMetal,-1.55,.18,-1.72,Math.PI/2);
+cylinder(laptop,.095,.095,1.8,darkMetal,1.55,.18,-1.72,Math.PI/2);
+
+
+
+/* BP_DIGITAL_TOUCH_DECK_V5_START */
+
+/*
+  Full touchscreen keyboard deck.
+  No physical keycaps.
+  No separate touchpad.
+  One continuous digital display.
+*/
+
+const BP_keyboardMeshes = [];
+
+const BP_keyboardGroup = new THREE.Group();
+laptop.add(BP_keyboardGroup);
+
+const BP_DECK_WIDTH = 5.48;
+const BP_DECK_HEIGHT = 3.25;
+
+const BP_keyboardCanvas = document.createElement("canvas");
+BP_keyboardCanvas.width = 1100;
+BP_keyboardCanvas.height = 650;
+
+const BP_keyboardContext =
+  BP_keyboardCanvas.getContext("2d");
+
+const BP_keyboardTexture =
+  new THREE.CanvasTexture(BP_keyboardCanvas);
+
+BP_keyboardTexture.colorSpace =
+  THREE.SRGBColorSpace;
+
+BP_keyboardTexture.anisotropy =
+  renderer.capabilities.getMaxAnisotropy();
+
+const BP_keyboardMaterial =
+  new THREE.MeshStandardMaterial({
+    map: BP_keyboardTexture,
+    color: 0xffffff,
+    metalness: 0.12,
+    roughness: 0.3,
+    emissive: 0x07182a,
+    emissiveIntensity: 0.13,
+    side: THREE.DoubleSide
+  });
+
+const BP_keyboardSurface =
+  new THREE.Mesh(
+    new THREE.PlaneGeometry(
+      BP_DECK_WIDTH,
+      BP_DECK_HEIGHT
+    ),
+    BP_keyboardMaterial
+  );
+
+BP_keyboardSurface.rotation.x = -Math.PI / 2;
+BP_keyboardSurface.position.set(0, 0.171, 0);
+BP_keyboardSurface.name = "bpKeyboardSurface";
+
+BP_keyboardSurface.receiveShadow = true;
+
+laptop.add(BP_keyboardSurface);
+
+let BP_keyboardMode = "ABC";
+let BP_keyboardHits = [];
+let BP_keyboardCaps = false;
+let BP_keyboardShift = false;
+
+const BP_KW = BP_keyboardCanvas.width;
+const BP_KH = BP_keyboardCanvas.height;
+
+function BP_roundRect(ctx, x, y, w, h, radius) {
+
+  const r = Math.min(radius, w / 2, h / 2);
+
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function BP_addHit(x, y, w, h, value, type = "key") {
+
+  BP_keyboardHits.push({
+    x, y, w, h, value, type
+  });
+
+}
+
+
+function BP_drawKey(ctx, key, x, y, w, h) {
+
+  const special = key.type === "special";
+  const emoji = key.type === "emoji";
+
+  // Subtle blue shadow under every digital key.
+  ctx.save();
+
+  ctx.shadowColor = special
+    ? "rgba(26,145,255,0.42)"
+    : "rgba(0,110,255,0.28)";
+
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 4;
+
+  const radius = Math.min(13, h * 0.18);
+
+  const gradient = ctx.createLinearGradient(
+    x, y, x, y + h
+  );
+
+  if (special) {
+    gradient.addColorStop(0, "#244c70");
+    gradient.addColorStop(0.45, "#153655");
+    gradient.addColorStop(1, "#0b2038");
+  } else {
+    gradient.addColorStop(0, "#23364d");
+    gradient.addColorStop(0.35, "#14283d");
+    gradient.addColorStop(1, "#0a1728");
+  }
+
+  BP_roundRect(
+    ctx,
+    x + 2,
+    y + 2,
+    w - 4,
+    h - 5,
+    radius
+  );
+
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  ctx.restore();
+
+
+  // Fine electric-blue key outline.
+  BP_roundRect(
+    ctx,
+    x + 2,
+    y + 2,
+    w - 4,
+    h - 5,
+    radius
+  );
+
+  ctx.strokeStyle = special
+    ? "#48aaff"
+    : "#42698f";
+
+  ctx.lineWidth = special ? 2.2 : 1.6;
+  ctx.stroke();
+
+
+  // Thin upper reflection.
+  ctx.save();
+
+  ctx.beginPath();
+  ctx.moveTo(x + 13, y + 5);
+  ctx.lineTo(x + w - 13, y + 5);
+
+  ctx.strokeStyle = "#d9efff25";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+
+  // Key lettering.
+  ctx.fillStyle = special
+    ? "#9ed4ff"
+    : "#edf6ff";
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  let fontSize = 30;
+
+  if (key.label.length > 5) fontSize = 21;
+  if (key.label.length > 8) fontSize = 16;
+
+  if (emoji) fontSize = 38;
+
+  ctx.font = `600 ${fontSize}px Arial`;
+
+  ctx.shadowColor = special
+    ? "#168bff88"
+    : "#00000066";
+
+  ctx.shadowBlur = 5;
+
+  ctx.fillText(
+    key.label,
+    x + w / 2,
+    y + h / 2 - 1
+  );
+
+  ctx.shadowBlur = 0;
+
+
+  // Keep the original hit detection values.
+  BP_addHit(
+    x, y, w, h,
+    key.value,
+    key.type || "key"
+  );
+
+}
+
+function BP_drawWeightedRow(ctx, items, y, height) {
+
+  const left = 28;
+  const right = 28;
+  const gap = 9;
+
+  const available =
+    BP_KW - left - right -
+    gap * (items.length - 1);
+
+  const totalWeight = items.reduce(
+    (sum, item) => sum + (item.weight || 1),
+    0
+  );
+
+  let x = left;
+
+  items.forEach(item => {
+
+    const width =
+      available * (item.weight || 1) / totalWeight;
+
+    BP_drawKey(
+      ctx,
+      item,
+      x,
+      y,
+      width,
+      height
+    );
+
+    x += width + gap;
+
+  });
+
+}
+
+function BP_key(label, value, weight = 1, type = "key") {
+  return { label, value, weight, type };
+}
+
+const BP_ABC_ROWS = [
+
+  [
+    ["q","w"],["w","w"],["e","e"],["r","r"],
+    ["t","t"],["y","y"],["u","u"],["i","i"],
+    ["o","o"],["p","p"]
+  ],
+
+  [
+    ["a","a"],["s","s"],["d","d"],["f","f"],
+    ["g","g"],["h","h"],["j","j"],["k","k"],
+    ["l","l"]
+  ],
+
+  [
+    ["SHIFT","SHIFT",1.45],
+    ["z","z"],["x","x"],["c","c"],["v","v"],
+    ["b","b"],["n","n"],["m","m"],
+    ["⌫","BACKSPACE",1.45]
+  ],
+
+  [
+    ["123","MODE123",1.35],
+    [",",",",0.7],
+    ["☺","MODEEMOJI",0.85],
+    ["SPACE"," ",4.2],
+    [".",".",0.7],
+    ["↵","ENTER",1.3]
+  ]
+
+];
+
+const BP_NUM_ROWS = [
+
+  [
+    ["1","1"],["2","2"],["3","3"],
+    ["4","4"],["5","5"],["6","6"],
+    ["7","7"],["8","8"],["9","9"]
+  ],
+
+  [
+    ["-","-"],["0","0"],["/","/"],
+    [":",":"],[";",";"],["(", "("],
+    [")",")"],["$","$"],["&","&"]
+  ],
+
+  [
+    ["#+=","MODESYM",1.4],
+    ["*", "*"],["\"", "\""],["'", "'"],
+    ["@", "@"],["⌫","BACKSPACE",1.4]
+  ],
+
+  [
+    ["ABC","MODEABC",1.3],
+    ["☺","MODEEMOJI",0.9],
+    ["SPACE"," ",4.2],
+    [".",".",0.7],
+    ["↵","ENTER",1.3]
+  ]
+
+];
+
+const BP_SYMBOL_ROWS = [
+
+  [
+    ["[","["],["]","]"],["{","{"],["}","}"],
+    ["#","#"],["%","%"],["^","^"],
+    ["*","*"],["+","+"]
+  ],
+
+  [
+    ["_","_"],["\\\\","\\\\"],["|","|"],
+    ["~","~"],["<","<"],[">",">"],
+    ["€","€"],["£","£"],["¥","¥"]
+  ],
+
+  [
+    ["123","MODE123",1.35],
+    ["!","!"],["?","?"],["=","="],
+    ["⌫","BACKSPACE",1.4]
+  ],
+
+  [
+    ["ABC","MODEABC",1.3],
+    ["☺","MODEEMOJI",0.9],
+    ["SPACE"," ",4.2],
+    [".",".",0.7],
+    ["↵","ENTER",1.3]
+  ]
+
+];
+
+const BP_EMOJI_ROWS = [
+
+  ["😀","😂","🥰","😍","😎","😭","😊","🤔","🔥"],
+  ["❤️","✨","💙","💯","👍","🙏","🎉","🚀","🌟"],
+  ["🐱","🐶","🌍","🌈","☀️","🌙","⚡","🍕","🎮"]
+
+];
+
+
+function BP_drawTabs(ctx) {
+
+  // Four modes only. No separate PAD tab.
+  const tabs = [
+    ["ABC","ABC"],
+    ["123","123"],
+    ["SYM","SYM"],
+    ["EMOJI","EMOJI"]
+  ];
+
+  const margin = 28;
+  const gap = 16;
+
+  const width =
+    (BP_KW - margin * 2 - gap * 3) / 4;
+
+  tabs.forEach((tab, i) => {
+
+    const x = margin + i * (width + gap);
+    const active = BP_keyboardMode === tab[1];
+
+    BP_roundRect(ctx, x, 18, width, 66, 16);
+
+    ctx.fillStyle = active
+      ? "#1766a8"
+      : "#172b40";
+
+    ctx.fill();
+
+    ctx.strokeStyle = active
+      ? "#6cbcff"
+      : "#3a5875";
+
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = active
+      ? "#ffffff"
+      : "#a9c5df";
+
+    ctx.font = "bold 25px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(
+      tab[0],
+      x + width / 2,
+      51
+    );
+
+    BP_addHit(
+      x, 18, width, 66,
+      tab[1],
+      "mode"
+    );
+
+  });
+
+}
+
+
+function BP_drawKeyboard() {
+
+  const ctx = BP_keyboardContext;
+
+  BP_keyboardHits = [];
+
+  const bg = ctx.createLinearGradient(
+    0, 0, 0, BP_KH
+  );
+
+  bg.addColorStop(0, "#0b1725");
+  bg.addColorStop(1, "#101f30");
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, BP_KW, BP_KH);
+
+  BP_drawTabs(ctx);
+
+  // ABC / NUMBER / SYMBOL KEYBOARDS
+  if (
+    BP_keyboardMode === "ABC" ||
+    BP_keyboardMode === "123" ||
+    BP_keyboardMode === "SYM"
+  ) {
+
+    let rows;
+
+    if (BP_keyboardMode === "ABC") {
+      rows = BP_ABC_ROWS;
+    } else if (BP_keyboardMode === "123") {
+      rows = BP_NUM_ROWS;
+    } else {
+      rows = BP_SYMBOL_ROWS;
+    }
+
+    const startY = 112;
+    const rowHeight = 104;
+    const rowGap = 12;
+
+    rows.forEach((row, index) => {
+
+      const items = row.map(item => {
+
+        const label = item[0];
+        const value = item[1];
+        const weight = item[2] || 1;
+
+        let special = false;
+
+        if (
+          value.startsWith("MODE") ||
+          value === "SHIFT" ||
+          value === "BACKSPACE" ||
+          value === "ENTER" ||
+          value === " "
+        ) {
+          special = true;
+        }
+
+        return BP_key(
+          label,
+          value,
+          weight,
+          special ? "special" : "key"
+        );
+
+      });
+
+      BP_drawWeightedRow(
+        ctx,
+        items,
+        startY + index * (rowHeight + rowGap),
+        rowHeight
+      );
+
+    });
+
+    if (BP_keyboardCaps || BP_keyboardShift) {
+
+      ctx.fillStyle = "#77c5ff";
+      ctx.font = "18px Arial";
+      ctx.textAlign = "right";
+
+      ctx.fillText(
+        BP_keyboardCaps ? "CAPS ON" : "SHIFT ON",
+        BP_KW - 28,
+        628
+      );
+
+    }
+
+  }
+
+  // EMOJI KEYBOARD
+  else if (BP_keyboardMode === "EMOJI") {
+
+    const startY = 125;
+    const rowHeight = 112;
+    const gapY = 15;
+
+    BP_EMOJI_ROWS.forEach((row, rowIndex) => {
+
+      const items = row.map(emoji =>
+        BP_key(emoji, emoji, 1, "emoji")
+      );
+
+      BP_drawWeightedRow(
+        ctx,
+        items,
+        startY + rowIndex * (rowHeight + gapY),
+        rowHeight
+      );
+
+    });
+
+    const bottomItems = [
+      BP_key("ABC","MODEABC",1.4,"special"),
+      BP_key("123","MODE123",1.4,"special"),
+      BP_key("SPACE"," ",4,"special"),
+      BP_key("⌫","BACKSPACE",1.4,"special")
+    ];
+
+    BP_drawWeightedRow(
+      ctx,
+      bottomItems,
+      520,
+      100
+    );
+
+  }
+
+  BP_keyboardTexture.needsUpdate = true;
+
+}
+
+BP_drawKeyboard();
+
+
+/* END BP_DIGITAL_TOUCH_DECK_V5_START */
+
+
+/* BOTTOM RUBBER FEET */
+
+for(const x of [-2.45,2.45]){
+  for(const z of [-1.55,1.55]){
+    box(laptop,.32,.06,.18,black,x,-.13,z);
+  }
+}
+
+
+/* LID GROUP */
+
+const lid=new THREE.Group();
+laptop.add(lid);
+
+lid.position.set(0,.19,-1.75);
+
+
+/* SCREEN SHELL */
+
+box(lid,5.9,3.72,.16,aluminum,0,1.86,0);
+box(lid,5.72,3.54,.035,black,0,1.86,.095);
+box(lid,5.57,3.39,.025,glass,0,1.86,.12);
+
+
+/* CAMERA */
+
+const cameraDot=new THREE.Mesh(
+  new THREE.SphereGeometry(.035,16,16),
+  black
+);
+
+cameraDot.position.set(0,3.56,.15);
+lid.add(cameraDot);
+
+
+/* SCREEN DOM */
+
+const screenElement=document.getElementById("screen-ui");
+
+const screenObject=new CSS3DObject(screenElement);
+
+screenObject.position.set(0,1.86,.145);
+screenObject.scale.set(5.48/960,3.43/600,1);
+
+lid.add(screenObject);
+
+/* Allow real screen interaction */
+screenElement.style.pointerEvents="auto";
+
+
+/* LOWER BEZEL LOGO */
+
+const logoCanvas=document.createElement("canvas");
+
+logoCanvas.width=512;
+logoCanvas.height=80;
+
+const ctx=logoCanvas.getContext("2d");
+
+ctx.fillStyle="#d5e2f2";
+ctx.font="bold 42px Arial";
+ctx.textAlign="center";
+ctx.fillText("BLUCKY PRIME",256,53);
+
+const logoTexture=new THREE.CanvasTexture(logoCanvas);
+
+const logo=new THREE.Mesh(
+  new THREE.PlaneGeometry(1.2,.18),
+  new THREE.MeshBasicMaterial({
+    map:logoTexture,
+    transparent:true
+  })
+);
+
+logo.position.set(0,.16,.15);
+lid.add(logo);
+
+
+/* FLOATING PRESENTATION */
+
+const halo=new THREE.Mesh(
+  new THREE.CircleGeometry(4.3,80),
+  new THREE.MeshBasicMaterial({
+    color:0x1c69b7,
+    transparent:true,
+    opacity:.10,
+    side:THREE.DoubleSide
+  })
+);
+
+halo.rotation.x=-Math.PI/2;
+halo.position.y=-.6;
+
+scene.add(halo);
+
+/* Blue base response is handled by hit-tested controls below. */
+
+
+/* SCREEN APP LOGIC */
+
+const apps=[
+  "browser","projects","notes","calculator",
+  "files","terminal","editor","about"
+];
+
+
+function closeApps(){
+  apps.forEach(a=>{
+    document.getElementById("app-"+a).classList.remove("active");
+  });
+}
+
+
+function openApp(name){
+  closeApps();
+
+  const el=document.getElementById("app-"+name);
+
+  if(el)el.classList.add("active");
+
+  document.getElementById("startmenu").classList.remove("show");
+
+  if(name==="notes"){
+    document.getElementById("notes").value=
+      localStorage.getItem("bp-v2-notes")||"";
+  }
+
+  if(name==="editor")runCode();
+}
+
+
+document.querySelectorAll("[data-app]").forEach(b=>{
+  b.addEventListener("click",()=>openApp(b.dataset.app));
+});
+
+document.querySelectorAll("[data-launch]").forEach(b=>{
+  b.addEventListener("click",()=>openApp(b.dataset.launch));
+});
+
+document.querySelectorAll("[data-close]").forEach(b=>{
+  b.addEventListener("click",closeApps);
+});
+
+
+document.getElementById("start").addEventListener("click",()=>{
+  document.getElementById("startmenu").classList.toggle("show");
+});
+
+
+document.getElementById("notes").addEventListener("input",e=>{
+  localStorage.setItem("bp-v2-notes",e.target.value);
+});
+
+
+/* CLOCK */
+
+function updateClock(){
+  const d=new Date();
+
+  document.getElementById("clocktime").textContent=
+    d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+
+  document.getElementById("clockdate").textContent=
+    d.toLocaleDateString();
+
+  document.getElementById("topdate").textContent=
+    d.toLocaleDateString([],{
+      weekday:"short",
+      month:"short",
+      day:"numeric"
+    });
+}
+
+updateClock();
+setInterval(updateClock,1000);
+
+
+/* CALCULATOR */
+
+let expression="";
+
+document.querySelectorAll("[data-calc]").forEach(b=>{
+  b.addEventListener("click",()=>{
+    const v=b.dataset.calc;
+
+    if(v==="clear"){
+      expression="";
+    }
+    else if(v==="="){
+      try{
+        if(
+          expression.length>80 ||
+          !/^[0-9+\-*/(). ]+$/.test(expression)
+        )throw 0;
+
+        const result=Function(
+          '"use strict";return ('+expression+')'
+        )();
+
+        if(!Number.isFinite(result))throw 0;
+
+        expression=String(Number(result.toFixed(8)));
+
+      }catch(e){
+        expression="Error";
+      }
+    }
+    else{
+      if(expression==="Error")expression="";
+      expression+=v;
+    }
+
+    document.getElementById("calcdisplay").textContent=
+      expression||"0";
+  });
+});
+
+
+/* BROWSER */
+
+document.getElementById("visit").addEventListener("click",()=>{
+  window.open(
+    "https://bluckyprime.github.io/bluckyweb/",
+    "_blank",
+    "noopener"
+  );
+});
+
+
+document.getElementById("go").addEventListener("click",()=>{
+  let value=document.getElementById("address").value.trim();
+
+  if(value.includes("bluckyprime.github.io")){
+    window.open(
+      "https://"+value.replace(/^https?:\/\//,""),
+      "_blank",
+      "noopener"
+    );
+  }
+  else{
+    document.getElementById("browserpage").innerHTML=
+      "<h2>Mini Browser</h2><p>Try bluckyprime.github.io</p>";
+  }
+});
+
+
+/* CODE EDITOR */
+
+function runCode(){
+  document.getElementById("preview").srcdoc=
+    document.getElementById("code").value;
+}
+
+document.getElementById("run").addEventListener("click",runCode);
+
+
+/* TERMINAL */
+
+const term=document.getElementById("termout");
+
+function writeTerm(t){
+  term.textContent+=t+"\n";
+  term.scrollTop=term.scrollHeight;
+}
+
+
+document.getElementById("terminalinput").addEventListener(
+  "keydown",e=>{
+    if(e.key!=="Enter")return;
+
+    const cmd=e.target.value.trim().toLowerCase();
+
+    e.target.value="";
+
+    writeTerm("> "+cmd);
+
+    if(cmd==="help"){
+      writeTerm("help, about, date, time, clear, projects, whoami");
+    }
+    else if(cmd==="about"){
+      writeTerm("BLUCKY Virtual Laptop V2");
+    }
+    else if(cmd==="date"){
+      writeTerm(new Date().toDateString());
+    }
+    else if(cmd==="time"){
+      writeTerm(new Date().toLocaleTimeString());
+    }
+    else if(cmd==="clear"){
+      term.textContent="";
+    }
+    else if(cmd==="projects"){
+      openApp("projects");
+    }
+    else if(cmd==="whoami"){
+      writeTerm("guest@blucky-virtual-laptop");
+    }
+    else if(cmd){
+      writeTerm("Command not found. Type help.");
+    }
+  }
+);
+
+
+
+
+/* BP_DIGITAL_TOUCH_INTERACTION_V6_START */
+
+/*
+  BLUCKY PRIME — AUTOMATIC TOUCH DECK
+
+  Tap a digital key:
+      Type the selected character.
+
+  One finger sliding on the deck:
+      Move the screen cursor automatically.
+
+  Two fingers sliding on the deck:
+      Scroll the parent website.
+
+  No PAD mode.
+  No separate touchpad area.
+*/
+
+const BP_keyboardRaycaster = new THREE.Raycaster();
+const BP_keyboardPointer = new THREE.Vector2();
+
+const cursor = document.getElementById("cursor");
+
+let cursorX = 480;
+let cursorY = 300;
+
+function BP_showCursor() {
+
+  if (!cursor) return;
+
+  cursor.style.display = "block";
+  cursor.style.left = cursorX + "px";
+  cursor.style.top = cursorY + "px";
+
+}
+
+function BP_moveCursor(dx, dy) {
+
+  cursorX = Math.max(
+    2,
+    Math.min(940, cursorX + dx * 2.0)
+  );
+
+  cursorY = Math.max(
+    2,
+    Math.min(580, cursorY + dy * 2.0)
+  );
+
+  BP_showCursor();
+
+}
+
+function BP_screenClick(button = 0) {
+
+  const rect = screenElement.getBoundingClientRect();
+
+  const x =
+    rect.left + (cursorX / 960) * rect.width;
+
+  const y =
+    rect.top + (cursorY / 600) * rect.height;
+
+  const target = document.elementFromPoint(x, y);
+
+  if (!target) return;
+
+  // Make text fields focusable when clicked.
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement
+  ) {
+    target.focus();
+  }
+
+  target.dispatchEvent(
+    new MouseEvent(
+      button === 2 ? "contextmenu" : "click",
+      {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX: x,
+        clientY: y,
+        button
+      }
+    )
+  );
+
+}
+
+
+function BP_getDeckHit(event) {
+
+  const rect =
+    renderer.domElement.getBoundingClientRect();
+
+  BP_keyboardPointer.x =
+    ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+  BP_keyboardPointer.y =
+    -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  BP_keyboardRaycaster.setFromCamera(
+    BP_keyboardPointer,
+    camera
+  );
+
+  const hits =
+    BP_keyboardRaycaster.intersectObject(
+      BP_keyboardSurface,
+      false
+    );
+
+  if (!hits.length) return null;
+
+  return hits[0];
+
+}
+
+
+function BP_findDeckAction(uv) {
+
+  const x = uv.x * BP_KW;
+  const y = (1 - uv.y) * BP_KH;
+
+  for (
+    let i = BP_keyboardHits.length - 1;
+    i >= 0;
+    i--
+  ) {
+
+    const hit = BP_keyboardHits[i];
+
+    if (
+      x >= hit.x &&
+      x <= hit.x + hit.w &&
+      y >= hit.y &&
+      y <= hit.y + hit.h
+    ) {
+      return hit;
+    }
+
+  }
+
+  return null;
+
+}
+
+
+function BP_insertText(value) {
+
+  const target = document.activeElement;
+
+  if (
+    !target ||
+    !(
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement
+    )
+  ) {
+    return;
+  }
+
+  if (
+    target instanceof HTMLInputElement &&
+    [
+      "button",
+      "checkbox",
+      "radio",
+      "submit",
+      "reset",
+      "file",
+      "range",
+      "color"
+    ].includes(target.type)
+  ) {
+    return;
+  }
+
+  let start =
+    target.selectionStart ?? target.value.length;
+
+  let end =
+    target.selectionEnd ?? target.value.length;
+
+  if (value === "BACKSPACE") {
+
+    if (start === end && start > 0) {
+
+      const before =
+        target.value.slice(0, start);
+
+      const last =
+        Array.from(before).pop() || "";
+
+      const removeLength = last.length;
+
+      target.value =
+        target.value.slice(0, start - removeLength) +
+        target.value.slice(end);
+
+      start -= removeLength;
+
+    } else {
+
+      target.value =
+        target.value.slice(0, start) +
+        target.value.slice(end);
+
+    }
+
+    target.setSelectionRange(start, start);
+
+  }
+
+  else if (value === "ENTER") {
+
+    if (target instanceof HTMLTextAreaElement) {
+
+      target.value =
+        target.value.slice(0, start) +
+        "\n" +
+        target.value.slice(end);
+
+      target.setSelectionRange(start + 1, start + 1);
+
+    } else {
+
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true
+        })
+      );
+
+      target.dispatchEvent(
+        new KeyboardEvent("keyup", {
+          key: "Enter",
+          bubbles: true
+        })
+      );
+
+      return;
+
+    }
+
+  }
+
+  else {
+
+    let text = value;
+
+    if (/^[a-z]$/i.test(text)) {
+
+      if (BP_keyboardCaps !== BP_keyboardShift) {
+        text = text.toUpperCase();
+      } else {
+        text = text.toLowerCase();
+      }
+
+    }
+
+    target.value =
+      target.value.slice(0, start) +
+      text +
+      target.value.slice(end);
+
+    const next =
+      start + text.length;
+
+    target.setSelectionRange(next, next);
+
+    if (BP_keyboardShift) {
+      BP_keyboardShift = false;
+      BP_drawKeyboard();
+    }
+
+  }
+
+  target.dispatchEvent(
+    new InputEvent("input", {
+      bubbles: true,
+      inputType: "insertText",
+      data: value.length === 1 ? value : null
+    })
+  );
+
+  target.dispatchEvent(
+    new Event("change", {
+      bubbles: true
+    })
+  );
+
+}
+
+
+function BP_switchKeyboardMode(mode) {
+
+  BP_keyboardMode = mode;
+  BP_drawKeyboard();
+
+}
+
+
+function BP_activateKeyboardAction(action) {
+
+  if (!action) return;
+
+  if (action.type === "mode") {
+    BP_switchKeyboardMode(action.value);
+    return;
+  }
+
+  const value = action.value;
+
+  if (value === "SHIFT") {
+    BP_keyboardShift = !BP_keyboardShift;
+    BP_drawKeyboard();
+    return;
+  }
+
+  if (value === "CAPS") {
+    BP_keyboardCaps = !BP_keyboardCaps;
+    BP_drawKeyboard();
+    return;
+  }
+
+  if (value === "MODEABC") {
+    BP_switchKeyboardMode("ABC");
+    return;
+  }
+
+  if (value === "MODE123") {
+    BP_switchKeyboardMode("123");
+    return;
+  }
+
+  if (value === "MODESYM") {
+    BP_switchKeyboardMode("SYM");
+    return;
+  }
+
+  if (value === "MODEEMOJI") {
+    BP_switchKeyboardMode("EMOJI");
+    return;
+  }
+
+  if (
+    value === "BACKSPACE" ||
+    value === "ENTER"
+  ) {
+    BP_insertText(value);
+    return;
+  }
+
+  BP_insertText(value);
+
+}
+
+
+/* Track fingers touching the digital deck. */
+
+const BP_keyboardPointers = new Map();
+
+let BP_lastTwoFingerY = null;
+
+
+function BP_pointerCentroidY() {
+
+  const values = Array.from(
+    BP_keyboardPointers.values()
+  );
+
+  if (values.length < 2) return null;
+
+  return values.reduce(
+    (sum, item) => sum + item.y,
+    0
+  ) / values.length;
+
+}
+
+
+/* POINTER DOWN */
+
+renderer.domElement.addEventListener(
+  "pointerdown",
+
+  event => {
+
+    const hit = BP_getDeckHit(event);
+
+    if (!hit) return;
+
+    const action =
+      BP_findDeckAction(hit.uv.clone());
+
+    BP_keyboardPointers.set(
+      event.pointerId,
+      {
+        x: event.clientX,
+        y: event.clientY,
+
+        startX: event.clientX,
+        startY: event.clientY,
+
+        moved: false,
+        multiTouch: false,
+
+        action: action
+      }
+    );
+
+    // When a second finger joins, this gesture
+    // becomes a scrolling gesture, not a key tap.
+    if (BP_keyboardPointers.size >= 2) {
+
+      BP_keyboardPointers.forEach(state => {
+        state.multiTouch = true;
+      });
+
+      BP_lastTwoFingerY =
+        BP_pointerCentroidY();
+
+    }
+
+    try {
+
+      renderer.domElement.setPointerCapture(
+        event.pointerId
+      );
+
+    } catch (error) {}
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+  },
+
+  { passive: false }
+);
+
+
+/* POINTER MOVE */
+
+renderer.domElement.addEventListener(
+  "pointermove",
+
+  event => {
+
+    if (
+      !BP_keyboardPointers.has(event.pointerId)
+    ) {
+      return;
+    }
+
+    const state =
+      BP_keyboardPointers.get(event.pointerId);
+
+    const dx = event.clientX - state.x;
+    const dy = event.clientY - state.y;
+
+    const totalDistance = Math.hypot(
+      event.clientX - state.startX,
+      event.clientY - state.startY
+    );
+
+    if (totalDistance > 8) {
+      state.moved = true;
+    }
+
+    state.x = event.clientX;
+    state.y = event.clientY;
+
+    // TWO FINGERS = WEBSITE SCROLL
+    if (BP_keyboardPointers.size >= 2) {
+
+      const currentY =
+        BP_pointerCentroidY();
+
+      if (
+        BP_lastTwoFingerY !== null &&
+        currentY !== null
+      ) {
+
+        const scrollDelta =
+          BP_lastTwoFingerY - currentY;
+
+        if (Math.abs(scrollDelta) > 0.1) {
+
+          scrollParentBy(
+            0,
+            scrollDelta * 1.45
+          );
+
+        }
+
+      }
+
+      BP_lastTwoFingerY = currentY;
+
+    }
+
+    // ONE FINGER = AUTOMATIC TOUCHPAD
+    else if (state.moved) {
+
+      BP_moveCursor(dx, dy);
+
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+  },
+
+  { passive: false }
+);
+
+
+/* FINISH TOUCH */
+
+function BP_finishDeckPointer(event) {
+
+  if (
+    !BP_keyboardPointers.has(event.pointerId)
+  ) {
+    return;
+  }
+
+  const state =
+    BP_keyboardPointers.get(event.pointerId);
+
+  const wasMultiTouch =
+    state.multiTouch ||
+    BP_keyboardPointers.size > 1;
+
+  BP_keyboardPointers.delete(
+    event.pointerId
+  );
+
+  if (BP_keyboardPointers.size < 2) {
+    BP_lastTwoFingerY = null;
+  }
+
+  // A stationary single-finger tap activates
+  // the digital key or keyboard mode.
+  if (
+    !state.moved &&
+    !wasMultiTouch
+  ) {
+
+    if (state.action) {
+
+      BP_activateKeyboardAction(
+        state.action
+      );
+
+    } else {
+
+      // Empty deck tap behaves like a trackpad click.
+      BP_screenClick(0);
+
+    }
+
+  }
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+}
+
+
+renderer.domElement.addEventListener(
+  "pointerup",
+  BP_finishDeckPointer,
+  { passive: false }
+);
+
+
+renderer.domElement.addEventListener(
+  "pointercancel",
+
+  event => {
+
+    if (
+      BP_keyboardPointers.has(event.pointerId)
+    ) {
+
+      BP_keyboardPointers.delete(
+        event.pointerId
+      );
+
+      if (BP_keyboardPointers.size < 2) {
+        BP_lastTwoFingerY = null;
+      }
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+    }
+
+  },
+
+  { passive: false }
+);
+
+
+/* END BP_DIGITAL_TOUCH_INTERACTION_V6_START */
+
+
+
+/* ==========================================================
+   BLUCKY PRIME V5 — SURFACE-ONLY LAPTOP INTERACTION
+   ========================================================== */
+
+/*
+  Laptop model / blue base:
+      Rotate, pinch zoom and wheel zoom.
+
+  Outside the actual model:
+      Forward touch scrolling to the parent website.
+
+  Double tap on laptop:
+      Restore original camera position and zoom.
+*/
+
+renderer.domElement.style.touchAction = "none";
+
+const interactionPointers = new Map();
+const backgroundPointers = new Map();
+
+const orbitState = new THREE.Spherical();
+
+orbitState.setFromVector3(
+  camera.position.clone().sub(controls.target)
+);
+
+camera.lookAt(controls.target);
+
+const initialOrbitState = orbitState.clone();
+
+let previousPinchDistance = 0;
+let lastLaptopTap = null;
+
+/* Floating animation pauses for 10 seconds after touch. */
+
+const BP_FLOAT_BASE_Y = laptop.position.y;
+
+let BP_FLOAT_PAUSE_UNTIL = 0;
+let BP_FLOAT_PAUSE_Y = laptop.position.y;
+
+const interactionRay = new THREE.Raycaster();
+const interactionPointer = new THREE.Vector2();
+
+
+/* Parent website scrolling */
+
+
+let backgroundInertiaVelocity = 0;
+let backgroundInertiaFrame = 0;
+
+
+/* Parent website scrolling — instant movement */
+
+function scrollParentBy(dx, dy) {
+
+  try {
+
+    const target =
+      (window.parent && window.parent !== window)
+        ? window.parent
+        : window;
+
+    const doc = target.document;
+    const root = doc.documentElement;
+    const body = doc.body;
+
+    const oldRootBehavior = root.style.scrollBehavior;
+    const oldBodyBehavior = body ? body.style.scrollBehavior : "";
+
+    root.style.scrollBehavior = "auto";
+    if (body) body.style.scrollBehavior = "auto";
+
+    target.scrollTo({
+      left: target.scrollX + dx,
+      top: target.scrollY + dy,
+      behavior: "instant"
+    });
+
+    root.style.scrollBehavior = oldRootBehavior;
+    if (body) body.style.scrollBehavior = oldBodyBehavior;
+
+  } catch (error) {
+
+    try {
+      window.parent.postMessage({
+        type: "bp-laptop-parent-scroll",
+        dx: dx,
+        dy: dy
+      }, "*");
+    } catch (ignored) {}
+
+  }
+}
+
+
+/* Stop an existing momentum animation */
+
+function stopBackgroundInertia() {
+
+  if (backgroundInertiaFrame) {
+    cancelAnimationFrame(backgroundInertiaFrame);
+  }
+
+  backgroundInertiaFrame = 0;
+  backgroundInertiaVelocity = 0;
+}
+
+
+/* Start natural-feeling scroll momentum */
+
+function startBackgroundInertia() {
+
+  if (backgroundInertiaFrame) {
+    cancelAnimationFrame(backgroundInertiaFrame);
+  }
+
+  backgroundInertiaFrame = 0;
+
+  if (Math.abs(backgroundInertiaVelocity) < 0.35) {
+    backgroundInertiaVelocity = 0;
+    return;
+  }
+
+  let previousFrameTime = performance.now();
+
+  function animateBackgroundScroll(now) {
+
+    const elapsed = Math.min(
+      2,
+      (now - previousFrameTime) / 16.67
+    );
+
+    previousFrameTime = now;
+
+    scrollParentBy(
+      0,
+      backgroundInertiaVelocity * elapsed
+    );
+
+    backgroundInertiaVelocity *= Math.pow(
+      0.92,
+      elapsed
+    );
+
+    if (Math.abs(backgroundInertiaVelocity) > 0.25) {
+
+      backgroundInertiaFrame =
+        requestAnimationFrame(animateBackgroundScroll);
+
+    } else {
+
+      backgroundInertiaVelocity = 0;
+      backgroundInertiaFrame = 0;
+
+    }
+  }
+
+  backgroundInertiaFrame =
+    requestAnimationFrame(animateBackgroundScroll);
+}
+
+
+/* Actual laptop / blue base hit detection */
+
+function getInteractionHit(event) {
+
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  interactionPointer.x =
+    ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+  interactionPointer.y =
+    -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  interactionRay.setFromCamera(
+    interactionPointer,
+    camera
+  );
+
+  const hits = interactionRay.intersectObjects(
+    [laptop, halo],
+    true
+  );
+
+  if (!hits.length) return null;
+
+  // Only the real laptop and its nearby blue base
+  // are allowed to receive rotation gestures.
+  const BLUE_BASE_TOUCH_RADIUS = 1.85;
+
+  for (const hit of hits) {
+
+    const object = hit.object;
+
+    // Keyboard touches are handled by the keyboard system.
+    if (
+      object.name === "bpKeyboardSurface" ||
+      object.name === "bpKeyboardKey"
+    ) {
+      return null;
+    }
+
+    // The blue halo is visually large, but its
+    // interactive area is restricted to the laptop.
+    if (object === halo) {
+
+      const localPoint = hit.point.clone();
+
+      halo.worldToLocal(localPoint);
+
+      const distanceFromCenter = Math.hypot(
+        localPoint.x,
+        localPoint.z
+      );
+
+      if (distanceFromCenter > BLUE_BASE_TOUCH_RADIUS) {
+        continue;
+      }
+
+    }
+
+    return hit;
+  }
+
+  // Everything outside the laptop/base is
+  // treated as normal website scrolling space.
+  return null;
+}
+
+
+/* Camera update */
+
+function updateCameraFromOrbit() {
+
+  // Original zoom limits are preserved.
+  orbitState.radius = THREE.MathUtils.clamp(
+    orbitState.radius,
+    5.2,
+    16
+  );
+
+  orbitState.phi = THREE.MathUtils.clamp(
+    orbitState.phi,
+    .05,
+    Math.PI - .05
+  );
+
+  camera.position
+    .setFromSpherical(orbitState)
+    .add(controls.target);
+
+  camera.lookAt(controls.target);
+}
+
+
+/* Reset to the exact initial camera state */
+
+function resetLaptopCamera() {
+
+  orbitState.copy(initialOrbitState);
+
+  previousPinchDistance = 0;
+
+  updateCameraFromOrbit();
+
+  halo.userData.touchGlow = .16;
+  halo.userData.touchScale = .06;
+}
+
+
+/* Pinch distance */
+
+function getPointerDistance() {
+
+  const points = Array.from(
+    interactionPointers.values()
+  );
+
+  if (points.length < 2) return 0;
+
+  const dx = points[0].x - points[1].x;
+  const dy = points[0].y - points[1].y;
+
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+
+/* Pointer down */
+
+renderer.domElement.addEventListener(
+  "pointerdown",
+
+  e => {
+
+    const hit = getInteractionHit(e);
+
+    if (hit) {
+
+      // A real touch on the laptop pauses floating for 10 seconds.
+      if (e.pointerType === "touch") {
+
+        BP_FLOAT_PAUSE_Y = laptop.position.y;
+
+        BP_FLOAT_PAUSE_UNTIL =
+          performance.now() + 10000;
+
+      }
+
+      interactionPointers.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false
+      });
+
+      try {
+        renderer.domElement.setPointerCapture(e.pointerId);
+      } catch (error) {}
+
+      if (interactionPointers.size === 2) {
+        previousPinchDistance = getPointerDistance();
+      }
+
+      if (e.pointerType === "touch") {
+        halo.userData.touchGlow = .18;
+        halo.userData.touchScale = .08;
+      }
+
+      e.preventDefault();
+
+      return;
+    }
+
+    // Keyboard interaction is handled above.
+    // Other blank areas remain website scrolling areas.
+
+    // Blank transparent area = website scrolling.
+    stopBackgroundInertia();
+
+    backgroundPointers.set(e.pointerId, {
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0
+    });
+
+    try {
+      renderer.domElement.setPointerCapture(e.pointerId);
+    } catch (error) {}
+
+    e.preventDefault();
+
+  },
+
+  { passive: false }
+);
+
+
+/* Pointer movement */
+
+renderer.domElement.addEventListener(
+  "pointermove",
+
+  e => {
+
+    // Forward background dragging to the parent website.
+    if (backgroundPointers.has(e.pointerId)) {
+
+      const state = backgroundPointers.get(e.pointerId);
+
+      const now = performance.now();
+
+      const deltaY = state.lastY - e.clientY;
+
+      const deltaTime = Math.max(
+        1,
+        now - state.lastTime
+      );
+
+      state.lastY = e.clientY;
+      state.lastTime = now;
+
+      const instantVelocity =
+        (deltaY / deltaTime) * 16.67;
+
+      state.velocity =
+        state.velocity * 0.55 +
+        instantVelocity * 0.45;
+
+      // Immediate finger-following scroll.
+      scrollParentBy(0, deltaY * 1.25);
+
+      e.preventDefault();
+
+      return;
+    }
+
+    if (!interactionPointers.has(e.pointerId)) return;
+
+    const previous = interactionPointers.get(e.pointerId);
+
+    const dx = e.clientX - previous.x;
+    const dy = e.clientY - previous.y;
+
+    const movedDistance = Math.hypot(
+      e.clientX - previous.startX,
+      e.clientY - previous.startY
+    );
+
+    interactionPointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      startX: previous.startX,
+      startY: previous.startY,
+      moved: previous.moved || movedDistance > 9
+    });
+
+    // One finger = rotation.
+    if (interactionPointers.size === 1) {
+
+      orbitState.theta -= dx * .006;
+      orbitState.phi -= dy * .006;
+
+      updateCameraFromOrbit();
+
+    }
+
+    // Two fingers = pinch zoom.
+    else if (interactionPointers.size >= 2) {
+
+      const currentDistance = getPointerDistance();
+
+      if (
+        previousPinchDistance > 0 &&
+        currentDistance > 0
+      ) {
+
+        orbitState.radius *=
+          previousPinchDistance / currentDistance;
+
+        updateCameraFromOrbit();
+      }
+
+      previousPinchDistance = currentDistance;
+    }
+
+    e.preventDefault();
+
+  },
+
+  { passive: false }
+);
+
+
+/* Finish interactions */
+
+function finishLaptopInteraction(e) {
+
+  const state = interactionPointers.get(e.pointerId);
+
+  // Only a stationary single-finger tap counts.
+  if (
+    state &&
+    interactionPointers.size === 1 &&
+    !state.moved
+  ) {
+
+    const now = performance.now();
+
+    const isDoubleTap =
+      lastLaptopTap &&
+      now - lastLaptopTap.time < 420 &&
+      Math.hypot(
+        e.clientX - lastLaptopTap.x,
+        e.clientY - lastLaptopTap.y
+      ) < 45;
+
+    if (isDoubleTap) {
+
+      resetLaptopCamera();
+
+      lastLaptopTap = null;
+
+    } else {
+
+      lastLaptopTap = {
+        time: now,
+        x: e.clientX,
+        y: e.clientY
+      };
+
+    }
+  }
+
+  interactionPointers.delete(e.pointerId);
+
+  if (interactionPointers.size < 2) {
+    previousPinchDistance = 0;
+  }
+
+  if (e.pointerType === "touch") {
+    halo.userData.touchGlow = .035;
+  }
+}
+
+
+function finishBackgroundInteraction(e) {
+
+  const state = backgroundPointers.get(e.pointerId);
+
+  backgroundPointers.delete(e.pointerId);
+
+  if (state && backgroundPointers.size === 0) {
+
+    backgroundInertiaVelocity =
+      state.velocity * 1.25;
+
+    startBackgroundInertia();
+
+  }
+}
+
+
+renderer.domElement.addEventListener(
+  "pointerup",
+  finishLaptopInteraction
+);
+
+renderer.domElement.addEventListener(
+  "pointercancel",
+  finishLaptopInteraction
+);
+
+renderer.domElement.addEventListener(
+  "pointerup",
+  finishBackgroundInteraction
+);
+
+renderer.domElement.addEventListener(
+  "pointercancel",
+  finishBackgroundInteraction
+);
+
+
+/* Mouse wheel */
+
+renderer.domElement.addEventListener(
+  "wheel",
+
+  e => {
+
+    const hit = getInteractionHit(e);
+
+    if (hit) {
+
+      orbitState.radius *= Math.exp(e.deltaY * .001);
+
+      updateCameraFromOrbit();
+
+    } else {
+
+      // Wheel outside laptop scrolls the actual website.
+      scrollParentBy(0, e.deltaY);
+
+    }
+
+    e.preventDefault();
+
+  },
+
+  { passive: false }
+);
+
+
+/* ==========================================================
+   END V5 INTERACTION SYSTEM
+   ========================================================== */
+
+
+
+/* ANIMATION */
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  // Custom hit-tested camera controls are updated by pointer events.
+
+  const now = performance.now();
+  const t = now * .001;
+
+  // Slightly stronger floating movement.
+  // Freeze at the touched position for 10 seconds.
+  if (now < BP_FLOAT_PAUSE_UNTIL) {
+
+    laptop.position.y = BP_FLOAT_PAUSE_Y;
+
+  } else {
+
+    laptop.position.y =
+      BP_FLOAT_BASE_Y + Math.sin(t*.8)*.105;
+
+  }
+
+  laptop.rotation.y = Math.sin(t*.22)*.035;
+
+  halo.material.opacity =
+  (halo.userData.touchGlow || 0) +
+  .07 + Math.sin(t)*.018;
+
+halo.userData.touchGlow *= .90;
+halo.scale.setScalar(
+  1 + (halo.userData.touchScale || 0)
+);
+
+halo.userData.touchScale *= .90;
+
+  renderer.render(scene,camera);
+  cssRenderer.render(scene,camera);
+}
+
+animate();
+
+
+/* RESPONSIVE */
+
+function resize(){
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  cssRenderer.setSize(window.innerWidth,window.innerHeight);
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+}
+
+window.addEventListener("resize",resize);
+
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){
+    closeApps();
+
+    document.getElementById("startmenu").classList.remove("show");
+  }
+});
+
+</script>
+</body>
+</html>
