@@ -1087,11 +1087,6 @@ import {CSS3DRenderer,CSS3DObject} from
 
 const mount=document.getElementById("scene");
 
-/* BLUCKY LAPTOP STUDIO MODE */
-const BP_STUDIO_MODE =
-  new URLSearchParams(window.location.search).get("studio") === "1";
-
-
 const scene=new THREE.Scene();
 
 
@@ -3796,171 +3791,6 @@ renderer.domElement.addEventListener(
 
 
 
-/* =========================================================
-   BLUCKY LAPTOP STUDIO — OBJECT CONNECTION V1
-   Exposes existing real laptop objects to studio.html.
-   ========================================================= */
-
-if (BP_STUDIO_MODE) {
-  camera.position.set(8, 6, 10);
-  camera.lookAt(0, 1, 0);
-  controls.enabled = false;
-}
-
-const BP_STUDIO_OBJECTS = {
-  laptop: laptop,
-  body: BP_mainChassis,
-  keyboard: BP_keyboardGroup,
-  keyboardSurface: BP_keyboardSurface,
-  screen: lid
-};
-
-function BP_STUDIO_SERIALIZE_OBJECT(object) {
-  return {
-    position: {
-      x: object.position.x,
-      y: object.position.y,
-      z: object.position.z
-    },
-    rotation: {
-      x: object.rotation.x,
-      y: object.rotation.y,
-      z: object.rotation.z
-    },
-    scale: {
-      x: object.scale.x,
-      y: object.scale.y,
-      z: object.scale.z
-    }
-  };
-}
-
-function BP_STUDIO_APPLY_TRANSFORM(name, values) {
-  const object = BP_STUDIO_OBJECTS[name];
-
-  if (!object || !values) return false;
-
-  for (const key of ["position", "rotation", "scale"]) {
-    if (!values[key]) continue;
-
-    for (const axis of ["x", "y", "z"]) {
-      const value = values[key][axis];
-
-      if (Number.isFinite(value)) {
-        object[key][axis] = value;
-      }
-    }
-  }
-
-  return true;
-}
-
-function BP_STUDIO_SET_MATERIAL(name, values) {
-  const object = BP_STUDIO_OBJECTS[name];
-
-  if (!object || !values) return false;
-
-  const materials = [];
-
-  object.traverse(child => {
-    if (!child.isMesh || !child.material) return;
-
-    const list = Array.isArray(child.material)
-      ? child.material
-      : [child.material];
-
-    for (const material of list) {
-      if (material && !materials.includes(material)) {
-        materials.push(material);
-      }
-    }
-  });
-
-  for (const material of materials) {
-    if (values.color && material.color) {
-      material.color.set(values.color);
-    }
-
-    if (
-      Number.isFinite(values.metalness) &&
-      "metalness" in material
-    ) {
-      material.metalness = values.metalness;
-    }
-
-    if (
-      Number.isFinite(values.roughness) &&
-      "roughness" in material
-    ) {
-      material.roughness = values.roughness;
-    }
-
-    material.needsUpdate = true;
-  }
-
-  return true;
-}
-
-window.BP_STUDIO_API = {
-  version: "1.0",
-
-  listObjects() {
-    return Object.keys(BP_STUDIO_OBJECTS);
-  },
-
-  getState(name) {
-    const object = BP_STUDIO_OBJECTS[name];
-
-    if (!object) return null;
-
-    return BP_STUDIO_SERIALIZE_OBJECT(object);
-  },
-
-  setTransform(name, values) {
-    return BP_STUDIO_APPLY_TRANSFORM(name, values);
-  },
-
-  setMaterial(name, values) {
-    return BP_STUDIO_SET_MATERIAL(name, values);
-  },
-
-  applyProject(project) {
-    if (!project || !project.objects) return false;
-
-    for (const [name, state] of Object.entries(project.objects)) {
-      if (state.transform) {
-        BP_STUDIO_APPLY_TRANSFORM(name, state.transform);
-      }
-
-      if (state.material) {
-        BP_STUDIO_SET_MATERIAL(name, state.material);
-      }
-    }
-
-    return true;
-  },
-
-  exportProject() {
-    const result = {
-      version: "1.0",
-      project: "BLUCKY Virtual Laptop",
-      exportedAt: new Date().toISOString(),
-      objects: {}
-    };
-
-    for (const [name, object] of Object.entries(BP_STUDIO_OBJECTS)) {
-      result.objects[name] = {
-        transform: BP_STUDIO_SERIALIZE_OBJECT(object)
-      };
-    }
-
-    return result;
-  }
-};
-
-/* END BLUCKY LAPTOP STUDIO CONNECTION */
-
-
 /* ANIMATION */
 
 function animate(){
@@ -3971,22 +3801,20 @@ function animate(){
   const now = performance.now();
   const t = now * .001;
 
-  // Normal presentation animation is disabled in Studio.
-  if (!BP_STUDIO_MODE) {
+  // Slightly stronger floating movement.
+  // Freeze at the touched position for 10 seconds.
+  if (now < BP_FLOAT_PAUSE_UNTIL) {
 
-    if (now < BP_FLOAT_PAUSE_UNTIL) {
+    laptop.position.y = BP_FLOAT_PAUSE_Y;
 
-      laptop.position.y = BP_FLOAT_PAUSE_Y;
+  } else {
 
-    } else {
+    laptop.position.y =
+      BP_FLOAT_BASE_Y + Math.sin(t*.8)*.105;
 
-      laptop.position.y =
-        BP_FLOAT_BASE_Y + Math.sin(t*.8)*.105;
-
-    }
-
-    laptop.rotation.y = Math.sin(t*.22)*.035;
   }
+
+  laptop.rotation.y = Math.sin(t*.22)*.035;
 
   halo.material.opacity =
   (halo.userData.touchGlow || 0) +
