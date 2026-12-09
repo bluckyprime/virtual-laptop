@@ -1749,6 +1749,11 @@ cylinder(laptop,.095,.095,1.8,darkMetal,1.55,.18,-1.72,Math.PI/2);
 const BP_keyboardMeshes = [];
 
 const BP_keyboardGroup = new THREE.Group();
+
+// Integrated keyboard display mounting level.
+// The group sits almost flush with the laptop deck.
+BP_keyboardGroup.position.set(0, 0.124, 0);
+
 laptop.add(BP_keyboardGroup);
 
 const BP_DECK_WIDTH = 5.48;
@@ -1791,12 +1796,14 @@ const BP_keyboardSurface =
   );
 
 BP_keyboardSurface.rotation.x = -Math.PI / 2;
-BP_keyboardSurface.position.set(0, 0.132, 0);
+// Local position inside the integrated keyboard group.
+BP_keyboardSurface.position.set(0, 0, 0);
 BP_keyboardSurface.name = "bpKeyboardSurface";
 
 BP_keyboardSurface.receiveShadow = true;
 
-laptop.add(BP_keyboardSurface);
+// The display is now physically grouped with the keyboard deck.
+BP_keyboardGroup.add(BP_keyboardSurface);
 
 let BP_keyboardMode = "ABC";
 let BP_keyboardHits = [];
