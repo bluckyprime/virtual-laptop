@@ -2648,7 +2648,7 @@ function BP_createRoundedLidFace(
 /* SCREEN SHELL */
 
 // Thin XPS-inspired integrated main display.
-BP_createRoundedLidShell(
+const BP_lidBackShell = BP_createRoundedLidShell(
   lid,
   5.90, 3.72, 0.19, 0.085,
   aluminum,
@@ -2694,8 +2694,198 @@ screenObject.scale.set(5.48/960,3.43/600,1);
 
 lid.add(screenObject);
 
+
 /* Allow real screen interaction */
 screenElement.style.pointerEvents="auto";
+
+
+/* ==========================================================
+   BP_CSS3D_LID_OCCLUSION_V1
+
+   CSS3DRenderer does not participate in the WebGL depth
+   buffer. We therefore test whether the real opaque lid
+   shell blocks the camera's view of the HTML screen.
+
+   Existing screen UI and interactions are preserved.
+   ========================================================== */
+
+
+// Explicitly preserve the lid shell's solid opaque material.
+BP_lidBackShell.material.transparent = false;
+BP_lidBackShell.material.opacity = 1;
+BP_lidBackShell.material.depthWrite = true;
+BP_lidBackShell.material.depthTest = true;
+BP_lidBackShell.material.needsUpdate = true;
+
+
+// Reusable raycasting objects.
+const BP_screenOcclusionRaycaster = new THREE.Raycaster();
+
+const BP_screenOcclusionOrigin = new THREE.Vector3();
+const BP_screenOcclusionCenter = new THREE.Vector3();
+const BP_screenOcclusionNormal = new THREE.Vector3();
+const BP_screenOcclusionDirection = new THREE.Vector3();
+const BP_screenOcclusionTarget = new THREE.Vector3();
+
+const BP_screenOcclusionHits = [];
+
+
+// Screen sample points in CSS pixel coordinates.
+// Nine samples help detect obstruction across the screen.
+const BP_screenOcclusionSamples = [
+  new THREE.Vector3(-430, -260, 0),
+  new THREE.Vector3(0, -260, 0),
+  new THREE.Vector3(430, -260, 0),
+
+  new THREE.Vector3(-430, 0, 0),
+  new THREE.Vector3(0, 0, 0),
+  new THREE.Vector3(430, 0, 0),
+
+  new THREE.Vector3(-430, 260, 0),
+  new THREE.Vector3(0, 260, 0),
+  new THREE.Vector3(430, 260, 0)
+];
+
+
+let BP_screenOcclusionLastVisible = null;
+
+
+function BP_updateMainScreenOcclusion() {
+
+  // Update world transforms before raycasting.
+  camera.updateMatrixWorld(true);
+
+  lid.updateWorldMatrix(true, true);
+
+  screenObject.updateWorldMatrix(true, false);
+
+
+  // Camera position in world coordinates.
+  camera.getWorldPosition(
+    BP_screenOcclusionOrigin
+  );
+
+
+  // Main display center and front-facing normal.
+  screenObject.getWorldPosition(
+    BP_screenOcclusionCenter
+  );
+
+  screenObject.getWorldDirection(
+    BP_screenOcclusionNormal
+  );
+
+
+  // Is the camera on the front side of the screen?
+  BP_screenOcclusionDirection.subVectors(
+    BP_screenOcclusionOrigin,
+    BP_screenOcclusionCenter
+  ).normalize();
+
+
+  const facingAmount =
+    BP_screenOcclusionNormal.dot(
+      BP_screenOcclusionDirection
+    );
+
+
+  let shouldShowScreen = facingAmount > 0.02;
+
+
+  // Check actual geometric obstruction.
+  if (shouldShowScreen) {
+
+    for (
+      const sample of BP_screenOcclusionSamples
+    ) {
+
+      // Convert CSS screen coordinates into world coordinates.
+      BP_screenOcclusionTarget.copy(sample);
+
+      screenObject.localToWorld(
+        BP_screenOcclusionTarget
+      );
+
+
+      BP_screenOcclusionDirection.subVectors(
+        BP_screenOcclusionTarget,
+        BP_screenOcclusionOrigin
+      );
+
+
+      const targetDistance =
+        BP_screenOcclusionDirection.length();
+
+
+      if (targetDistance < 0.0001) {
+        continue;
+      }
+
+
+      BP_screenOcclusionDirection.normalize();
+
+
+      BP_screenOcclusionRaycaster.set(
+        BP_screenOcclusionOrigin,
+        BP_screenOcclusionDirection
+      );
+
+
+      BP_screenOcclusionHits.length = 0;
+
+
+      // Test against the actual solid lid shell.
+      BP_screenOcclusionRaycaster.intersectObject(
+        BP_lidBackShell,
+        false,
+        BP_screenOcclusionHits
+      );
+
+
+      if (
+        BP_screenOcclusionHits.length > 0 &&
+        BP_screenOcclusionHits[0].distance <
+          targetDistance - 0.006
+      ) {
+
+        // The shell blocks this viewing direction.
+        // Hide the complete HTML screen rather than
+        // allowing any part to bleed through.
+
+        shouldShowScreen = false;
+
+        break;
+      }
+
+    }
+
+  }
+
+
+  // Update only when visibility actually changes.
+  if (
+    shouldShowScreen !==
+    BP_screenOcclusionLastVisible
+  ) {
+
+    screenObject.visible = shouldShowScreen;
+
+    screenElement.style.visibility =
+      shouldShowScreen ? "visible" : "hidden";
+
+    screenElement.style.pointerEvents =
+      shouldShowScreen ? "auto" : "none";
+
+    BP_screenOcclusionLastVisible =
+      shouldShowScreen;
+
+  }
+
+}
+
+
+/* END BP_CSS3D_LID_OCCLUSION_V1 */
+
 
 
 /* LOWER BEZEL LOGO */
@@ -4183,6 +4373,8 @@ halo.scale.setScalar(
 );
 
 halo.userData.touchScale *= .90;
+
+  BP_updateMainScreenOcclusion();
 
   renderer.render(scene,camera);
   cssRenderer.render(scene,camera);
