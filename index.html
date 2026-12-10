@@ -1928,84 +1928,181 @@ const BP_One_Continuous_Glass_Display = (() => {
 // PREMIUM DUAL SIDE CONNECTORS
 // ----------------------------------------------------------
 
+
+
+// ----------------------------------------------------------
+// BP_CONNECTED_DUAL_CSS3D_JOINTS_V2
+//
+// Two visible connectors joining:
+// - Main display lower corners
+// - Continuous glass base transition
+//
+// CSS3D is used so the connectors render above the
+// WebGL glass surface and remain visible beside the screen.
+// ----------------------------------------------------------
+
 const BP_Premium_Dual_Side_Joints = new THREE.Group();
 
 BP_Premium_Dual_Side_Joints.name =
-  "BP_Premium_Dual_Side_Joints";
+  "BP_Connected_Dual_CSS3D_Joints_V2";
 
 function BP_createSideJoint(side) {
 
-  const joint = new THREE.Group();
+  const element = document.createElement("div");
 
-  joint.name =
-    side < 0
-      ? "BP_Left_Glass_Joint"
-      : "BP_Right_Glass_Joint";
+  element.className = "bp-connected-glass-joint";
 
-  joint.position.set(
+  element.style.cssText = `
+    width:144px;
+    height:56px;
+
+    box-sizing:border-box;
+    position:relative;
+    overflow:hidden;
+
+    pointer-events:none;
+    user-select:none;
+
+    border-radius:15px;
+
+    border:1.5px solid rgba(174,215,248,.88);
+
+    background:
+      linear-gradient(
+        180deg,
+        #9abbd4 0%,
+        #506f8b 13%,
+        #1a354e 36%,
+        #0b1d30 72%,
+        #42617b 100%
+      );
+
+    box-shadow:
+      inset 0 2px 3px rgba(255,255,255,.42),
+      inset 0 -3px 5px rgba(0,0,0,.65),
+      0 2px 9px rgba(0,0,0,.55),
+      0 0 10px rgba(69,164,255,.28);
+
+    backface-visibility:visible;
+    -webkit-backface-visibility:visible;
+  `;
+
+  // Inner metallic line and two illuminated details.
+  element.innerHTML = `
+    <div style="
+      position:absolute;
+      left:8px;
+      right:8px;
+      top:7px;
+      height:2px;
+      border-radius:4px;
+      background:rgba(225,244,255,.65);
+    "></div>
+
+    <div style="
+      position:absolute;
+      left:12px;
+      right:12px;
+      bottom:8px;
+      height:1px;
+      background:rgba(110,177,225,.35);
+    "></div>
+
+    <div style="
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%);
+      width:30px;
+      height:7px;
+      border-radius:10px;
+      background:linear-gradient(
+        90deg,
+        #3976a5,
+        #a8dfff,
+        #3976a5
+      );
+      box-shadow:0 0 9px rgba(94,190,255,.75);
+    "></div>
+
+    <div style="
+      position:absolute;
+      left:13px;
+      top:50%;
+      transform:translateY(-50%);
+      width:5px;
+      height:5px;
+      border-radius:50%;
+      background:#b8d9ef;
+      box-shadow:0 0 4px #69baff;
+    "></div>
+
+    <div style="
+      position:absolute;
+      right:13px;
+      top:50%;
+      transform:translateY(-50%);
+      width:5px;
+      height:5px;
+      border-radius:50%;
+      background:#b8d9ef;
+      box-shadow:0 0 4px #69baff;
+    "></div>
+  `;
+
+  const jointObject = new CSS3DObject(element);
+
+  // Main display width = 5.90 units.
+  // Its lower edge meets the hinge at:
+  // Y = 0.190, Z = -1.669.
+  //
+  // The connector overlaps the lower screen corners
+  // and the curved glass transition.
+
+  jointObject.position.set(
     side * 2.70,
-    0.158,
-    -1.645
+    0.200,
+    -1.625
   );
 
-  const mainMaterial = new THREE.MeshStandardMaterial({
-    color: 0x496984,
-    metalness: 0.88,
-    roughness: 0.23
-  });
+  // Physical connector dimensions:
+  // Width = 0.52 units
+  // Height = 0.20 units
 
-  const accentMaterial = new THREE.MeshStandardMaterial({
-    color: 0x9ac7e8,
-    metalness: 0.92,
-    roughness: 0.18
-  });
-
-  // Main cylindrical connector.
-  const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      0.067,
-      0.067,
-      0.34,
-      32
-    ),
-    mainMaterial
+  jointObject.scale.set(
+    0.52 / 144,
+    0.20 / 56,
+    1
   );
 
-  barrel.rotation.z = Math.PI / 2;
-  barrel.castShadow = true;
-  joint.add(barrel);
+  jointObject.name =
+    side < 0
+      ? "BP_Left_Connected_Display_Joint"
+      : "BP_Right_Connected_Display_Joint";
 
-  // Two fine metallic collars.
-  for (const x of [-0.145, 0.145]) {
+  BP_Premium_Dual_Side_Joints.add(jointObject);
 
-    const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        0.078,
-        0.078,
-        0.035,
-        32
-      ),
-      accentMaterial
-    );
-
-    collar.rotation.z = Math.PI / 2;
-    collar.position.x = x;
-    collar.castShadow = true;
-
-    joint.add(collar);
-
-  }
-
-  BP_Premium_Dual_Side_Joints.add(joint);
-
-  return joint;
-
+  return jointObject;
 }
 
-BP_createSideJoint(-1);
-BP_createSideJoint(1);
+
+// Create both connectors.
+const BP_Left_Display_Joint =
+  BP_createSideJoint(-1);
+
+const BP_Right_Display_Joint =
+  BP_createSideJoint(1);
+
+
+// Attach both CSS3D connectors to the laptop.
+// They share the same laptop coordinate system
+// as the main display pivot and continuous base.
 
 laptop.add(BP_Premium_Dual_Side_Joints);
+
+
+// END BP_CONNECTED_DUAL_CSS3D_JOINTS_V2
+
 
 
 /* END BP_ONE_CONTINUOUS_GLASS_SURFACE_V1 */
