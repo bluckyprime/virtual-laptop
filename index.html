@@ -2886,24 +2886,23 @@ screenElement.style.pointerEvents="auto";
 
 
 /* ==========================================================
-   BP_CSS3D_LID_OCCLUSION_V2
+   BP_CSS3D_LID_OCCLUSION_V3
 
-   Fixes:
-   - Rear screen bleed-through
-   - Underside screen bleed-through
-   - Back-face raycast misses
+   CSS3D rear-side bleed-through correction.
 
-   The lid shell remains opaque and solid.
-   The HTML screen remains interactive from the front.
+   The CSS3D screen is rendered in a separate DOM layer.
+   Therefore WebGL depth testing cannot physically cover it.
+
+   This system checks the camera relative to the actual lid:
+   - Front side: screen stays visible and interactive.
+   - Rear side: screen HTML layer is hidden.
+   - Side angles: shell raycasts check actual obstruction.
+
+   No laptop geometry or screen dimensions are changed.
    ========================================================== */
 
 
-// Use a dedicated material for the lid shell.
-// DoubleSide allows raycasting to detect both front and
-// rear faces of the solid shell.
-//
-// This does NOT make the shell transparent.
-
+// Preserve the opaque lid shell.
 BP_lidBackShell.material =
   BP_lidBackShell.material.clone();
 
@@ -2915,25 +2914,37 @@ BP_lidBackShell.material.side = THREE.DoubleSide;
 BP_lidBackShell.material.needsUpdate = true;
 
 
-// Prevent the HTML screen from rendering its reverse side.
+// Prevent the HTML screen's reverse face from being displayed.
 screenElement.style.backfaceVisibility = "hidden";
 screenElement.style.webkitBackfaceVisibility = "hidden";
 
 
 // Reusable raycasting objects.
-const BP_screenOcclusionRaycaster = new THREE.Raycaster();
+const BP_screenOcclusionRaycaster =
+  new THREE.Raycaster();
 
-const BP_screenOcclusionOrigin = new THREE.Vector3();
-const BP_screenOcclusionCameraLocal = new THREE.Vector3();
-const BP_screenOcclusionCenter = new THREE.Vector3();
-const BP_screenOcclusionNormal = new THREE.Vector3();
-const BP_screenOcclusionDirection = new THREE.Vector3();
-const BP_screenOcclusionTarget = new THREE.Vector3();
+const BP_screenOcclusionOrigin =
+  new THREE.Vector3();
+
+const BP_screenOcclusionCameraLocal =
+  new THREE.Vector3();
+
+const BP_screenOcclusionCenter =
+  new THREE.Vector3();
+
+const BP_screenOcclusionNormal =
+  new THREE.Vector3();
+
+const BP_screenOcclusionDirection =
+  new THREE.Vector3();
+
+const BP_screenOcclusionTarget =
+  new THREE.Vector3();
 
 const BP_screenOcclusionHits = [];
 
 
-// Nine points across the screen.
+// Nine screen sample points in CSS pixel coordinates.
 const BP_screenOcclusionSamples = [
   new THREE.Vector3(-430, -260, 0),
   new THREE.Vector3(0, -260, 0),
@@ -2952,23 +2963,49 @@ const BP_screenOcclusionSamples = [
 let BP_screenOcclusionLastVisible = null;
 
 
+// The CSS3D screen is positioned at local lid Z = 0.051.
+// Its front side is the positive local Z side.
+const BP_SCREEN_FRONT_Z = screenObject.position.z;
+
+const BP_SCREEN_SIDE_EPSILON = 0.001;
+
+
 function BP_updateMainScreenOcclusion() {
 
-  // Update all world transforms.
+  // Update transforms before coordinate conversions.
   camera.updateMatrixWorld(true);
-
   laptop.updateMatrixWorld(true);
-
+  lid.updateMatrixWorld(true);
   screenObject.updateMatrixWorld(true);
 
 
-  // Camera world position.
+  // Get camera world position.
   camera.getWorldPosition(
     BP_screenOcclusionOrigin
   );
 
 
-  // Screen world position and front normal.
+  // Convert camera position into lid-local coordinates.
+  // This follows the actual lid rotation, not laptop deck Y.
+  BP_screenOcclusionCameraLocal.copy(
+    BP_screenOcclusionOrigin
+  );
+
+  lid.worldToLocal(
+    BP_screenOcclusionCameraLocal
+  );
+
+
+  // Determine which side of the display the camera occupies.
+  const BP_cameraIsInFrontOfDisplay =
+    BP_screenOcclusionCameraLocal.z >
+    (
+      BP_SCREEN_FRONT_Z +
+      BP_SCREEN_SIDE_EPSILON
+    );
+
+
+  // Calculate screen front-facing direction.
   screenObject.getWorldPosition(
     BP_screenOcclusionCenter
   );
@@ -2977,46 +3014,26 @@ function BP_updateMainScreenOcclusion() {
     BP_screenOcclusionNormal
   );
 
-
-  // Determine whether the camera is on the front side.
   BP_screenOcclusionDirection.subVectors(
     BP_screenOcclusionOrigin,
     BP_screenOcclusionCenter
   ).normalize();
 
-
-  const facingAmount =
+  const BP_screenFacingAmount =
     BP_screenOcclusionNormal.dot(
       BP_screenOcclusionDirection
     );
 
 
-  // Back-facing views must never display the HTML screen.
-  // Convert the camera position into laptop-local coordinates.
-// This check does not depend on raycasting the lid shell.
-BP_screenOcclusionCameraLocal.copy(
-  BP_screenOcclusionOrigin
-);
-
-laptop.worldToLocal(
-  BP_screenOcclusionCameraLocal
-);
+  // Do not display the HTML screen from behind the lid.
+  // The display remains active from its actual front side.
+  let shouldShowScreen =
+    BP_cameraIsInFrontOfDisplay &&
+    BP_screenFacingAmount > 0.025;
 
 
-// The laptop's underside is below its deck plane.
-// The main CSS screen must never appear from that side.
-const BP_cameraIsAboveLaptopDeck =
-  BP_screenOcclusionCameraLocal.y > 0.018;
-
-
-// Keep the existing front-facing check as well.
-let shouldShowScreen =
-  BP_cameraIsAboveLaptopDeck &&
-  facingAmount > 0.025;
-
-
-  // Check whether the solid lid shell blocks the camera
-  // from seeing the screen.
+  // For front-facing side angles, check whether the
+  // actual solid lid shell lies between camera and screen.
   if (shouldShowScreen) {
 
     for (
@@ -3035,7 +3052,6 @@ let shouldShowScreen =
         BP_screenOcclusionOrigin
       );
 
-
       const targetDistance =
         BP_screenOcclusionDirection.length();
 
@@ -3047,7 +3063,6 @@ let shouldShowScreen =
 
       BP_screenOcclusionDirection.normalize();
 
-
       BP_screenOcclusionRaycaster.set(
         BP_screenOcclusionOrigin,
         BP_screenOcclusionDirection
@@ -3056,9 +3071,6 @@ let shouldShowScreen =
 
       BP_screenOcclusionHits.length = 0;
 
-
-      // DoubleSide on the shell allows this test to detect
-      // intersections from the rear as well as the front.
       BP_screenOcclusionRaycaster.intersectObject(
         BP_lidBackShell,
         false,
@@ -3073,8 +3085,8 @@ let shouldShowScreen =
       ) {
 
         shouldShowScreen = false;
-
         break;
+
       }
 
     }
@@ -3082,7 +3094,7 @@ let shouldShowScreen =
   }
 
 
-  // Apply visibility without rebuilding the HTML screen.
+  // Change DOM visibility only when the state changes.
   if (
     shouldShowScreen !==
     BP_screenOcclusionLastVisible
@@ -3104,7 +3116,7 @@ let shouldShowScreen =
 }
 
 
-/* END BP_CSS3D_LID_OCCLUSION_V2 */
+/* END BP_CSS3D_LID_OCCLUSION_V3 */
 
 
 
