@@ -2005,6 +2005,77 @@ BP_keyboardGroup.add(BP_keyboardSurface);
 
 
 /* ==========================================================
+   BP_TWO_DISPLAY_CSS3D_V1_2_START
+
+   The original keyboard canvas is reused as a CSS3D display.
+
+   Original WebGL surface:
+       Preserved for raycasting / touch detection.
+
+   Visible keyboard:
+       Rendered by CSS3DRenderer.
+
+   Original keyboard drawing and key actions remain unchanged.
+   ========================================================== */
+
+
+// Keep the original WebGL surface for touch raycasting.
+// It must not paint a second visible keyboard.
+BP_keyboardMaterial.colorWrite = false;
+BP_keyboardMaterial.depthWrite = false;
+BP_keyboardMaterial.needsUpdate = true;
+
+
+// Reuse the original keyboard canvas.
+BP_keyboardCanvas.style.width = "1100px";
+BP_keyboardCanvas.style.height = "650px";
+BP_keyboardCanvas.style.display = "block";
+BP_keyboardCanvas.style.position = "relative";
+BP_keyboardCanvas.style.background = "transparent";
+BP_keyboardCanvas.style.pointerEvents = "none";
+BP_keyboardCanvas.style.userSelect = "none";
+BP_keyboardCanvas.style.webkitUserSelect = "none";
+BP_keyboardCanvas.style.backfaceVisibility = "hidden";
+BP_keyboardCanvas.style.webkitBackfaceVisibility = "hidden";
+
+
+// Create the visible CSS3D keyboard display.
+const BP_keyboardCSS3DObject =
+  new CSS3DObject(BP_keyboardCanvas);
+
+
+// Match the original horizontal keyboard orientation.
+BP_keyboardCSS3DObject.rotation.x = -Math.PI / 2;
+
+
+// Match the original keyboard surface dimensions.
+BP_keyboardCSS3DObject.position.set(
+  0,
+  0.001,
+  0
+);
+
+BP_keyboardCSS3DObject.scale.set(
+  BP_DECK_WIDTH / 1100,
+  BP_DECK_HEIGHT / 650,
+  1
+);
+
+
+// Keep it in the same group as the original keyboard.
+BP_keyboardGroup.add(BP_keyboardCSS3DObject);
+
+
+// Preserve the original WebGL raycast surface.
+BP_keyboardSurface.visible = true;
+
+
+/* BP_TWO_DISPLAY_CSS3D_V1_2_KEYBOARD_END */
+
+
+
+
+/* ==========================================================
    BP_SEAMLESS_FLEX_FOLD_V1 — CONTINUOUS GLASS TRANSITION
 
    A smooth curved surface connects:
@@ -3017,6 +3088,189 @@ lid.add(BP_lidRearCoverObject);
 
 // Ensure the rear cover never intercepts user input.
 BP_lidRearCoverElement.style.pointerEvents = "none";
+
+
+/* ==========================================================
+   BP_TWO_DISPLAY_CSS3D_V1_2_UNDERSIDE_START
+
+   Opaque CSS3D underside cover.
+
+   The WebGL chassis cannot cover CSS3D HTML elements.
+   This CSS3D surface acts as the visible underside shell.
+
+   Four CSS3D rubber feet preserve the original underside look.
+   ========================================================== */
+
+
+// Create the opaque underside body surface.
+const BP_baseUndersideElement =
+  document.createElement("div");
+
+BP_baseUndersideElement.id =
+  "bp-css3d-base-underside";
+
+BP_baseUndersideElement.style.cssText = `
+  width:1132px;
+  height:712px;
+
+  box-sizing:border-box;
+  position:relative;
+  overflow:hidden;
+
+  pointer-events:none;
+  user-select:none;
+
+  border-radius:3.1%;
+  border:2px solid #26394e;
+
+  background:
+    linear-gradient(
+      145deg,
+      #1b2b3d 0%,
+      #101e2e 30%,
+      #091624 68%,
+      #071321 100%
+    );
+
+  box-shadow:
+    inset 0 0 0 3px rgba(130,170,210,.09),
+    inset 0 0 24px rgba(0,0,0,.32),
+    inset 0 1px 2px rgba(255,255,255,.10);
+
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+`;
+
+
+// Fine inner edge detail.
+const BP_baseUndersideHighlight =
+  document.createElement("div");
+
+BP_baseUndersideHighlight.style.cssText = `
+  position:absolute;
+  inset:1.2%;
+
+  border-radius:3%;
+  border:1px solid rgba(150,190,225,.08);
+
+  pointer-events:none;
+`;
+
+BP_baseUndersideElement.appendChild(
+  BP_baseUndersideHighlight
+);
+
+
+// Convert the underside cover into CSS3D.
+const BP_baseUndersideObject =
+  new CSS3DObject(BP_baseUndersideElement);
+
+
+// The original underbody is approximately 5.66 x 3.56.
+BP_baseUndersideObject.position.set(
+  0,
+  -0.0905,
+  0
+);
+
+
+// Face the underside of the laptop.
+BP_baseUndersideObject.rotation.x = Math.PI / 2;
+
+
+// Match the physical underbody dimensions.
+BP_baseUndersideObject.scale.set(
+  5.66 / 1132,
+  3.56 / 712,
+  1
+);
+
+
+// Attach to the moving laptop group.
+laptop.add(BP_baseUndersideObject);
+
+
+// ----------------------------------------------------------
+// UNDERSIDE RUBBER FEET
+// ----------------------------------------------------------
+
+// Original WebGL feet are at:
+// X = +/- 2.45
+// Z = +/- 1.55
+//
+// CSS3D replacements are placed slightly below the cover.
+
+const BP_baseUndersideFeet = [];
+
+for (const x of [-2.45, 2.45]) {
+
+  for (const z of [-1.55, 1.55]) {
+
+    const footElement =
+      document.createElement("div");
+
+    footElement.style.cssText = `
+      width:56px;
+      height:30px;
+
+      box-sizing:border-box;
+      position:relative;
+
+      border-radius:42%;
+
+      border:1px solid #263342;
+
+      background:
+        linear-gradient(
+          145deg,
+          #101820 0%,
+          #050a10 55%,
+          #02060b 100%
+        );
+
+      box-shadow:
+        inset 0 1px 2px rgba(255,255,255,.10),
+        inset 0 -2px 3px rgba(0,0,0,.75);
+
+      pointer-events:none;
+      backface-visibility:hidden;
+      -webkit-backface-visibility:hidden;
+    `;
+
+
+    const footObject =
+      new CSS3DObject(footElement);
+
+
+    footObject.position.set(
+      x,
+      -0.106,
+      z
+    );
+
+
+    footObject.rotation.x = Math.PI / 2;
+
+
+    footObject.scale.set(
+      0.28 / 56,
+      0.15 / 30,
+      1
+    );
+
+
+    laptop.add(footObject);
+
+    BP_baseUndersideFeet.push(footObject);
+
+  }
+
+}
+
+
+/* BP_TWO_DISPLAY_CSS3D_V1_2_UNDERSIDE_END */
+
+
 
 
 /* END BP_CSS3D_REAR_COVER_V1 */
