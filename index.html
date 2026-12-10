@@ -2886,23 +2886,28 @@ screenElement.style.pointerEvents="auto";
 
 
 /* ==========================================================
-   BP_CSS3D_LID_OCCLUSION_V3
+   BP_CSS3D_REAR_COVER_V1
 
-   CSS3D rear-side bleed-through correction.
+   A second CSS3D surface is placed on the rear of the lid.
 
-   The CSS3D screen is rendered in a separate DOM layer.
-   Therefore WebGL depth testing cannot physically cover it.
+   Both the front display and rear cover belong to the same
+   CSS3D scene and therefore participate in browser 3D depth
+   ordering.
 
-   This system checks the camera relative to the actual lid:
-   - Front side: screen stays visible and interactive.
-   - Rear side: screen HTML layer is hidden.
-   - Side angles: shell raycasts check actual obstruction.
+   Front view:
+   - Main HTML screen is visible.
+   - Rear cover is behind the screen.
 
-   No laptop geometry or screen dimensions are changed.
+   Rear view:
+   - Rear cover faces the camera.
+   - Rear cover is closer than the main screen.
+   - The screen is physically covered within the CSS3D layer.
+
+   No changes to the laptop body, keyboard or flex fold.
    ========================================================== */
 
 
-// Preserve the opaque lid shell.
+// Keep the WebGL lid shell opaque.
 BP_lidBackShell.material =
   BP_lidBackShell.material.clone();
 
@@ -2914,209 +2919,107 @@ BP_lidBackShell.material.side = THREE.DoubleSide;
 BP_lidBackShell.material.needsUpdate = true;
 
 
-// Prevent the HTML screen's reverse face from being displayed.
+// Main screen: front-facing only.
 screenElement.style.backfaceVisibility = "hidden";
 screenElement.style.webkitBackfaceVisibility = "hidden";
+screenElement.style.pointerEvents = "auto";
+screenElement.style.visibility = "visible";
+
+screenObject.visible = true;
 
 
-// Reusable raycasting objects.
-const BP_screenOcclusionRaycaster =
-  new THREE.Raycaster();
+// Create a dedicated opaque rear cover element.
+// Its dimensions match the physical outer lid.
+const BP_lidRearCoverElement =
+  document.createElement("div");
 
-const BP_screenOcclusionOrigin =
-  new THREE.Vector3();
+BP_lidRearCoverElement.id =
+  "bp-css3d-rear-cover";
 
-const BP_screenOcclusionCameraLocal =
-  new THREE.Vector3();
+BP_lidRearCoverElement.style.cssText = `
+  width:1180px;
+  height:744px;
+  box-sizing:border-box;
+  position:relative;
+  overflow:hidden;
+  pointer-events:none;
+  user-select:none;
 
-const BP_screenOcclusionCenter =
-  new THREE.Vector3();
+  border-radius:3.3%;
+  border:2px solid #344a60;
 
-const BP_screenOcclusionNormal =
-  new THREE.Vector3();
-
-const BP_screenOcclusionDirection =
-  new THREE.Vector3();
-
-const BP_screenOcclusionTarget =
-  new THREE.Vector3();
-
-const BP_screenOcclusionHits = [];
-
-
-// Nine screen sample points in CSS pixel coordinates.
-const BP_screenOcclusionSamples = [
-  new THREE.Vector3(-430, -260, 0),
-  new THREE.Vector3(0, -260, 0),
-  new THREE.Vector3(430, -260, 0),
-
-  new THREE.Vector3(-430, 0, 0),
-  new THREE.Vector3(0, 0, 0),
-  new THREE.Vector3(430, 0, 0),
-
-  new THREE.Vector3(-430, 260, 0),
-  new THREE.Vector3(0, 260, 0),
-  new THREE.Vector3(430, 260, 0)
-];
-
-
-let BP_screenOcclusionLastVisible = null;
-
-
-// The CSS3D screen is positioned at local lid Z = 0.051.
-// Its front side is the positive local Z side.
-const BP_SCREEN_FRONT_Z = screenObject.position.z;
-
-const BP_SCREEN_SIDE_EPSILON = 0.001;
-
-
-function BP_updateMainScreenOcclusion() {
-
-  // Update transforms before coordinate conversions.
-  camera.updateMatrixWorld(true);
-  laptop.updateMatrixWorld(true);
-  lid.updateMatrixWorld(true);
-  screenObject.updateMatrixWorld(true);
-
-
-  // Get camera world position.
-  camera.getWorldPosition(
-    BP_screenOcclusionOrigin
-  );
-
-
-  // Convert camera position into lid-local coordinates.
-  // This follows the actual lid rotation, not laptop deck Y.
-  BP_screenOcclusionCameraLocal.copy(
-    BP_screenOcclusionOrigin
-  );
-
-  lid.worldToLocal(
-    BP_screenOcclusionCameraLocal
-  );
-
-
-  // Determine which side of the display the camera occupies.
-  const BP_cameraIsInFrontOfDisplay =
-    BP_screenOcclusionCameraLocal.z >
-    (
-      BP_SCREEN_FRONT_Z +
-      BP_SCREEN_SIDE_EPSILON
+  background:
+    linear-gradient(
+      145deg,
+      #1a2c40 0%,
+      #102033 38%,
+      #091626 72%,
+      #071321 100%
     );
 
+  box-shadow:
+    inset 0 0 0 3px rgba(100,145,185,.10),
+    inset 0 0 28px rgba(0,0,0,.34),
+    inset 0 1px 2px rgba(255,255,255,.12);
 
-  // Calculate screen front-facing direction.
-  screenObject.getWorldPosition(
-    BP_screenOcclusionCenter
-  );
-
-  screenObject.getWorldDirection(
-    BP_screenOcclusionNormal
-  );
-
-  BP_screenOcclusionDirection.subVectors(
-    BP_screenOcclusionOrigin,
-    BP_screenOcclusionCenter
-  ).normalize();
-
-  const BP_screenFacingAmount =
-    BP_screenOcclusionNormal.dot(
-      BP_screenOcclusionDirection
-    );
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+`;
 
 
-  // Do not display the HTML screen from behind the lid.
-  // The display remains active from its actual front side.
-  let shouldShowScreen =
-    BP_cameraIsInFrontOfDisplay &&
-    BP_screenFacingAmount > 0.025;
+// Add a subtle premium finish without changing the lid model.
+const BP_rearCoverHighlight =
+  document.createElement("div");
+
+BP_rearCoverHighlight.style.cssText = `
+  position:absolute;
+  inset:1.2%;
+  border-radius:3%;
+  border:1px solid rgba(150,190,225,.08);
+  pointer-events:none;
+`;
+
+BP_lidRearCoverElement.appendChild(
+  BP_rearCoverHighlight
+);
 
 
-  // For front-facing side angles, check whether the
-  // actual solid lid shell lies between camera and screen.
-  if (shouldShowScreen) {
-
-    for (
-      const sample of BP_screenOcclusionSamples
-    ) {
-
-      BP_screenOcclusionTarget.copy(sample);
-
-      screenObject.localToWorld(
-        BP_screenOcclusionTarget
-      );
+// Convert the rear cover into a CSS3D object.
+const BP_lidRearCoverObject =
+  new CSS3DObject(BP_lidRearCoverElement);
 
 
-      BP_screenOcclusionDirection.subVectors(
-        BP_screenOcclusionTarget,
-        BP_screenOcclusionOrigin
-      );
-
-      const targetDistance =
-        BP_screenOcclusionDirection.length();
-
-
-      if (targetDistance < 0.0001) {
-        continue;
-      }
+// Position it just behind the solid lid shell.
+// Shell back surface is approximately local Z = -0.025.
+BP_lidRearCoverObject.position.set(
+  0,
+  1.86,
+  -0.031
+);
 
 
-      BP_screenOcclusionDirection.normalize();
-
-      BP_screenOcclusionRaycaster.set(
-        BP_screenOcclusionOrigin,
-        BP_screenOcclusionDirection
-      );
+// Face the rear of the laptop.
+BP_lidRearCoverObject.rotation.y = Math.PI;
 
 
-      BP_screenOcclusionHits.length = 0;
-
-      BP_screenOcclusionRaycaster.intersectObject(
-        BP_lidBackShell,
-        false,
-        BP_screenOcclusionHits
-      );
-
-
-      if (
-        BP_screenOcclusionHits.length > 0 &&
-        BP_screenOcclusionHits[0].distance <
-          targetDistance - 0.006
-      ) {
-
-        shouldShowScreen = false;
-        break;
-
-      }
-
-    }
-
-  }
+// Match the physical lid dimensions:
+// 5.90 x 3.72 units.
+BP_lidRearCoverObject.scale.set(
+  5.90 / 1180,
+  3.72 / 744,
+  1
+);
 
 
-  // Change DOM visibility only when the state changes.
-  if (
-    shouldShowScreen !==
-    BP_screenOcclusionLastVisible
-  ) {
-
-    screenObject.visible = shouldShowScreen;
-
-    screenElement.style.visibility =
-      shouldShowScreen ? "visible" : "hidden";
-
-    screenElement.style.pointerEvents =
-      shouldShowScreen ? "auto" : "none";
-
-    BP_screenOcclusionLastVisible =
-      shouldShowScreen;
-
-  }
-
-}
+// Add to the SAME lid group and SAME CSS3D scene.
+lid.add(BP_lidRearCoverObject);
 
 
-/* END BP_CSS3D_LID_OCCLUSION_V3 */
+// Ensure the rear cover never intercepts user input.
+BP_lidRearCoverElement.style.pointerEvents = "none";
+
+
+/* END BP_CSS3D_REAR_COVER_V1 */
 
 
 
@@ -4607,7 +4510,7 @@ halo.scale.setScalar(
 
 halo.userData.touchScale *= .90;
 
-  BP_updateMainScreenOcclusion();
+  
 
   renderer.render(scene,camera);
   cssRenderer.render(scene,camera);
