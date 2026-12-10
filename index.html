@@ -1893,58 +1893,18 @@ box(
 /* END PREMIUM UNIBODY CHASSIS V1 */
 
 
-/* HINGE CYLINDERS */
 
-function cylinder(parent,r1,r2,len,mat,x,y,z,rotation){
-  const m=new THREE.Mesh(
-    new THREE.CylinderGeometry(r1,r2,len,32),
-    mat
-  );
+/* ==========================================================
+   BP_SEAMLESS_FLEX_FOLD_V1
 
-  m.position.set(x,y,z);
-  m.rotation.z=rotation||Math.PI/2;
-  m.castShadow=true;
+   Visible hinge cylinders and mounting brackets removed.
+   The main and secondary displays are visually connected
+   by one smooth curved transition surface.
+   ========================================================== */
 
-  parent.add(m);
+// No exposed hinge barrels or separate hinge brackets.
+// The display remains in its existing position.
 
-  return m;
-}
-
-// Ultra-slim dual-screen laptop hinge assembly.
-// Both barrels sit inside the rear body edge.
-
-cylinder(
-  laptop,
-  .055, .055, 1.55,
-  darkMetal,
-  -1.48, .015, -1.72,
-  Math.PI / 2
-);
-
-cylinder(
-  laptop,
-  .055, .055, 1.55,
-  darkMetal,
-  1.48, .015, -1.72,
-  Math.PI / 2
-);
-
-// Low-profile hinge mounting brackets.
-box(
-  laptop,
-  .38, .05, .18,
-  darkMetal,
-  -1.48, .005, -1.78
-);
-
-box(
-  laptop,
-  .38, .05, .18,
-  darkMetal,
-  1.48, .005, -1.78
-);
-
-// BP_ULTRA_SLIM_DUAL_SCREEN_V1
 
 
 
@@ -2042,6 +2002,231 @@ BP_keyboardSurface.receiveShadow = true;
 
 // The display is now physically grouped with the keyboard deck.
 BP_keyboardGroup.add(BP_keyboardSurface);
+
+
+/* ==========================================================
+   BP_SEAMLESS_FLEX_FOLD_V1 — CONTINUOUS GLASS TRANSITION
+
+   A smooth curved surface connects:
+   - The horizontal keyboard display
+   - The vertical main display
+
+   No exposed hinge hardware.
+   No sharp 90-degree visual gap.
+   ========================================================== */
+
+const BP_flexFoldWidth = 5.48;
+const BP_flexFoldHalfWidth = BP_flexFoldWidth / 2;
+
+const BP_flexFoldCurveSegments = 28;
+const BP_flexFoldVerticalSegments = 6;
+const BP_flexFoldWidthSegments = 32;
+
+const BP_flexFoldPath = [];
+
+
+// Start: rear edge of the keyboard display.
+const BP_flexP0 = {
+  y: 0.028,
+  z: -1.625
+};
+
+
+// Control point: creates a smooth rounded turn.
+const BP_flexP1 = {
+  y: 0.028,
+  z: -1.669
+};
+
+
+// End of the curved part.
+const BP_flexP2 = {
+  y: 0.140,
+  z: -1.669
+};
+
+
+// Create a quadratic Bezier curve.
+for (
+  let i = 0;
+  i <= BP_flexFoldCurveSegments;
+  i++
+) {
+
+  const t = i / BP_flexFoldCurveSegments;
+  const inv = 1 - t;
+
+  const y =
+    inv * inv * BP_flexP0.y +
+    2 * inv * t * BP_flexP1.y +
+    t * t * BP_flexP2.y;
+
+  const z =
+    inv * inv * BP_flexP0.z +
+    2 * inv * t * BP_flexP1.z +
+    t * t * BP_flexP2.z;
+
+  BP_flexFoldPath.push({ y, z });
+
+}
+
+
+// Continue upward into the lower bezel.
+// This allows the transition to meet the main display.
+for (
+  let i = 1;
+  i <= BP_flexFoldVerticalSegments;
+  i++
+) {
+
+  const t = i / BP_flexFoldVerticalSegments;
+
+  BP_flexFoldPath.push({
+
+    y: 0.140 + (0.162 - 0.140) * t,
+
+    z: -1.669
+
+  });
+
+}
+
+
+// Build a continuous curved surface.
+const BP_flexFoldPositions = [];
+const BP_flexFoldUVs = [];
+const BP_flexFoldIndices = [];
+
+for (
+  let j = 0;
+  j < BP_flexFoldPath.length;
+  j++
+) {
+
+  const point = BP_flexFoldPath[j];
+
+  for (
+    let i = 0;
+    i <= BP_flexFoldWidthSegments;
+    i++
+  ) {
+
+    const u = i / BP_flexFoldWidthSegments;
+
+    const x =
+      -BP_flexFoldHalfWidth +
+      BP_flexFoldWidth * u;
+
+    BP_flexFoldPositions.push(
+      x,
+      point.y,
+      point.z
+    );
+
+    BP_flexFoldUVs.push(
+      u,
+      j / (BP_flexFoldPath.length - 1)
+    );
+
+  }
+
+}
+
+
+// Connect all surface segments.
+for (
+  let j = 0;
+  j < BP_flexFoldPath.length - 1;
+  j++
+) {
+
+  for (
+    let i = 0;
+    i < BP_flexFoldWidthSegments;
+    i++
+  ) {
+
+    const a =
+      j * (BP_flexFoldWidthSegments + 1) + i;
+
+    const b =
+      a + BP_flexFoldWidthSegments + 1;
+
+    BP_flexFoldIndices.push(
+      a, b, a + 1,
+      b, b + 1, a + 1
+    );
+
+  }
+
+}
+
+
+// Create geometry.
+const BP_flexFoldGeometry =
+  new THREE.BufferGeometry();
+
+BP_flexFoldGeometry.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(
+    BP_flexFoldPositions,
+    3
+  )
+);
+
+BP_flexFoldGeometry.setAttribute(
+  "uv",
+  new THREE.Float32BufferAttribute(
+    BP_flexFoldUVs,
+    2
+  )
+);
+
+BP_flexFoldGeometry.setIndex(
+  BP_flexFoldIndices
+);
+
+BP_flexFoldGeometry.computeVertexNormals();
+
+
+// Smooth dark glass / flexible display finish.
+const BP_flexFoldMaterial =
+  new THREE.MeshPhysicalMaterial({
+
+    color: 0x101d2c,
+
+    metalness: 0.22,
+
+    roughness: 0.23,
+
+    clearcoat: 0.95,
+
+    clearcoatRoughness: 0.10,
+
+    side: THREE.DoubleSide
+
+  });
+
+
+// Add the transition directly to the laptop body.
+const BP_flexFoldSurface =
+  new THREE.Mesh(
+    BP_flexFoldGeometry,
+    BP_flexFoldMaterial
+  );
+
+BP_flexFoldSurface.name =
+  "BP_Seamless_Flexible_Display_Fold";
+
+BP_flexFoldSurface.castShadow = true;
+BP_flexFoldSurface.receiveShadow = true;
+
+laptop.add(BP_flexFoldSurface);
+
+
+/* END BP_SEAMLESS_FLEX_FOLD_V1 */
+
+
 
 let BP_keyboardMode = "ABC";
 let BP_keyboardHits = [];
@@ -2739,6 +2924,7 @@ screenElement.style.webkitBackfaceVisibility = "hidden";
 const BP_screenOcclusionRaycaster = new THREE.Raycaster();
 
 const BP_screenOcclusionOrigin = new THREE.Vector3();
+const BP_screenOcclusionCameraLocal = new THREE.Vector3();
 const BP_screenOcclusionCenter = new THREE.Vector3();
 const BP_screenOcclusionNormal = new THREE.Vector3();
 const BP_screenOcclusionDirection = new THREE.Vector3();
@@ -2806,7 +2992,27 @@ function BP_updateMainScreenOcclusion() {
 
 
   // Back-facing views must never display the HTML screen.
-  let shouldShowScreen = facingAmount > 0.025;
+  // Convert the camera position into laptop-local coordinates.
+// This check does not depend on raycasting the lid shell.
+BP_screenOcclusionCameraLocal.copy(
+  BP_screenOcclusionOrigin
+);
+
+laptop.worldToLocal(
+  BP_screenOcclusionCameraLocal
+);
+
+
+// The laptop's underside is below its deck plane.
+// The main CSS screen must never appear from that side.
+const BP_cameraIsAboveLaptopDeck =
+  BP_screenOcclusionCameraLocal.y > 0.018;
+
+
+// Keep the existing front-facing check as well.
+let shouldShowScreen =
+  BP_cameraIsAboveLaptopDeck &&
+  facingAmount > 0.025;
 
 
   // Check whether the solid lid shell blocks the camera
