@@ -2154,7 +2154,9 @@ for (
 
   BP_flexFoldPath.push({
 
-    y: 0.140 + (0.162 - 0.140) * t,
+    // Exact main-screen lower-edge alignment.
+    // Screen world Y = 2.022 - 1.860 + 0.028 = 0.190.
+    y: 0.140 + (0.190 - 0.140) * t,
 
     z: -1.669
 
@@ -2938,7 +2940,7 @@ lid.add(screenObject);
 
 /* Allow real screen interaction */
 screenElement.style.pointerEvents="auto";
-screenElement.style.borderRadius = "3.22% / 5.1%";
+screenElement.style.borderRadius = "3.22% 3.22% 0 0 / 5.1% 5.1% 0 0";
 screenElement.style.overflow = "hidden";
 screenElement.style.backfaceVisibility = "visible";
 screenElement.style.webkitBackfaceVisibility = "visible";
