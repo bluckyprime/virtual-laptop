@@ -1499,12 +1499,12 @@ const BP_mainChassis = BP_createBeveledPlate(
   5.82,
   3.72,
   0.20,
-  0.075,
+  0.120,
   0.012,
   0.012,
   aluminum,
   0,
-  -0.065,
+  -0.110,
   0,
   "BP_Ultra_Slim_Unibody_Chassis"
 );
@@ -2086,7 +2086,7 @@ BP_keyboardSurface.visible = true;
    No sharp 90-degree visual gap.
    ========================================================== */
 
-const BP_flexFoldWidth = 5.48;
+const BP_flexFoldWidth = 5.90;
 const BP_flexFoldHalfWidth = BP_flexFoldWidth / 2;
 
 const BP_flexFoldCurveSegments = 28;
@@ -2830,7 +2830,7 @@ for (const x of [-2.45, 2.45]) {
       laptop,
       .28, .025, .15,
       black,
-      x, -.092, z
+      x, -.137, z
     );
   }
 }
@@ -2903,40 +2903,25 @@ function BP_createRoundedLidFace(
 
 /* SCREEN SHELL */
 
-// Thin XPS-inspired integrated main display.
+// FULL-SURFACE EDGE-TO-EDGE GLASS DISPLAY.
+// No separate black bezel or inset glass frame.
+//
+// The lid is shifted upward to align the enlarged
+// screen's lower edge with the existing flex-fold.
+
 const BP_lidBackShell = BP_createRoundedLidShell(
   lid,
   5.90, 3.72, 0.19, 0.05,
   aluminum,
-  0, 1.86, -0.025
+  0, 2.022, -0.025
 );
 
-// Thin black bezel.
-BP_createRoundedLidFace(
-  lid,
-  5.72, 3.54, 0.16,
-  black,
-  0, 1.86, 0.045
-);
-
-// Main display glass.
-BP_createRoundedLidFace(
-  lid,
-  5.57, 3.45, 0.14,
-  glass,
-  0, 1.86, 0.048
-);
+// The CSS3D display itself is the complete front surface.
+// No separate bezel geometry is created here.
 
 
-/* CAMERA */
 
-const cameraDot=new THREE.Mesh(
-  new THREE.SphereGeometry(.035,16,16),
-  black
-);
-
-cameraDot.position.set(0, 3.56, 0.060);
-lid.add(cameraDot);
+/* CAMERA DOT REMOVED — FULL-SURFACE DISPLAY */
 
 
 /* SCREEN DOM */
@@ -2945,14 +2930,18 @@ const screenElement=document.getElementById("screen-ui");
 
 const screenObject=new CSS3DObject(screenElement);
 
-screenObject.position.set(0, 1.86, 0.051);
-screenObject.scale.set(5.48/960,3.43/600,1);
+screenObject.position.set(0, 2.022, 0.051);
+screenObject.scale.set(5.90/960,3.72/600,1);
 
 lid.add(screenObject);
 
 
 /* Allow real screen interaction */
 screenElement.style.pointerEvents="auto";
+screenElement.style.borderRadius = "3.22% / 5.1%";
+screenElement.style.overflow = "hidden";
+screenElement.style.backfaceVisibility = "visible";
+screenElement.style.webkitBackfaceVisibility = "visible";
 
 
 
@@ -2991,8 +2980,8 @@ BP_lidBackShell.material.needsUpdate = true;
 
 
 // Main screen: front-facing only.
-screenElement.style.backfaceVisibility = "hidden";
-screenElement.style.webkitBackfaceVisibility = "hidden";
+screenElement.style.backfaceVisibility = "visible";
+screenElement.style.webkitBackfaceVisibility = "visible";
 screenElement.style.pointerEvents = "auto";
 screenElement.style.visibility = "visible";
 
@@ -3022,16 +3011,19 @@ BP_lidRearCoverElement.style.cssText = `
   background:
     linear-gradient(
       145deg,
-      #1a2c40 0%,
-      #102033 38%,
-      #091626 72%,
-      #071321 100%
+      rgba(95,145,185,.48) 0%,
+      rgba(25,53,80,.48) 38%,
+      rgba(8,22,39,.54) 72%,
+      rgba(5,15,28,.58) 100%
     );
 
+  backdrop-filter:blur(7px) saturate(125%);
+  -webkit-backdrop-filter:blur(7px) saturate(125%);
+
   box-shadow:
-    inset 0 0 0 3px rgba(100,145,185,.10),
-    inset 0 0 28px rgba(0,0,0,.34),
-    inset 0 1px 2px rgba(255,255,255,.12);
+    inset 0 0 0 2px rgba(160,205,245,.13),
+    inset 0 0 28px rgba(0,0,0,.18),
+    inset 0 1px 3px rgba(255,255,255,.20);
 
   backface-visibility:hidden;
   -webkit-backface-visibility:hidden;
@@ -3064,7 +3056,7 @@ const BP_lidRearCoverObject =
 // Shell back surface is approximately local Z = -0.025.
 BP_lidRearCoverObject.position.set(
   0,
-  1.86,
+  2.022,
   -0.031
 );
 
@@ -3169,7 +3161,7 @@ const BP_baseUndersideObject =
 // The original underbody is approximately 5.66 x 3.56.
 BP_baseUndersideObject.position.set(
   0,
-  -0.0905,
+  -0.124,
   0
 );
 
@@ -3244,7 +3236,7 @@ for (const x of [-2.45, 2.45]) {
 
     footObject.position.set(
       x,
-      -0.106,
+      -0.151,
       z
     );
 
@@ -3278,32 +3270,7 @@ for (const x of [-2.45, 2.45]) {
 
 
 
-/* LOWER BEZEL LOGO */
-
-const logoCanvas=document.createElement("canvas");
-
-logoCanvas.width=512;
-logoCanvas.height=80;
-
-const ctx=logoCanvas.getContext("2d");
-
-ctx.fillStyle="#d5e2f2";
-ctx.font="bold 42px Arial";
-ctx.textAlign="center";
-ctx.fillText("BLUCKY PRIME",256,53);
-
-const logoTexture=new THREE.CanvasTexture(logoCanvas);
-
-const logo=new THREE.Mesh(
-  new THREE.PlaneGeometry(1.2,.18),
-  new THREE.MeshBasicMaterial({
-    map:logoTexture,
-    transparent:true
-  })
-);
-
-logo.position.set(0, .16, .060);
-lid.add(logo);
+/* LOWER BEZEL LOGO REMOVED — EDGE-TO-EDGE DISPLAY */
 
 
 /* FLOATING PRESENTATION */
