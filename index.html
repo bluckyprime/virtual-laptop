@@ -2607,7 +2607,7 @@ function BP_createRoundedLidShell(
       bevelEnabled: true,
       bevelSegments: 5,
       bevelSize: 0.010,
-      bevelThickness: 0.008,
+      bevelThickness: 0.004,
       curveSegments: 16
     }
   );
@@ -2650,9 +2650,9 @@ function BP_createRoundedLidFace(
 // Thin XPS-inspired integrated main display.
 const BP_lidBackShell = BP_createRoundedLidShell(
   lid,
-  5.90, 3.72, 0.19, 0.085,
+  5.90, 3.72, 0.19, 0.05,
   aluminum,
-  0, 1.86, -0.0425
+  0, 1.86, -0.025
 );
 
 // Thin black bezel.
@@ -2660,7 +2660,7 @@ BP_createRoundedLidFace(
   lid,
   5.72, 3.54, 0.16,
   black,
-  0, 1.86, 0.063
+  0, 1.86, 0.045
 );
 
 // Main display glass.
@@ -2668,7 +2668,7 @@ BP_createRoundedLidFace(
   lid,
   5.57, 3.45, 0.14,
   glass,
-  0, 1.86, 0.066
+  0, 1.86, 0.048
 );
 
 
@@ -2679,7 +2679,7 @@ const cameraDot=new THREE.Mesh(
   black
 );
 
-cameraDot.position.set(0, 3.56, 0.078);
+cameraDot.position.set(0, 3.56, 0.060);
 lid.add(cameraDot);
 
 
@@ -2689,7 +2689,7 @@ const screenElement=document.getElementById("screen-ui");
 
 const screenObject=new CSS3DObject(screenElement);
 
-screenObject.position.set(0, 1.86, 0.069);
+screenObject.position.set(0, 1.86, 0.051);
 screenObject.scale.set(5.48/960,3.43/600,1);
 
 lid.add(screenObject);
@@ -2699,23 +2699,40 @@ lid.add(screenObject);
 screenElement.style.pointerEvents="auto";
 
 
+
 /* ==========================================================
-   BP_CSS3D_LID_OCCLUSION_V1
+   BP_CSS3D_LID_OCCLUSION_V2
 
-   CSS3DRenderer does not participate in the WebGL depth
-   buffer. We therefore test whether the real opaque lid
-   shell blocks the camera's view of the HTML screen.
+   Fixes:
+   - Rear screen bleed-through
+   - Underside screen bleed-through
+   - Back-face raycast misses
 
-   Existing screen UI and interactions are preserved.
+   The lid shell remains opaque and solid.
+   The HTML screen remains interactive from the front.
    ========================================================== */
 
 
-// Explicitly preserve the lid shell's solid opaque material.
+// Use a dedicated material for the lid shell.
+// DoubleSide allows raycasting to detect both front and
+// rear faces of the solid shell.
+//
+// This does NOT make the shell transparent.
+
+BP_lidBackShell.material =
+  BP_lidBackShell.material.clone();
+
 BP_lidBackShell.material.transparent = false;
 BP_lidBackShell.material.opacity = 1;
 BP_lidBackShell.material.depthWrite = true;
 BP_lidBackShell.material.depthTest = true;
+BP_lidBackShell.material.side = THREE.DoubleSide;
 BP_lidBackShell.material.needsUpdate = true;
+
+
+// Prevent the HTML screen from rendering its reverse side.
+screenElement.style.backfaceVisibility = "hidden";
+screenElement.style.webkitBackfaceVisibility = "hidden";
 
 
 // Reusable raycasting objects.
@@ -2730,8 +2747,7 @@ const BP_screenOcclusionTarget = new THREE.Vector3();
 const BP_screenOcclusionHits = [];
 
 
-// Screen sample points in CSS pixel coordinates.
-// Nine samples help detect obstruction across the screen.
+// Nine points across the screen.
 const BP_screenOcclusionSamples = [
   new THREE.Vector3(-430, -260, 0),
   new THREE.Vector3(0, -260, 0),
@@ -2752,21 +2768,21 @@ let BP_screenOcclusionLastVisible = null;
 
 function BP_updateMainScreenOcclusion() {
 
-  // Update world transforms before raycasting.
+  // Update all world transforms.
   camera.updateMatrixWorld(true);
 
-  lid.updateWorldMatrix(true, true);
+  laptop.updateMatrixWorld(true);
 
-  screenObject.updateWorldMatrix(true, false);
+  screenObject.updateMatrixWorld(true);
 
 
-  // Camera position in world coordinates.
+  // Camera world position.
   camera.getWorldPosition(
     BP_screenOcclusionOrigin
   );
 
 
-  // Main display center and front-facing normal.
+  // Screen world position and front normal.
   screenObject.getWorldPosition(
     BP_screenOcclusionCenter
   );
@@ -2776,7 +2792,7 @@ function BP_updateMainScreenOcclusion() {
   );
 
 
-  // Is the camera on the front side of the screen?
+  // Determine whether the camera is on the front side.
   BP_screenOcclusionDirection.subVectors(
     BP_screenOcclusionOrigin,
     BP_screenOcclusionCenter
@@ -2789,17 +2805,18 @@ function BP_updateMainScreenOcclusion() {
     );
 
 
-  let shouldShowScreen = facingAmount > 0.02;
+  // Back-facing views must never display the HTML screen.
+  let shouldShowScreen = facingAmount > 0.025;
 
 
-  // Check actual geometric obstruction.
+  // Check whether the solid lid shell blocks the camera
+  // from seeing the screen.
   if (shouldShowScreen) {
 
     for (
       const sample of BP_screenOcclusionSamples
     ) {
 
-      // Convert CSS screen coordinates into world coordinates.
       BP_screenOcclusionTarget.copy(sample);
 
       screenObject.localToWorld(
@@ -2834,7 +2851,8 @@ function BP_updateMainScreenOcclusion() {
       BP_screenOcclusionHits.length = 0;
 
 
-      // Test against the actual solid lid shell.
+      // DoubleSide on the shell allows this test to detect
+      // intersections from the rear as well as the front.
       BP_screenOcclusionRaycaster.intersectObject(
         BP_lidBackShell,
         false,
@@ -2848,10 +2866,6 @@ function BP_updateMainScreenOcclusion() {
           targetDistance - 0.006
       ) {
 
-        // The shell blocks this viewing direction.
-        // Hide the complete HTML screen rather than
-        // allowing any part to bleed through.
-
         shouldShowScreen = false;
 
         break;
@@ -2862,7 +2876,7 @@ function BP_updateMainScreenOcclusion() {
   }
 
 
-  // Update only when visibility actually changes.
+  // Apply visibility without rebuilding the HTML screen.
   if (
     shouldShowScreen !==
     BP_screenOcclusionLastVisible
@@ -2884,7 +2898,8 @@ function BP_updateMainScreenOcclusion() {
 }
 
 
-/* END BP_CSS3D_LID_OCCLUSION_V1 */
+/* END BP_CSS3D_LID_OCCLUSION_V2 */
+
 
 
 
@@ -2912,7 +2927,7 @@ const logo=new THREE.Mesh(
   })
 );
 
-logo.position.set(0, .16, .078);
+logo.position.set(0, .16, .060);
 lid.add(logo);
 
 
