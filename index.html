@@ -1745,152 +1745,11 @@ console.log("BP DARK BLUE OPAQUE PAINT V2 applied.");
 
 
 
-// Dark precision border around digital deck.
-const BP_deckShape = BP_createRoundedShape(
-  5.76,
-  3.66,
-  0.18
-);
-
-const BP_deckTrim = new THREE.Mesh(
-  new THREE.ShapeGeometry(BP_deckShape),
-  BP_bodyTrimMaterial
-);
-
-BP_deckTrim.rotation.x = -Math.PI / 2;
-BP_deckTrim.position.set(0, 0.123, 0);
-BP_deckTrim.name = "BP_Premium_Deck_Trim";
-
-laptop.add(BP_deckTrim);
-BP_deckTrim.visible = false;
-
-
-/* ---------------------------------------------------------
-   BLUE EDGE LIGHTING
-   --------------------------------------------------------- */
-
-// Left and right side accents.
-box(
-  laptop,
-  0.025, 0.018, 3.38,
-  BP_blueEdgeMaterial,
-  -2.945, -0.045, 0
-);
-
-box(
-  laptop,
-  0.025, 0.018, 3.38,
-  BP_blueEdgeMaterial,
-  2.945, -0.045, 0
-);
-
-// Fine front edge light.
-box(
-  laptop,
-  5.28, 0.018, 0.025,
-  BP_blueEdgeMaterial,
-  0, -0.045, 1.885
-);
-
-// Very subtle rear accent.
-box(
-  laptop,
-  4.90, 0.012, 0.018,
-  BP_blueEdgeMaterial,
-  0, -0.045, -1.885
-);
-
-
-/* ---------------------------------------------------------
-   FRONT METALLIC DETAIL
-   --------------------------------------------------------- */
-
-// Fine silver front highlight.
-box(
-  laptop,
-  5.38, 0.014, 0.025,
-  BP_silverTrimMaterial,
-  0, 0.025, 1.89
-);
-
-
-// Centered, low-profile BP badge.
-box(
-  laptop,
-  0.68, 0.055, 0.085,
-  BP_bodyTrimMaterial,
-  0, 0.055, 1.925
-);
-
-
-// Blue illuminated B mark.
-const BP_badgeCanvas =
-  document.createElement("canvas");
-
-BP_badgeCanvas.width = 256;
-BP_badgeCanvas.height = 128;
-
-const BP_badgeContext =
-  BP_badgeCanvas.getContext("2d");
-
-BP_badgeContext.clearRect(
-  0, 0, 256, 128
-);
-
-BP_badgeContext.font =
-  "italic 900 105px Arial";
-
-BP_badgeContext.textAlign = "center";
-BP_badgeContext.textBaseline = "middle";
-
-BP_badgeContext.shadowColor = "#168bff";
-BP_badgeContext.shadowBlur = 22;
-BP_badgeContext.fillStyle = "#42baff";
-
-BP_badgeContext.fillText(
-  "B",
-  128,
-  66
-);
-
-const BP_badgeTexture =
-  new THREE.CanvasTexture(BP_badgeCanvas);
-
-BP_badgeTexture.colorSpace =
-  THREE.SRGBColorSpace;
-
-const BP_badgeMark = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.28, 0.14),
-  new THREE.MeshBasicMaterial({
-    map: BP_badgeTexture,
-    transparent: true,
-    side: THREE.DoubleSide
-  })
-);
-
-BP_badgeMark.position.set(
-  0,
-  0.06,
-  1.972
-);
-
-laptop.add(BP_badgeMark);
-
-
-/* ---------------------------------------------------------
-   FRONT EDGE DETAIL
-   --------------------------------------------------------- */
-
-// Fine dark seam under the front lip.
-box(
-  laptop,
-  5.35, 0.018, 0.035,
-  BP_underbodyMaterial,
-  0, -0.035, 1.90
-);
-
-
-/* END PREMIUM UNIBODY CHASSIS V1 */
+/* BP_CLEAN_UNIBODY_V1
+       B badge, badge mounting piece, side accents,
+       silver front trim and front lip details removed.
+       Main chassis and underbody remain intact.
+       BP_CLEAN_UNIBODY_V1 END */
 
 
 
@@ -2142,8 +2001,38 @@ for (
 }
 
 
-// Continue upward into the lower bezel.
-// This allows the transition to meet the main display.
+// Continue into the angled main display.
+//
+// Cubic Bezier transition:
+// - Starts smoothly from the existing curved fold.
+// - Ends exactly at the display pivot.
+// - Final tangent follows the 20-degree display lean.
+//
+// This avoids a sharp 90-degree transition.
+
+const BP_foldAngle =
+  THREE.MathUtils.degToRad(20);
+
+const BP_foldStart = {
+  y: 0.140,
+  z: -1.669
+};
+
+const BP_foldControl1 = {
+  y: 0.158,
+  z: -1.669
+};
+
+const BP_foldControl2 = {
+  y: 0.190 - 0.018 * Math.cos(BP_foldAngle),
+  z: -1.669 + 0.018 * Math.sin(BP_foldAngle)
+};
+
+const BP_foldEnd = {
+  y: 0.190,
+  z: -1.669
+};
+
 for (
   let i = 1;
   i <= BP_flexFoldVerticalSegments;
@@ -2151,16 +2040,21 @@ for (
 ) {
 
   const t = i / BP_flexFoldVerticalSegments;
+  const inv = 1 - t;
 
-  BP_flexFoldPath.push({
+  const y =
+    inv * inv * inv * BP_foldStart.y +
+    3 * inv * inv * t * BP_foldControl1.y +
+    3 * inv * t * t * BP_foldControl2.y +
+    t * t * t * BP_foldEnd.y;
 
-    // Exact main-screen lower-edge alignment.
-    // Screen world Y = 2.022 - 1.860 + 0.028 = 0.190.
-    y: 0.140 + (0.190 - 0.140) * t,
+  const z =
+    inv * inv * inv * BP_foldStart.z +
+    3 * inv * inv * t * BP_foldControl1.z +
+    3 * inv * t * t * BP_foldControl2.z +
+    t * t * t * BP_foldEnd.z;
 
-    z: -1.669
-
-  });
+  BP_flexFoldPath.push({ y, z });
 
 }
 
@@ -2840,10 +2734,54 @@ for (const x of [-2.45, 2.45]) {
 
 /* LID GROUP */
 
-const lid=new THREE.Group();
-laptop.add(lid);
+// ERGONOMIC DISPLAY PIVOT
+//
+// The pivot is located exactly at the existing
+// continuous glass fold connection.
+//
+// Original opening: 90 degrees.
+// New opening: 110 degrees.
+// Display leans backward by 20 degrees.
+//
+// Screen bottom remains anchored to the fold.
 
-lid.position.set(0, 0.028, -1.72);
+const BP_lidPivot = new THREE.Group();
+
+BP_lidPivot.name =
+  "BP_Ergonomic_Display_Pivot_110";
+
+BP_lidPivot.position.set(
+  0,
+  0.190,
+  -1.669
+);
+
+laptop.add(BP_lidPivot);
+
+
+const lid = new THREE.Group();
+
+lid.name = "BP_Main_Display_Lid";
+
+BP_lidPivot.add(lid);
+
+
+// Preserve the original world position at zero rotation.
+// These are the original lid coordinates relative to pivot.
+
+lid.position.set(
+  0,
+  -0.162,
+  -0.051
+);
+
+
+// 20 degrees backward from vertical = 110 degree opening.
+const BP_DISPLAY_LEAN_BACK_DEG = 20;
+
+lid.rotation.x = THREE.MathUtils.degToRad(
+  -BP_DISPLAY_LEAN_BACK_DEG
+);
 
 
 
