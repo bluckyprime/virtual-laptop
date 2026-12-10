@@ -1769,953 +1769,248 @@ console.log("BP DARK BLUE OPAQUE PAINT V2 applied.");
 
 
 
-/* BP_DIGITAL_TOUCH_DECK_V5_START */
-
-/*
-  Full touchscreen keyboard deck.
-  No physical keycaps.
-  No separate touchpad.
-  One continuous digital display.
-*/
-
-const BP_keyboardMeshes = [];
-
-// Integrated secondary display glass frame.
-// The frame is mounted directly above the thin chassis.
-const BP_secondaryDisplayFrameShape =
-  BP_createRoundedShape(5.58, 3.35, 0.14);
-
-const BP_secondaryDisplayFrame =
-  new THREE.Mesh(
-    new THREE.ShapeGeometry(
-      BP_secondaryDisplayFrameShape,
-      16
-    ),
-    black
-  );
-
-BP_secondaryDisplayFrame.rotation.x = -Math.PI / 2;
-BP_secondaryDisplayFrame.position.set(0, 0.024, 0);
-BP_secondaryDisplayFrame.name =
-  "BP_Integrated_Secondary_Display_Glass_Frame";
-
-laptop.add(BP_secondaryDisplayFrame);
-
-const BP_keyboardGroup = new THREE.Group();
-
-// Integrated keyboard display mounting level.
-// The group sits almost flush with the laptop deck.
-BP_keyboardGroup.position.set(0, 0.028, 0);
-
-laptop.add(BP_keyboardGroup);
-
-const BP_DECK_WIDTH = 5.48;
-const BP_DECK_HEIGHT = 3.25;
-
-const BP_keyboardCanvas = document.createElement("canvas");
-BP_keyboardCanvas.width = 1100;
-BP_keyboardCanvas.height = 650;
-
-const BP_keyboardContext =
-  BP_keyboardCanvas.getContext("2d");
-
-const BP_keyboardTexture =
-  new THREE.CanvasTexture(BP_keyboardCanvas);
-
-BP_keyboardTexture.colorSpace =
-  THREE.SRGBColorSpace;
-
-BP_keyboardTexture.anisotropy =
-  renderer.capabilities.getMaxAnisotropy();
-
-const BP_keyboardMaterial =
-  new THREE.MeshStandardMaterial({
-    map: BP_keyboardTexture,
-    color: 0xffffff,
-    metalness: 0.20,
-    roughness: 0.27,
-    emissive: 0x07182a,
-    emissiveIntensity: 0.10,
-    side: THREE.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1
-  });
-
-const BP_keyboardSurface =
-  new THREE.Mesh(
-    new THREE.PlaneGeometry(
-      BP_DECK_WIDTH,
-      BP_DECK_HEIGHT
-    ),
-    BP_keyboardMaterial
-  );
-
-BP_keyboardSurface.rotation.x = -Math.PI / 2;
-// Local position inside the integrated keyboard group.
-BP_keyboardSurface.position.set(0, 0, 0);
-BP_keyboardSurface.name = "bpKeyboardSurface";
-
-BP_keyboardSurface.receiveShadow = true;
-
-// The display is now physically grouped with the keyboard deck.
-BP_keyboardGroup.add(BP_keyboardSurface);
 
 
 /* ==========================================================
-   BP_TWO_DISPLAY_CSS3D_V1_2_START
+   BP_ONE_CONTINUOUS_GLASS_SURFACE_V1
 
-   The original keyboard canvas is reused as a CSS3D display.
-
-   Original WebGL surface:
-       Preserved for raycasting / touch detection.
-
-   Visible keyboard:
-       Rendered by CSS3DRenderer.
-
-   Original keyboard drawing and key actions remain unchanged.
+   One continuous top surface:
+   - Covers the laptop base.
+   - Curves upward at the rear.
+   - Meets the bottom edge of the main display.
+   - No separate keyboard display.
+   - No separate touchpad.
    ========================================================== */
 
+const BP_One_Continuous_Glass_Display = (() => {
 
-// Keep the original WebGL surface for touch raycasting.
-// It must not paint a second visible keyboard.
-BP_keyboardMaterial.colorWrite = false;
-BP_keyboardMaterial.depthWrite = false;
-BP_keyboardMaterial.needsUpdate = true;
+  const widthSegments = 40;
+  const lengthSegments = 120;
 
+  const positions = [];
+  const uvs = [];
+  const indices = [];
 
-// Reuse the original keyboard canvas.
-BP_keyboardCanvas.style.width = "1100px";
-BP_keyboardCanvas.style.height = "650px";
-BP_keyboardCanvas.style.display = "block";
-BP_keyboardCanvas.style.position = "relative";
-BP_keyboardCanvas.style.background = "transparent";
-BP_keyboardCanvas.style.pointerEvents = "none";
-BP_keyboardCanvas.style.userSelect = "none";
-BP_keyboardCanvas.style.webkitUserSelect = "none";
-BP_keyboardCanvas.style.backfaceVisibility = "hidden";
-BP_keyboardCanvas.style.webkitBackfaceVisibility = "hidden";
+  const baseWidth = 5.58;
+  const displayWidth = 5.90;
 
+  function getSurfacePoint(u) {
 
-// Create the visible CSS3D keyboard display.
-const BP_keyboardCSS3DObject =
-  new CSS3DObject(BP_keyboardCanvas);
+    // Main horizontal section of the base.
+    if (u <= 0.94) {
 
+      const t = u / 0.94;
 
-// Match the original horizontal keyboard orientation.
-BP_keyboardCSS3DObject.rotation.x = -Math.PI / 2;
+      return {
+        y: 0.039,
+        z: 1.625 + (-1.500 - 1.625) * t,
+        width: baseWidth
+      };
 
+    }
 
-// Match the original keyboard surface dimensions.
-BP_keyboardCSS3DObject.position.set(
-  0,
-  0.001,
-  0
-);
+    // Smooth curved transition into the main display.
+    const t = (u - 0.94) / 0.06;
+    const inv = 1 - t;
 
-BP_keyboardCSS3DObject.scale.set(
-  BP_DECK_WIDTH / 1100,
-  BP_DECK_HEIGHT / 650,
-  1
-);
+    const P0 = { y: 0.039, z: -1.500 };
+    const P1 = { y: 0.039, z: -1.669 };
+    const P2 = { y: 0.120, z: -1.669 };
+    const P3 = { y: 0.190, z: -1.669 };
 
+    const y =
+      inv * inv * inv * P0.y +
+      3 * inv * inv * t * P1.y +
+      3 * inv * t * t * P2.y +
+      t * t * t * P3.y;
 
-// Keep it in the same group as the original keyboard.
-BP_keyboardGroup.add(BP_keyboardCSS3DObject);
+    const z =
+      inv * inv * inv * P0.z +
+      3 * inv * inv * t * P1.z +
+      3 * inv * t * t * P2.z +
+      t * t * t * P3.z;
 
+    const width =
+      baseWidth + (displayWidth - baseWidth) * t;
 
-// Preserve the original WebGL raycast surface.
-BP_keyboardSurface.visible = true;
-
-
-/* BP_TWO_DISPLAY_CSS3D_V1_2_KEYBOARD_END */
-
-
-
-
-/* ==========================================================
-   BP_SEAMLESS_FLEX_FOLD_V1 — CONTINUOUS GLASS TRANSITION
-
-   A smooth curved surface connects:
-   - The horizontal keyboard display
-   - The vertical main display
-
-   No exposed hinge hardware.
-   No sharp 90-degree visual gap.
-   ========================================================== */
-
-const BP_flexFoldWidth = 5.90;
-const BP_flexFoldHalfWidth = BP_flexFoldWidth / 2;
-
-const BP_flexFoldCurveSegments = 28;
-const BP_flexFoldVerticalSegments = 6;
-const BP_flexFoldWidthSegments = 32;
-
-const BP_flexFoldPath = [];
-
-
-// Start: rear edge of the keyboard display.
-const BP_flexP0 = {
-  y: 0.028,
-  z: -1.625
-};
-
-
-// Control point: creates a smooth rounded turn.
-const BP_flexP1 = {
-  y: 0.028,
-  z: -1.669
-};
-
-
-// End of the curved part.
-const BP_flexP2 = {
-  y: 0.140,
-  z: -1.669
-};
-
-
-// Create a quadratic Bezier curve.
-for (
-  let i = 0;
-  i <= BP_flexFoldCurveSegments;
-  i++
-) {
-
-  const t = i / BP_flexFoldCurveSegments;
-  const inv = 1 - t;
-
-  const y =
-    inv * inv * BP_flexP0.y +
-    2 * inv * t * BP_flexP1.y +
-    t * t * BP_flexP2.y;
-
-  const z =
-    inv * inv * BP_flexP0.z +
-    2 * inv * t * BP_flexP1.z +
-    t * t * BP_flexP2.z;
-
-  BP_flexFoldPath.push({ y, z });
-
-}
-
-
-// Continue into the angled main display.
-//
-// Cubic Bezier transition:
-// - Starts smoothly from the existing curved fold.
-// - Ends exactly at the display pivot.
-// - Final tangent follows the 20-degree display lean.
-//
-// This avoids a sharp 90-degree transition.
-
-const BP_foldAngle =
-  THREE.MathUtils.degToRad(20);
-
-const BP_foldStart = {
-  y: 0.140,
-  z: -1.669
-};
-
-const BP_foldControl1 = {
-  y: 0.158,
-  z: -1.669
-};
-
-const BP_foldControl2 = {
-  y: 0.190 - 0.018 * Math.cos(BP_foldAngle),
-  z: -1.669 + 0.018 * Math.sin(BP_foldAngle)
-};
-
-const BP_foldEnd = {
-  y: 0.190,
-  z: -1.669
-};
-
-for (
-  let i = 1;
-  i <= BP_flexFoldVerticalSegments;
-  i++
-) {
-
-  const t = i / BP_flexFoldVerticalSegments;
-  const inv = 1 - t;
-
-  const y =
-    inv * inv * inv * BP_foldStart.y +
-    3 * inv * inv * t * BP_foldControl1.y +
-    3 * inv * t * t * BP_foldControl2.y +
-    t * t * t * BP_foldEnd.y;
-
-  const z =
-    inv * inv * inv * BP_foldStart.z +
-    3 * inv * inv * t * BP_foldControl1.z +
-    3 * inv * t * t * BP_foldControl2.z +
-    t * t * t * BP_foldEnd.z;
-
-  BP_flexFoldPath.push({ y, z });
-
-}
-
-
-// Build a continuous curved surface.
-const BP_flexFoldPositions = [];
-const BP_flexFoldUVs = [];
-const BP_flexFoldIndices = [];
-
-for (
-  let j = 0;
-  j < BP_flexFoldPath.length;
-  j++
-) {
-
-  const point = BP_flexFoldPath[j];
-
-  for (
-    let i = 0;
-    i <= BP_flexFoldWidthSegments;
-    i++
-  ) {
-
-    const u = i / BP_flexFoldWidthSegments;
-
-    const x =
-      -BP_flexFoldHalfWidth +
-      BP_flexFoldWidth * u;
-
-    BP_flexFoldPositions.push(
-      x,
-      point.y,
-      point.z
-    );
-
-    BP_flexFoldUVs.push(
-      u,
-      j / (BP_flexFoldPath.length - 1)
-    );
+    return { y, z, width };
 
   }
 
-}
+  for (let i = 0; i <= lengthSegments; i++) {
 
+    const u = i / lengthSegments;
+    const point = getSurfacePoint(u);
 
-// Connect all surface segments.
-for (
-  let j = 0;
-  j < BP_flexFoldPath.length - 1;
-  j++
-) {
+    for (let j = 0; j <= widthSegments; j++) {
 
-  for (
-    let i = 0;
-    i < BP_flexFoldWidthSegments;
-    i++
-  ) {
+      const v = j / widthSegments;
+      const x = (v - 0.5) * point.width;
 
-    const a =
-      j * (BP_flexFoldWidthSegments + 1) + i;
+      positions.push(
+        x,
+        point.y,
+        point.z
+      );
 
-    const b =
-      a + BP_flexFoldWidthSegments + 1;
+      uvs.push(v, 1 - u);
 
-    BP_flexFoldIndices.push(
-      a, b, a + 1,
-      b, b + 1, a + 1
-    );
+    }
 
   }
 
-}
+  for (let i = 0; i < lengthSegments; i++) {
 
+    for (let j = 0; j < widthSegments; j++) {
 
-// Create geometry.
-const BP_flexFoldGeometry =
-  new THREE.BufferGeometry();
+      const a = i * (widthSegments + 1) + j;
+      const b = a + widthSegments + 1;
 
-BP_flexFoldGeometry.setAttribute(
-  "position",
-  new THREE.Float32BufferAttribute(
-    BP_flexFoldPositions,
-    3
-  )
-);
+      indices.push(
+        a, b, a + 1,
+        b, b + 1, a + 1
+      );
 
-BP_flexFoldGeometry.setAttribute(
-  "uv",
-  new THREE.Float32BufferAttribute(
-    BP_flexFoldUVs,
-    2
-  )
-);
+    }
 
-BP_flexFoldGeometry.setIndex(
-  BP_flexFoldIndices
-);
+  }
 
-BP_flexFoldGeometry.computeVertexNormals();
+  const geometry = new THREE.BufferGeometry();
 
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
 
-// Smooth dark glass / flexible display finish.
-const BP_flexFoldMaterial =
-  new THREE.MeshPhysicalMaterial({
+  geometry.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(uvs, 2)
+  );
 
-    color: 0x101d2c,
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
 
-    metalness: 0.22,
+  const material = new THREE.MeshPhysicalMaterial({
 
-    roughness: 0.23,
+    color: 0x102b46,
 
-    clearcoat: 0.95,
+    metalness: 0.34,
+    roughness: 0.22,
 
-    clearcoatRoughness: 0.10,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.12,
+
+    reflectivity: 0.78,
 
     side: THREE.DoubleSide
 
   });
 
-
-// Add the transition directly to the laptop body.
-const BP_flexFoldSurface =
-  new THREE.Mesh(
-    BP_flexFoldGeometry,
-    BP_flexFoldMaterial
+  const surface = new THREE.Mesh(
+    geometry,
+    material
   );
 
-BP_flexFoldSurface.name =
-  "BP_Seamless_Flexible_Display_Fold";
+  surface.name =
+    "BP_One_Continuous_Glass_Display";
 
-BP_flexFoldSurface.castShadow = true;
-BP_flexFoldSurface.receiveShadow = true;
+  surface.castShadow = true;
+  surface.receiveShadow = true;
 
-laptop.add(BP_flexFoldSurface);
+  laptop.add(surface);
+
+  return surface;
+
+})();
 
 
-/* END BP_SEAMLESS_FLEX_FOLD_V1 */
+// ----------------------------------------------------------
+// PREMIUM DUAL SIDE CONNECTORS
+// ----------------------------------------------------------
 
+const BP_Premium_Dual_Side_Joints = new THREE.Group();
 
+BP_Premium_Dual_Side_Joints.name =
+  "BP_Premium_Dual_Side_Joints";
 
-let BP_keyboardMode = "ABC";
-let BP_keyboardHits = [];
-let BP_keyboardCaps = false;
-let BP_keyboardShift = false;
+function BP_createSideJoint(side) {
 
-const BP_KW = BP_keyboardCanvas.width;
-const BP_KH = BP_keyboardCanvas.height;
+  const joint = new THREE.Group();
 
-function BP_roundRect(ctx, x, y, w, h, radius) {
+  joint.name =
+    side < 0
+      ? "BP_Left_Glass_Joint"
+      : "BP_Right_Glass_Joint";
 
-  const r = Math.min(radius, w / 2, h / 2);
+  joint.position.set(
+    side * 2.70,
+    0.158,
+    -1.645
+  );
 
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function BP_addHit(x, y, w, h, value, type = "key") {
-
-  BP_keyboardHits.push({
-    x, y, w, h, value, type
+  const mainMaterial = new THREE.MeshStandardMaterial({
+    color: 0x496984,
+    metalness: 0.88,
+    roughness: 0.23
   });
 
-}
-
-
-function BP_drawKey(ctx, key, x, y, w, h) {
-
-  const special = key.type === "special";
-  const emoji = key.type === "emoji";
-
-  // Subtle blue shadow under every digital key.
-  ctx.save();
-
-  ctx.shadowColor = special
-    ? "rgba(26,145,255,0.42)"
-    : "rgba(0,110,255,0.28)";
-
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 4;
-
-  const radius = Math.min(13, h * 0.18);
-
-  const gradient = ctx.createLinearGradient(
-    x, y, x, y + h
-  );
-
-  if (special) {
-    gradient.addColorStop(0, "#244c70");
-    gradient.addColorStop(0.45, "#153655");
-    gradient.addColorStop(1, "#0b2038");
-  } else {
-    gradient.addColorStop(0, "#23364d");
-    gradient.addColorStop(0.35, "#14283d");
-    gradient.addColorStop(1, "#0a1728");
-  }
-
-  BP_roundRect(
-    ctx,
-    x + 2,
-    y + 2,
-    w - 4,
-    h - 5,
-    radius
-  );
-
-  ctx.fillStyle = gradient;
-  ctx.fill();
-
-  ctx.restore();
-
-
-  // Fine electric-blue key outline.
-  BP_roundRect(
-    ctx,
-    x + 2,
-    y + 2,
-    w - 4,
-    h - 5,
-    radius
-  );
-
-  ctx.strokeStyle = special
-    ? "#48aaff"
-    : "#42698f";
-
-  ctx.lineWidth = special ? 2.2 : 1.6;
-  ctx.stroke();
-
-
-  // Thin upper reflection.
-  ctx.save();
-
-  ctx.beginPath();
-  ctx.moveTo(x + 13, y + 5);
-  ctx.lineTo(x + w - 13, y + 5);
-
-  ctx.strokeStyle = "#d9efff25";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.restore();
-
-
-  // Key lettering.
-  ctx.fillStyle = special
-    ? "#9ed4ff"
-    : "#edf6ff";
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  let fontSize = 30;
-
-  if (key.label.length > 5) fontSize = 21;
-  if (key.label.length > 8) fontSize = 16;
-
-  if (emoji) fontSize = 38;
-
-  ctx.font = `600 ${fontSize}px Arial`;
-
-  ctx.shadowColor = special
-    ? "#168bff88"
-    : "#00000066";
-
-  ctx.shadowBlur = 5;
-
-  ctx.fillText(
-    key.label,
-    x + w / 2,
-    y + h / 2 - 1
-  );
-
-  ctx.shadowBlur = 0;
-
-
-  // Keep the original hit detection values.
-  BP_addHit(
-    x, y, w, h,
-    key.value,
-    key.type || "key"
-  );
-
-}
-
-function BP_drawWeightedRow(ctx, items, y, height) {
-
-  const left = 28;
-  const right = 28;
-  const gap = 9;
-
-  const available =
-    BP_KW - left - right -
-    gap * (items.length - 1);
-
-  const totalWeight = items.reduce(
-    (sum, item) => sum + (item.weight || 1),
-    0
-  );
-
-  let x = left;
-
-  items.forEach(item => {
-
-    const width =
-      available * (item.weight || 1) / totalWeight;
-
-    BP_drawKey(
-      ctx,
-      item,
-      x,
-      y,
-      width,
-      height
-    );
-
-    x += width + gap;
-
+  const accentMaterial = new THREE.MeshStandardMaterial({
+    color: 0x9ac7e8,
+    metalness: 0.92,
+    roughness: 0.18
   });
 
-}
+  // Main cylindrical connector.
+  const barrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+      0.067,
+      0.067,
+      0.34,
+      32
+    ),
+    mainMaterial
+  );
 
-function BP_key(label, value, weight = 1, type = "key") {
-  return { label, value, weight, type };
-}
+  barrel.rotation.z = Math.PI / 2;
+  barrel.castShadow = true;
+  joint.add(barrel);
 
-const BP_ABC_ROWS = [
+  // Two fine metallic collars.
+  for (const x of [-0.145, 0.145]) {
 
-  [
-    ["q","w"],["w","w"],["e","e"],["r","r"],
-    ["t","t"],["y","y"],["u","u"],["i","i"],
-    ["o","o"],["p","p"]
-  ],
-
-  [
-    ["a","a"],["s","s"],["d","d"],["f","f"],
-    ["g","g"],["h","h"],["j","j"],["k","k"],
-    ["l","l"]
-  ],
-
-  [
-    ["SHIFT","SHIFT",1.45],
-    ["z","z"],["x","x"],["c","c"],["v","v"],
-    ["b","b"],["n","n"],["m","m"],
-    ["⌫","BACKSPACE",1.45]
-  ],
-
-  [
-    ["123","MODE123",1.35],
-    [",",",",0.7],
-    ["☺","MODEEMOJI",0.85],
-    ["SPACE"," ",4.2],
-    [".",".",0.7],
-    ["↵","ENTER",1.3]
-  ]
-
-];
-
-const BP_NUM_ROWS = [
-
-  [
-    ["1","1"],["2","2"],["3","3"],
-    ["4","4"],["5","5"],["6","6"],
-    ["7","7"],["8","8"],["9","9"]
-  ],
-
-  [
-    ["-","-"],["0","0"],["/","/"],
-    [":",":"],[";",";"],["(", "("],
-    [")",")"],["$","$"],["&","&"]
-  ],
-
-  [
-    ["#+=","MODESYM",1.4],
-    ["*", "*"],["\"", "\""],["'", "'"],
-    ["@", "@"],["⌫","BACKSPACE",1.4]
-  ],
-
-  [
-    ["ABC","MODEABC",1.3],
-    ["☺","MODEEMOJI",0.9],
-    ["SPACE"," ",4.2],
-    [".",".",0.7],
-    ["↵","ENTER",1.3]
-  ]
-
-];
-
-const BP_SYMBOL_ROWS = [
-
-  [
-    ["[","["],["]","]"],["{","{"],["}","}"],
-    ["#","#"],["%","%"],["^","^"],
-    ["*","*"],["+","+"]
-  ],
-
-  [
-    ["_","_"],["\\\\","\\\\"],["|","|"],
-    ["~","~"],["<","<"],[">",">"],
-    ["€","€"],["£","£"],["¥","¥"]
-  ],
-
-  [
-    ["123","MODE123",1.35],
-    ["!","!"],["?","?"],["=","="],
-    ["⌫","BACKSPACE",1.4]
-  ],
-
-  [
-    ["ABC","MODEABC",1.3],
-    ["☺","MODEEMOJI",0.9],
-    ["SPACE"," ",4.2],
-    [".",".",0.7],
-    ["↵","ENTER",1.3]
-  ]
-
-];
-
-const BP_EMOJI_ROWS = [
-
-  ["😀","😂","🥰","😍","😎","😭","😊","🤔","🔥"],
-  ["❤️","✨","💙","💯","👍","🙏","🎉","🚀","🌟"],
-  ["🐱","🐶","🌍","🌈","☀️","🌙","⚡","🍕","🎮"]
-
-];
-
-
-function BP_drawTabs(ctx) {
-
-  // Four modes only. No separate PAD tab.
-  const tabs = [
-    ["ABC","ABC"],
-    ["123","123"],
-    ["SYM","SYM"],
-    ["EMOJI","EMOJI"]
-  ];
-
-  const margin = 28;
-  const gap = 16;
-
-  const width =
-    (BP_KW - margin * 2 - gap * 3) / 4;
-
-  tabs.forEach((tab, i) => {
-
-    const x = margin + i * (width + gap);
-    const active = BP_keyboardMode === tab[1];
-
-    BP_roundRect(ctx, x, 18, width, 66, 16);
-
-    ctx.fillStyle = active
-      ? "#1766a8"
-      : "#172b40";
-
-    ctx.fill();
-
-    ctx.strokeStyle = active
-      ? "#6cbcff"
-      : "#3a5875";
-
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = active
-      ? "#ffffff"
-      : "#a9c5df";
-
-    ctx.font = "bold 25px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    ctx.fillText(
-      tab[0],
-      x + width / 2,
-      51
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        0.078,
+        0.078,
+        0.035,
+        32
+      ),
+      accentMaterial
     );
 
-    BP_addHit(
-      x, 18, width, 66,
-      tab[1],
-      "mode"
-    );
+    collar.rotation.z = Math.PI / 2;
+    collar.position.x = x;
+    collar.castShadow = true;
 
-  });
-
-}
-
-
-function BP_drawKeyboard() {
-
-  const ctx = BP_keyboardContext;
-
-  BP_keyboardHits = [];
-
-  // Transparent rounded canvas surface.
-  ctx.clearRect(0, 0, BP_KW, BP_KH);
-  ctx.save();
-
-  BP_roundRect(
-    ctx,
-    8,
-    8,
-    BP_KW - 16,
-    BP_KH - 16,
-    42
-  );
-  ctx.clip();
-
-  // Dark blue brushed-steel deck finish.
-  const bg = ctx.createLinearGradient(
-    0, 0, 0, BP_KH
-  );
-
-  bg.addColorStop(0, "#142d49");
-  bg.addColorStop(0.48, "#0b2037");
-  bg.addColorStop(1, "#07182b");
-
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, BP_KW, BP_KH);
-
-  // Soft metallic reflection.
-  const sheen = ctx.createLinearGradient(
-    0, 0, BP_KW, BP_KH
-  );
-
-  sheen.addColorStop(0, "rgba(100,170,230,0.10)");
-  sheen.addColorStop(0.35, "rgba(70,130,190,0.025)");
-  sheen.addColorStop(1, "rgba(0,0,0,0.12)");
-
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, BP_KW, BP_KH);
-
-  BP_drawTabs(ctx);
-
-  // ABC / NUMBER / SYMBOL KEYBOARDS
-  if (
-    BP_keyboardMode === "ABC" ||
-    BP_keyboardMode === "123" ||
-    BP_keyboardMode === "SYM"
-  ) {
-
-    let rows;
-
-    if (BP_keyboardMode === "ABC") {
-      rows = BP_ABC_ROWS;
-    } else if (BP_keyboardMode === "123") {
-      rows = BP_NUM_ROWS;
-    } else {
-      rows = BP_SYMBOL_ROWS;
-    }
-
-    const startY = 112;
-    const rowHeight = 104;
-    const rowGap = 12;
-
-    rows.forEach((row, index) => {
-
-      const items = row.map(item => {
-
-        const label = item[0];
-        const value = item[1];
-        const weight = item[2] || 1;
-
-        let special = false;
-
-        if (
-          value.startsWith("MODE") ||
-          value === "SHIFT" ||
-          value === "BACKSPACE" ||
-          value === "ENTER" ||
-          value === " "
-        ) {
-          special = true;
-        }
-
-        return BP_key(
-          label,
-          value,
-          weight,
-          special ? "special" : "key"
-        );
-
-      });
-
-      BP_drawWeightedRow(
-        ctx,
-        items,
-        startY + index * (rowHeight + rowGap),
-        rowHeight
-      );
-
-    });
-
-    if (BP_keyboardCaps || BP_keyboardShift) {
-
-      ctx.fillStyle = "#77c5ff";
-      ctx.font = "18px Arial";
-      ctx.textAlign = "right";
-
-      ctx.fillText(
-        BP_keyboardCaps ? "CAPS ON" : "SHIFT ON",
-        BP_KW - 28,
-        628
-      );
-
-    }
+    joint.add(collar);
 
   }
 
-  // EMOJI KEYBOARD
-  else if (BP_keyboardMode === "EMOJI") {
+  BP_Premium_Dual_Side_Joints.add(joint);
 
-    const startY = 125;
-    const rowHeight = 112;
-    const gapY = 15;
-
-    BP_EMOJI_ROWS.forEach((row, rowIndex) => {
-
-      const items = row.map(emoji =>
-        BP_key(emoji, emoji, 1, "emoji")
-      );
-
-      BP_drawWeightedRow(
-        ctx,
-        items,
-        startY + rowIndex * (rowHeight + gapY),
-        rowHeight
-      );
-
-    });
-
-    const bottomItems = [
-      BP_key("ABC","MODEABC",1.4,"special"),
-      BP_key("123","MODE123",1.4,"special"),
-      BP_key("SPACE"," ",4,"special"),
-      BP_key("⌫","BACKSPACE",1.4,"special")
-    ];
-
-    BP_drawWeightedRow(
-      ctx,
-      bottomItems,
-      520,
-      100
-    );
-
-  }
-
-  ctx.restore();
-
-  BP_keyboardTexture.needsUpdate = true;
+  return joint;
 
 }
 
-BP_drawKeyboard();
+BP_createSideJoint(-1);
+BP_createSideJoint(1);
+
+laptop.add(BP_Premium_Dual_Side_Joints);
 
 
-/* END BP_DIGITAL_TOUCH_DECK_V5_START */
+/* END BP_ONE_CONTINUOUS_GLASS_SURFACE_V1 */
+
+
 
 
 /* BOTTOM RUBBER FEET */
@@ -3441,615 +2736,7 @@ document.getElementById("terminalinput").addEventListener(
 
 
 
-/* BP_DIGITAL_TOUCH_INTERACTION_V6_START */
-
-/*
-  BLUCKY PRIME — AUTOMATIC TOUCH DECK
-
-  Tap a digital key:
-      Type the selected character.
-
-  One finger sliding on the deck:
-      Move the screen cursor automatically.
-
-  Two fingers sliding on the deck:
-      Scroll the parent website.
-
-  No PAD mode.
-  No separate touchpad area.
-*/
-
-const BP_keyboardRaycaster = new THREE.Raycaster();
-const BP_keyboardPointer = new THREE.Vector2();
-
-const cursor = document.getElementById("cursor");
-
-let cursorX = 480;
-let cursorY = 300;
-
-function BP_showCursor() {
-
-  if (!cursor) return;
-
-  cursor.style.display = "block";
-  cursor.style.left = cursorX + "px";
-  cursor.style.top = cursorY + "px";
-
-}
-
-function BP_moveCursor(dx, dy) {
-
-  cursorX = Math.max(
-    2,
-    Math.min(940, cursorX + dx * 2.0)
-  );
-
-  cursorY = Math.max(
-    2,
-    Math.min(580, cursorY + dy * 2.0)
-  );
-
-  BP_showCursor();
-
-}
-
-function BP_screenClick(button = 0) {
-
-  const rect = screenElement.getBoundingClientRect();
-
-  const x =
-    rect.left + (cursorX / 960) * rect.width;
-
-  const y =
-    rect.top + (cursorY / 600) * rect.height;
-
-  const target = document.elementFromPoint(x, y);
-
-  if (!target) return;
-
-  // Make text fields focusable when clicked.
-  if (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement
-  ) {
-    target.focus();
-  }
-
-  target.dispatchEvent(
-    new MouseEvent(
-      button === 2 ? "contextmenu" : "click",
-      {
-        bubbles: true,
-        cancelable: true,
-        view: window,
-        clientX: x,
-        clientY: y,
-        button
-      }
-    )
-  );
-
-}
-
-
-function BP_getDeckHit(event) {
-
-  const rect =
-    renderer.domElement.getBoundingClientRect();
-
-  BP_keyboardPointer.x =
-    ((event.clientX - rect.left) / rect.width) * 2 - 1;
-
-  BP_keyboardPointer.y =
-    -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-  BP_keyboardRaycaster.setFromCamera(
-    BP_keyboardPointer,
-    camera
-  );
-
-  const hits =
-    BP_keyboardRaycaster.intersectObject(
-      BP_keyboardSurface,
-      false
-    );
-
-  if (!hits.length) return null;
-
-  return hits[0];
-
-}
-
-
-function BP_findDeckAction(uv) {
-
-  const x = uv.x * BP_KW;
-  const y = (1 - uv.y) * BP_KH;
-
-  for (
-    let i = BP_keyboardHits.length - 1;
-    i >= 0;
-    i--
-  ) {
-
-    const hit = BP_keyboardHits[i];
-
-    if (
-      x >= hit.x &&
-      x <= hit.x + hit.w &&
-      y >= hit.y &&
-      y <= hit.y + hit.h
-    ) {
-      return hit;
-    }
-
-  }
-
-  return null;
-
-}
-
-
-function BP_insertText(value) {
-
-  const target = document.activeElement;
-
-  if (
-    !target ||
-    !(
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement
-    )
-  ) {
-    return;
-  }
-
-  if (
-    target instanceof HTMLInputElement &&
-    [
-      "button",
-      "checkbox",
-      "radio",
-      "submit",
-      "reset",
-      "file",
-      "range",
-      "color"
-    ].includes(target.type)
-  ) {
-    return;
-  }
-
-  let start =
-    target.selectionStart ?? target.value.length;
-
-  let end =
-    target.selectionEnd ?? target.value.length;
-
-  if (value === "BACKSPACE") {
-
-    if (start === end && start > 0) {
-
-      const before =
-        target.value.slice(0, start);
-
-      const last =
-        Array.from(before).pop() || "";
-
-      const removeLength = last.length;
-
-      target.value =
-        target.value.slice(0, start - removeLength) +
-        target.value.slice(end);
-
-      start -= removeLength;
-
-    } else {
-
-      target.value =
-        target.value.slice(0, start) +
-        target.value.slice(end);
-
-    }
-
-    target.setSelectionRange(start, start);
-
-  }
-
-  else if (value === "ENTER") {
-
-    if (target instanceof HTMLTextAreaElement) {
-
-      target.value =
-        target.value.slice(0, start) +
-        "\n" +
-        target.value.slice(end);
-
-      target.setSelectionRange(start + 1, start + 1);
-
-    } else {
-
-      target.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          bubbles: true,
-          cancelable: true
-        })
-      );
-
-      target.dispatchEvent(
-        new KeyboardEvent("keyup", {
-          key: "Enter",
-          bubbles: true
-        })
-      );
-
-      return;
-
-    }
-
-  }
-
-  else {
-
-    let text = value;
-
-    if (/^[a-z]$/i.test(text)) {
-
-      if (BP_keyboardCaps !== BP_keyboardShift) {
-        text = text.toUpperCase();
-      } else {
-        text = text.toLowerCase();
-      }
-
-    }
-
-    target.value =
-      target.value.slice(0, start) +
-      text +
-      target.value.slice(end);
-
-    const next =
-      start + text.length;
-
-    target.setSelectionRange(next, next);
-
-    if (BP_keyboardShift) {
-      BP_keyboardShift = false;
-      BP_drawKeyboard();
-    }
-
-  }
-
-  target.dispatchEvent(
-    new InputEvent("input", {
-      bubbles: true,
-      inputType: "insertText",
-      data: value.length === 1 ? value : null
-    })
-  );
-
-  target.dispatchEvent(
-    new Event("change", {
-      bubbles: true
-    })
-  );
-
-}
-
-
-function BP_switchKeyboardMode(mode) {
-
-  BP_keyboardMode = mode;
-  BP_drawKeyboard();
-
-}
-
-
-function BP_activateKeyboardAction(action) {
-
-  if (!action) return;
-
-  if (action.type === "mode") {
-    BP_switchKeyboardMode(action.value);
-    return;
-  }
-
-  const value = action.value;
-
-  if (value === "SHIFT") {
-    BP_keyboardShift = !BP_keyboardShift;
-    BP_drawKeyboard();
-    return;
-  }
-
-  if (value === "CAPS") {
-    BP_keyboardCaps = !BP_keyboardCaps;
-    BP_drawKeyboard();
-    return;
-  }
-
-  if (value === "MODEABC") {
-    BP_switchKeyboardMode("ABC");
-    return;
-  }
-
-  if (value === "MODE123") {
-    BP_switchKeyboardMode("123");
-    return;
-  }
-
-  if (value === "MODESYM") {
-    BP_switchKeyboardMode("SYM");
-    return;
-  }
-
-  if (value === "MODEEMOJI") {
-    BP_switchKeyboardMode("EMOJI");
-    return;
-  }
-
-  if (
-    value === "BACKSPACE" ||
-    value === "ENTER"
-  ) {
-    BP_insertText(value);
-    return;
-  }
-
-  BP_insertText(value);
-
-}
-
-
-/* Track fingers touching the digital deck. */
-
-const BP_keyboardPointers = new Map();
-
-let BP_lastTwoFingerY = null;
-
-
-function BP_pointerCentroidY() {
-
-  const values = Array.from(
-    BP_keyboardPointers.values()
-  );
-
-  if (values.length < 2) return null;
-
-  return values.reduce(
-    (sum, item) => sum + item.y,
-    0
-  ) / values.length;
-
-}
-
-
-/* POINTER DOWN */
-
-renderer.domElement.addEventListener(
-  "pointerdown",
-
-  event => {
-
-    const hit = BP_getDeckHit(event);
-
-    if (!hit) return;
-
-    const action =
-      BP_findDeckAction(hit.uv.clone());
-
-    BP_keyboardPointers.set(
-      event.pointerId,
-      {
-        x: event.clientX,
-        y: event.clientY,
-
-        startX: event.clientX,
-        startY: event.clientY,
-
-        moved: false,
-        multiTouch: false,
-
-        action: action
-      }
-    );
-
-    // When a second finger joins, this gesture
-    // becomes a scrolling gesture, not a key tap.
-    if (BP_keyboardPointers.size >= 2) {
-
-      BP_keyboardPointers.forEach(state => {
-        state.multiTouch = true;
-      });
-
-      BP_lastTwoFingerY =
-        BP_pointerCentroidY();
-
-    }
-
-    try {
-
-      renderer.domElement.setPointerCapture(
-        event.pointerId
-      );
-
-    } catch (error) {}
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-  },
-
-  { passive: false }
-);
-
-
-/* POINTER MOVE */
-
-renderer.domElement.addEventListener(
-  "pointermove",
-
-  event => {
-
-    if (
-      !BP_keyboardPointers.has(event.pointerId)
-    ) {
-      return;
-    }
-
-    const state =
-      BP_keyboardPointers.get(event.pointerId);
-
-    const dx = event.clientX - state.x;
-    const dy = event.clientY - state.y;
-
-    const totalDistance = Math.hypot(
-      event.clientX - state.startX,
-      event.clientY - state.startY
-    );
-
-    if (totalDistance > 8) {
-      state.moved = true;
-    }
-
-    state.x = event.clientX;
-    state.y = event.clientY;
-
-    // TWO FINGERS = WEBSITE SCROLL
-    if (BP_keyboardPointers.size >= 2) {
-
-      const currentY =
-        BP_pointerCentroidY();
-
-      if (
-        BP_lastTwoFingerY !== null &&
-        currentY !== null
-      ) {
-
-        const scrollDelta =
-          BP_lastTwoFingerY - currentY;
-
-        if (Math.abs(scrollDelta) > 0.1) {
-
-          scrollParentBy(
-            0,
-            scrollDelta * 1.45
-          );
-
-        }
-
-      }
-
-      BP_lastTwoFingerY = currentY;
-
-    }
-
-    // ONE FINGER = AUTOMATIC TOUCHPAD
-    else if (state.moved) {
-
-      BP_moveCursor(dx, dy);
-
-    }
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-  },
-
-  { passive: false }
-);
-
-
-/* FINISH TOUCH */
-
-function BP_finishDeckPointer(event) {
-
-  if (
-    !BP_keyboardPointers.has(event.pointerId)
-  ) {
-    return;
-  }
-
-  const state =
-    BP_keyboardPointers.get(event.pointerId);
-
-  const wasMultiTouch =
-    state.multiTouch ||
-    BP_keyboardPointers.size > 1;
-
-  BP_keyboardPointers.delete(
-    event.pointerId
-  );
-
-  if (BP_keyboardPointers.size < 2) {
-    BP_lastTwoFingerY = null;
-  }
-
-  // A stationary single-finger tap activates
-  // the digital key or keyboard mode.
-  if (
-    !state.moved &&
-    !wasMultiTouch
-  ) {
-
-    if (state.action) {
-
-      BP_activateKeyboardAction(
-        state.action
-      );
-
-    } else {
-
-      // Empty deck tap behaves like a trackpad click.
-      BP_screenClick(0);
-
-    }
-
-  }
-
-  event.preventDefault();
-  event.stopImmediatePropagation();
-
-}
-
-
-renderer.domElement.addEventListener(
-  "pointerup",
-  BP_finishDeckPointer,
-  { passive: false }
-);
-
-
-renderer.domElement.addEventListener(
-  "pointercancel",
-
-  event => {
-
-    if (
-      BP_keyboardPointers.has(event.pointerId)
-    ) {
-
-      BP_keyboardPointers.delete(
-        event.pointerId
-      );
-
-      if (BP_keyboardPointers.size < 2) {
-        BP_lastTwoFingerY = null;
-      }
-
-      event.preventDefault();
-      event.stopImmediatePropagation();
-
-    }
-
-  },
-
-  { passive: false }
-);
-
-
-/* END BP_DIGITAL_TOUCH_INTERACTION_V6_START */
+/* BP_SOFTWARE_KEYBOARD_WILL_BE_ADDED_LATER */
 
 
 
