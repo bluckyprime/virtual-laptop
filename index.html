@@ -1626,6 +1626,125 @@ BP_makeBodyMaterialOpaque(
 // BP_SOLID_OPAQUE_BODY_V1 END
 
 
+/* =========================================================
+   BP_DARK_BLUE_OPAQUE_PAINT_V2
+   Dark navy blue metallic body coating.
+   Display materials are intentionally excluded.
+   ========================================================= */
+
+function BP_applyBluePaintCoat(
+  material,
+  color,
+  metalness,
+  roughness,
+  clearcoat,
+  clearcoatRoughness
+) {
+  if (!material) {
+    throw new Error("Blue paint material is missing.");
+  }
+
+  material.color.setHex(color);
+
+  material.metalness = metalness;
+  material.roughness = roughness;
+
+  material.transparent = false;
+  material.opacity = 1;
+  material.alphaTest = 0;
+  material.alphaMap = null;
+
+  material.depthWrite = true;
+  material.depthTest = true;
+
+  material.side = THREE.DoubleSide;
+  material.blending = THREE.NormalBlending;
+
+  if ("clearcoat" in material) {
+    material.clearcoat = clearcoat;
+    material.clearcoatRoughness = clearcoatRoughness;
+  }
+
+  material.needsUpdate = true;
+}
+
+
+// Main chassis and outer aluminum shell.
+BP_applyBluePaintCoat(
+  aluminum,
+  0x0b2b49,
+  0.62,
+  0.34,
+  0.62,
+  0.24
+);
+
+
+// Hinges and structural metal.
+BP_applyBluePaintCoat(
+  darkMetal,
+  0x071b30,
+  0.58,
+  0.36,
+  0.35,
+  0.30
+);
+
+
+// Lower body.
+BP_applyBluePaintCoat(
+  BP_underbodyMaterial,
+  0x06182b,
+  0.58,
+  0.38,
+  0.30,
+  0.32
+);
+
+
+// Deck trim.
+BP_applyBluePaintCoat(
+  BP_bodyTrimMaterial,
+  0x0b2947,
+  0.62,
+  0.33,
+  0.55,
+  0.25
+);
+
+
+// Blue steel edges.
+BP_applyBluePaintCoat(
+  BP_blueEdgeMaterial,
+  0x124675,
+  0.55,
+  0.34,
+  0.45,
+  0.28
+);
+
+BP_blueEdgeMaterial.emissive.setHex(0x03101e);
+BP_blueEdgeMaterial.emissiveIntensity = 0.12;
+BP_blueEdgeMaterial.needsUpdate = true;
+
+
+// Silver trim converted to blue steel.
+BP_applyBluePaintCoat(
+  BP_silverTrimMaterial,
+  0x1a4163,
+  0.62,
+  0.31,
+  0.50,
+  0.25
+);
+
+console.log("BP DARK BLUE OPAQUE PAINT V2 applied.");
+
+// BP_DARK_BLUE_OPAQUE_PAINT_V2 END
+
+
+
+
 // Dark precision border around digital deck.
 const BP_deckShape = BP_createRoundedShape(
   5.76,
