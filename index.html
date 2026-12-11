@@ -324,231 +324,108 @@ const BASE_CORNER_RADIUS=6;
 
 function createBaseBody(){
 
- const shape=new THREE.Shape();
+ // =========================================================
+ // BLUCKY PRIME - CONTINUOUS METALLIC UNIBODY V1
+ // Clean exterior shell.
+ // No exposed triangular fascia.
+ // No separate side-wall panels.
+ // No decorative cyan light strip.
+ // No hidden mechanical parts.
+ // =========================================================
 
- const x0=-H;
- const x1=0;
- const z0=-D/2;
- const z1=D/2;
- const r=BASE_CORNER_RADIUS;
+ const shape = new THREE.Shape();
 
- // Rounded rectangle in the X/Z plane.
- shape.moveTo(x0+r,z0);
- shape.lineTo(x1-r,z0);
- shape.quadraticCurveTo(x1,z0,x1,z0+r);
+ const x0 = -H;
+ const x1 = 0;
 
- shape.lineTo(x1,z1-r);
- shape.quadraticCurveTo(x1,z1,x1-r,z1);
+ const z0 = -D/2;
+ const z1 = D/2;
 
- shape.lineTo(x0+r,z1);
- shape.quadraticCurveTo(x0,z1,x0,z1-r);
+ // Smooth but restrained corner radius.
+ const r = 6.0;
 
- shape.lineTo(x0,z0+r);
- shape.quadraticCurveTo(x0,z0,x0+r,z0);
+ // A single continuous rounded-rectangle footprint.
+ shape.moveTo(x0+r, z0);
 
- const geometry=new THREE.ExtrudeGeometry(shape,{
-  depth:BASE_THICKNESS,
-  bevelEnabled:true,
-  bevelSegments:3,
-  bevelSize:.22,
-  bevelThickness:.18,
-  steps:1,
-  curveSegments:16
+ shape.lineTo(x1-r, z0);
+ shape.quadraticCurveTo(x1, z0, x1, z0+r);
+
+ shape.lineTo(x1, z1-r);
+ shape.quadraticCurveTo(x1, z1, x1-r, z1);
+
+ shape.lineTo(x0+r, z1);
+ shape.quadraticCurveTo(x0, z1, x0, z1-r);
+
+ shape.lineTo(x0, z0+r);
+ shape.quadraticCurveTo(x0, z0, x0+r, z0);
+
+ // ---------------------------------------------------------
+ // SINGLE MACHINED SHELL
+ // ---------------------------------------------------------
+
+ const BASE_THICKNESS = 2.8;
+
+ const geometry = new THREE.ExtrudeGeometry(shape, {
+
+  depth: BASE_THICKNESS,
+
+  bevelEnabled: true,
+
+  bevelSegments: 5,
+
+  bevelSize: 0.20,
+
+  bevelThickness: 0.16,
+
+  steps: 1,
+
+  curveSegments: 28
+
  });
 
- // Convert the XY shape into an XZ body with
- // its thickness extending downwards along Y.
+ // Convert XY extrusion into laptop XZ body.
+ // Thickness extends downwards along Y.
  geometry.rotateX(Math.PI/2);
 
- const bodyMaterial=new THREE.MeshPhysicalMaterial({
-  color:0x102B4C,
-  metalness:.92,
-  roughness:.29,
-  clearcoat:.72,
-  clearcoatRoughness:.24,
-  reflectivity:.85,
-  envMapIntensity:1.15
+ geometry.computeVertexNormals();
+
+ // ---------------------------------------------------------
+ // DEEP METALLIC BLUE FINISH
+ // ---------------------------------------------------------
+
+ const bodyMaterial = new THREE.MeshPhysicalMaterial({
+
+  color: 0x102B4C,
+
+  metalness: 0.94,
+
+  roughness: 0.25,
+
+  clearcoat: 0.82,
+
+  clearcoatRoughness: 0.19,
+
+  reflectivity: 0.9,
+
+  envMapIntensity: 1.2,
+
+  side: THREE.FrontSide
+
  });
 
- const body=new THREE.Mesh(geometry,bodyMaterial);
+ const body = new THREE.Mesh(
+  geometry,
+  bodyMaterial
+ );
 
- // Keep the top of the base close to the OLED backing.
- body.position.y=-.8;
+ // Keep the original base/display relationship.
+ body.position.y = -0.8;
 
- body.castShadow=true;
- body.receiveShadow=true;
+ body.castShadow = true;
+
+ body.receiveShadow = true;
 
  laptopGroup.add(body);
-
- // Very subtle metallic perimeter highlight.
- const edgeMaterial=new THREE.MeshStandardMaterial({
-  color:0x47769E,
-  metalness:.94,
-  roughness:.23
- });
-
- const edgePoints=[
-  new THREE.Vector3(x0+r,-3.58,z0),
-  new THREE.Vector3(x1-r,-3.58,z0),
-  new THREE.Vector3(x1,-3.58,z0+r),
-  new THREE.Vector3(x1,-3.58,z1-r),
-  new THREE.Vector3(x1-r,-3.58,z1),
-  new THREE.Vector3(x0+r,-3.58,z1),
-  new THREE.Vector3(x0,-3.58,z1-r),
-  new THREE.Vector3(x0,-3.58,z0+r)
- ];
-
- const edgeCurve=new THREE.CatmullRomCurve3(
-  edgePoints,true
- );
-
- const edge=new THREE.Mesh(
-  new THREE.TubeGeometry(edgeCurve,120,.28,6,true),
-  edgeMaterial
- );
-
- laptopGroup.add(edge);
-
- // Thin cyan light line integrated into the front base edge.
- const frontLine=new THREE.CatmullRomCurve3([
-  new THREE.Vector3(x0+r,-3.58,z1+.12),
-  new THREE.Vector3((x0+x1)/2,-3.58,z1+.12),
-  new THREE.Vector3(x1-r,-3.58,z1+.12)
- ]);
-
- const bodyLightMat=new THREE.MeshStandardMaterial({
-  color:0x68CFFF,
-  emissive:0x087DCC,
-  emissiveIntensity:1.15,
-  metalness:.45,
-  roughness:.28
- });
-
- laptopGroup.add(new THREE.Mesh(
-  new THREE.TubeGeometry(frontLine,80,.23,8,false),
-  bodyLightMat
- ));
-
- // ---------------------------------------------------------
- // SIDE_PROFILE_FASCIA_V1
- // Sculpted exterior side walls.
- // A subtle wedge profile: thinner toward the front,
- // slightly fuller toward the rear.
- // No internal hinge or hidden mechanism is modeled.
- // ---------------------------------------------------------
-
- const sideFasciaMat=new THREE.MeshPhysicalMaterial({
-  color:0x123456,
-  metalness:.94,
-  roughness:.27,
-  clearcoat:.8,
-  clearcoatRoughness:.2,
-  side:THREE.DoubleSide
- });
-
- const sideHighlightMat=new THREE.MeshStandardMaterial({
-  color:0x6792B8,
-  metalness:.96,
-  roughness:.22
- });
-
- // Side walls on the two outer X edges.
- // z0 = rear side, z1 = front side.
- for(const side of [-1,1]){
-
-  const sideX=side*(H+.12);
-
-  const zRear=-D/2+5;
-  const zFront=D/2-5;
-
-  const topY=-.96;
-  const rearBottomY=-3.55;
-  const frontBottomY=-2.72;
-
-  const vertices=new Float32Array([
-   sideX,topY,zRear,
-   sideX,topY,zFront,
-   sideX,rearBottomY,zRear,
-   sideX,frontBottomY,zFront
-  ]);
-
-  const indices=[
-   0,2,1,
-   1,2,3
-  ];
-
-  const sideGeometry=new THREE.BufferGeometry();
-
-  sideGeometry.setAttribute(
-   "position",
-   new THREE.BufferAttribute(vertices,3)
-  );
-
-  sideGeometry.setIndex(indices);
-  sideGeometry.computeVertexNormals();
-
-  const fascia=new THREE.Mesh(
-   sideGeometry,
-   sideFasciaMat
-  );
-
-  fascia.castShadow=true;
-  fascia.receiveShadow=true;
-
-  laptopGroup.add(fascia);
-
-  // Fine lower edge highlight following the tapered profile.
-  const lowerEdgeCurve=new THREE.CatmullRomCurve3([
-   new THREE.Vector3(
-    sideX,
-    rearBottomY,
-    zRear
-   ),
-   new THREE.Vector3(
-    sideX,
-    (rearBottomY+frontBottomY)/2,
-    (zRear+zFront)/2
-   ),
-   new THREE.Vector3(
-    sideX,
-    frontBottomY,
-    zFront
-   )
-  ]);
-
-  const lowerEdge=new THREE.Mesh(
-   new THREE.TubeGeometry(
-    lowerEdgeCurve,
-    50,
-    .20,
-    6,
-    false
-   ),
-   sideHighlightMat
-  );
-
-  laptopGroup.add(lowerEdge);
- }
-
- // Subtle front-facing side fascia.
- const frontFasciaGeometry=new THREE.BoxGeometry(
-  W-12,
-  .42,
-  .7
- );
-
- const frontFascia=new THREE.Mesh(
-  frontFasciaGeometry,
-  sideHighlightMat
- );
-
- frontFascia.position.set(
-  -H/2,
-  -2.55,
-  D/2-.2
- );
-
- laptopGroup.add(frontFascia);
 
  return body;
 }
