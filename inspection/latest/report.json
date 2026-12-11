@@ -1,7 +1,7 @@
 {
   "project": "BLUCKY Virtual Laptop",
   "inspectionVersion": "V1",
-  "inspectedAt": "2026-12-11T07:09:48.619Z",
+  "inspectedAt": "2026-12-11T08:02:01.799Z",
   "website": "https://bluckyprime.github.io/virtual-laptop/",
   "browser": {
     "name": "Chromium",
@@ -22,7 +22,7 @@
     "canvasWidth": 1440,
     "canvasHeight": 1000,
     "sliderFound": true,
-    "flatButtonFound": true,
+    "flatButtonFound": false,
     "laptopButtonFound": true,
     "closedButtonFound": true
   },
@@ -30,7 +30,7 @@
     {
       "state": "flat",
       "requestedAngle": 0,
-      "displayedAngle": "0°",
+      "displayedAngle": "135°",
       "controlWorked": true,
       "controlError": null,
       "screenshot": "flat.png"
@@ -38,17 +38,17 @@
     {
       "state": "laptop",
       "requestedAngle": 90,
-      "displayedAngle": "90°",
-      "controlWorked": true,
-      "controlError": null,
+      "displayedAngle": "135°",
+      "controlWorked": false,
+      "controlError": "locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for locator('#laptopBtn')\n    - locator resolved to <button id=\"laptopBtn\">LAPTOP 90°</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n",
       "screenshot": "laptop.png"
     },
     {
       "state": "closed",
       "requestedAngle": 180,
-      "displayedAngle": "180°",
-      "controlWorked": true,
-      "controlError": null,
+      "displayedAngle": "135°",
+      "controlWorked": false,
+      "controlError": "locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for locator('#closedBtn')\n    - locator resolved to <button id=\"closedBtn\">CLOSED</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n",
       "screenshot": "closed.png"
     }
   ],
@@ -59,7 +59,7 @@
   },
   "summary": {
     "canvasDetected": true,
-    "controlsDetected": true,
+    "controlsDetected": false,
     "screenshotsCreated": 3,
     "browserErrors": 0
   }
