@@ -319,7 +319,7 @@ scene.add(laptopGroup);
 // One simple exterior shell; no hidden mechanisms.
 // ------------------------------------------------------------
 
-const BASE_THICKNESS=2.8;
+const BASE_THICKNESS=4.5;
 const BASE_CORNER_RADIUS=6;
 
 function createBaseBody(){
@@ -363,8 +363,6 @@ function createBaseBody(){
  // SINGLE MACHINED SHELL
  // ---------------------------------------------------------
 
- const BASE_THICKNESS = 2.8;
-
  const geometry = new THREE.ExtrudeGeometry(shape, {
 
   depth: BASE_THICKNESS,
@@ -373,9 +371,9 @@ function createBaseBody(){
 
   bevelSegments: 5,
 
-  bevelSize: 0.20,
+  bevelSize: 0.25,
 
-  bevelThickness: 0.16,
+  bevelThickness: 0.20,
 
   steps: 1,
 
@@ -420,6 +418,37 @@ function createBaseBody(){
 
  // Keep the original base/display relationship.
  body.position.y = -0.8;
+
+ // Four symmetrical matte-black rubber feet.
+ const rubberFootMaterial =
+  new THREE.MeshStandardMaterial({
+   color: 0x141619,
+   metalness: 0.0,
+   roughness: 0.9
+  });
+
+ const rubberFootGeometry =
+  new THREE.CylinderGeometry(
+   5.0, 5.0, 1.2, 24
+  );
+
+ for (const x of [-H + 18.0, -18.0]) {
+  for (const z of [-D/2 + 18.0, D/2 - 18.0]) {
+
+   const foot = new THREE.Mesh(
+    rubberFootGeometry,
+    rubberFootMaterial
+   );
+
+   // Foot center aligned to underside.
+   foot.position.set(x, -4.7, z);
+
+   foot.castShadow = true;
+   foot.receiveShadow = true;
+
+   body.add(foot);
+  }
+ }
 
  body.castShadow = true;
 
@@ -496,6 +525,7 @@ let foldDeg=0;
 let display=null;
 let backing=null;
 let frame=null;
+let webcam=null;
 
 let activeCurve=null;
 let activeCurveLength=0;
@@ -704,6 +734,11 @@ function makeEdgeTrim(theta){
    lightStripMat
   );
 
+  const decorativeVisible = foldDeg < 179.5;
+
+  glowRail.visible = decorativeVisible;
+  rail.visible = decorativeVisible;
+
   group.add(glowRail);
   group.add(rail);
  }
@@ -733,6 +768,11 @@ function update(){
  const theta=foldDeg*Math.PI/180;
  activeTheta=theta;
 
+ // Disable decorative point lights when fully closed.
+ const isClosed = foldDeg >= 179.5;
+ rim.visible = !isClosed;
+ edgeLight.visible = !isClosed;
+
  // Rebuild the fold profile only once per update.
  activeCurve=null;
  activeCurveLength=0;
@@ -759,6 +799,82 @@ function update(){
  // Minimal backing surface.
  backing=buildSurface(oledMat,-1.1);
  laptopGroup.add(backing);
+
+ // Rebuild the small integrated webcam.
+ if (webcam) {
+
+  laptopGroup.remove(webcam);
+
+  webcam.traverse(o => {
+   if (o.geometry) o.geometry.dispose();
+
+   if (o.material) {
+    if (Array.isArray(o.material)) {
+     o.material.forEach(m => m.dispose());
+    } else {
+     o.material.dispose();
+    }
+   }
+  });
+ }
+
+ webcam = new THREE.Group();
+
+ const totalDisplayPath = H + activeCurveLength + H;
+ const webcamU = 1 - (2.8 / totalDisplayPath);
+ const webcamPath = pathAt(webcamU, theta);
+
+ const webcamNormal = new THREE.Vector3(
+  -webcamPath.ty,
+  webcamPath.tx,
+  0
+ ).normalize();
+
+ webcam.position.set(
+  webcamPath.x + webcamNormal.x * 0.89,
+  webcamPath.y + webcamNormal.y * 0.89,
+  0
+ );
+
+ webcam.quaternion.setFromUnitVectors(
+  new THREE.Vector3(0, 1, 0),
+  webcamNormal
+ );
+
+ const webcamHousingMaterial =
+  new THREE.MeshStandardMaterial({
+   color: 0x0b0f17,
+   metalness: 0.6,
+   roughness: 0.4
+  });
+
+ const webcamLensMaterial =
+  new THREE.MeshPhysicalMaterial({
+   color: 0x1b3b5c,
+   metalness: 0.35,
+   roughness: 0.15,
+   clearcoat: 1.0
+  });
+
+ const webcamHousing = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.1, 1.1, 0.22, 24),
+  webcamHousingMaterial
+ );
+
+ webcam.add(webcamHousing);
+
+ const webcamLens = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.55, 0.55, 0.05, 24),
+  webcamLensMaterial
+ );
+
+ webcamLens.position.y = 0.135;
+ webcam.add(webcamLens);
+
+ // Hidden when the two display surfaces are folded together.
+ webcam.visible = foldDeg < 179.5;
+
+ laptopGroup.add(webcam);
 
  frame=makeEdgeTrim(theta);
 
