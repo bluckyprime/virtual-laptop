@@ -253,12 +253,12 @@ fs.writeFileSync(
 
 const imageCards = stateResults.map(state => {
   const image = state.screenshot
-    ? `<img src="${state.screenshot}" alt="${state.name} state">`
+    ? `<img src="${state.screenshot}" alt="${state.state} state">`
     : `<p>Screenshot unavailable</p>`;
 
   return `
     <section class="card">
-      <h2>${state.name.toUpperCase()}</h2>
+      <h2>${state.state.toUpperCase()}</h2>
       <p>Requested angle: ${state.requestedAngle}°</p>
       <p>Displayed angle: ${state.displayedAngle || "Unknown"}</p>
       ${image}
