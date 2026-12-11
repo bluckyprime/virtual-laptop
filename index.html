@@ -325,74 +325,92 @@ const BASE_CORNER_RADIUS=6;
 function createBaseBody(){
 
  // =========================================================
- // BLUCKY PRIME - PREMIUM DEEP BLUE UNIBODY V2
- // Sculpted metallic exterior with more visible body depth.
+ // BLUCKY PRIME - CONTINUOUS METALLIC UNIBODY V1
+ // Clean exterior shell.
+ // No exposed triangular fascia.
+ // No separate side-wall panels.
+ // No decorative cyan light strip.
+ // No hidden mechanical parts.
  // =========================================================
 
  const shape = new THREE.Shape();
 
  const x0 = -H;
  const x1 = 0;
+
  const z0 = -D/2;
  const z1 = D/2;
 
- const r = 6.5;
+ // Smooth but restrained corner radius.
+ const r = 6.0;
 
- shape.moveTo(x0+r,z0);
+ // A single continuous rounded-rectangle footprint.
+ shape.moveTo(x0+r, z0);
 
- shape.lineTo(x1-r,z0);
- shape.quadraticCurveTo(x1,z0,x1,z0+r);
+ shape.lineTo(x1-r, z0);
+ shape.quadraticCurveTo(x1, z0, x1, z0+r);
 
- shape.lineTo(x1,z1-r);
- shape.quadraticCurveTo(x1,z1,x1-r,z1);
+ shape.lineTo(x1, z1-r);
+ shape.quadraticCurveTo(x1, z1, x1-r, z1);
 
- shape.lineTo(x0+r,z1);
- shape.quadraticCurveTo(x0,z1,x0,z1-r);
+ shape.lineTo(x0+r, z1);
+ shape.quadraticCurveTo(x0, z1, x0, z1-r);
 
- shape.lineTo(x0,z0+r);
- shape.quadraticCurveTo(x0,z0,x0+r,z0);
+ shape.lineTo(x0, z0+r);
+ shape.quadraticCurveTo(x0, z0, x0+r, z0);
 
- // A little more visible chassis thickness.
- const BASE_THICKNESS = 4.0;
+ // ---------------------------------------------------------
+ // SINGLE MACHINED SHELL
+ // ---------------------------------------------------------
 
- const geometry = new THREE.ExtrudeGeometry(shape,{
+ const BASE_THICKNESS = 2.8;
 
-  depth:BASE_THICKNESS,
+ const geometry = new THREE.ExtrudeGeometry(shape, {
 
-  bevelEnabled:true,
+  depth: BASE_THICKNESS,
 
-  bevelSegments:6,
+  bevelEnabled: true,
 
-  bevelSize:.28,
+  bevelSegments: 5,
 
-  bevelThickness:.22,
+  bevelSize: 0.20,
 
-  steps:1,
+  bevelThickness: 0.16,
 
-  curveSegments:32
+  steps: 1,
+
+  curveSegments: 28
+
  });
 
+ // Convert XY extrusion into laptop XZ body.
+ // Thickness extends downwards along Y.
  geometry.rotateX(Math.PI/2);
+
  geometry.computeVertexNormals();
 
- // Keep the original deep metallic blue identity.
+ // ---------------------------------------------------------
+ // DEEP METALLIC BLUE FINISH
+ // ---------------------------------------------------------
+
  const bodyMaterial = new THREE.MeshPhysicalMaterial({
 
-  color:0x102B4C,
+  color: 0x102B4C,
 
-  metalness:.96,
+  metalness: 0.94,
 
-  roughness:.22,
+  roughness: 0.25,
 
-  clearcoat:1.0,
+  clearcoat: 0.82,
 
-  clearcoatRoughness:.16,
+  clearcoatRoughness: 0.19,
 
-  reflectivity:.95,
+  reflectivity: 0.9,
 
-  envMapIntensity:1.25,
+  envMapIntensity: 1.2,
 
-  side:THREE.FrontSide
+  side: THREE.FrontSide
+
  });
 
  const body = new THREE.Mesh(
@@ -400,62 +418,14 @@ function createBaseBody(){
   bodyMaterial
  );
 
- body.position.y=-.8;
+ // Keep the original base/display relationship.
+ body.position.y = -0.8;
 
- body.castShadow=true;
- body.receiveShadow=true;
+ body.castShadow = true;
+
+ body.receiveShadow = true;
 
  laptopGroup.add(body);
-
- // ---------------------------------------------------------
- // FOUR RUBBER FEET - BOTTOM CORNERS
- // ---------------------------------------------------------
-
- const rubberMaterial = new THREE.MeshPhysicalMaterial({
-
-  color:0x080D15,
-
-  metalness:.02,
-
-  roughness:.88,
-
-  clearcoat:.08
- });
-
- const footGeometry = new THREE.CylinderGeometry(
-  4.0,
-  4.4,
-  1.5,
-  32
- );
-
- const footPositions = [
-
-  [x0+13,z0+13],
-  [x0+13,z1-13],
-  [x1-13,z0+13],
-  [x1-13,z1-13]
-
- ];
-
- for(const [x,z] of footPositions){
-
-  const foot = new THREE.Mesh(
-   footGeometry,
-   rubberMaterial
-  );
-
-  foot.position.set(
-   x,
-   -4.25,
-   z
-  );
-
-  foot.castShadow=true;
-  foot.receiveShadow=true;
-
-  laptopGroup.add(foot);
- }
 
  return body;
 }
@@ -521,100 +491,6 @@ platformGroup.add(innerHalo);
 scene.add(platformGroup);
 
 
-// ============================================================
-// BLUCKY PRIME - INTEGRATED DISPLAY PUNCH-HOLE CAMERA
-// Attached to the OLED surface, not to the outer chassis.
-// ============================================================
-
-const webcamGroup = new THREE.Group();
-
-const webcamRingMaterial = new THREE.MeshPhysicalMaterial({
-
- color:0x71869C,
-
- metalness:.96,
-
- roughness:.20,
-
- clearcoat:.9
-});
-
-const webcamBlackMaterial = new THREE.MeshPhysicalMaterial({
-
- color:0x02050A,
-
- metalness:.28,
-
- roughness:.12,
-
- clearcoat:1.0
-});
-
-const webcamGlassMaterial = new THREE.MeshPhysicalMaterial({
-
- color:0x071A32,
-
- metalness:.55,
-
- roughness:.08,
-
- clearcoat:1.0,
-
- clearcoatRoughness:.04
-});
-
-// Outer precision ring.
-const webcamRing = new THREE.Mesh(
- new THREE.TorusGeometry(3.35,.48,10,48),
- webcamRingMaterial
-);
-
-webcamRing.rotation.x=-Math.PI/2;
-
-webcamGroup.add(webcamRing);
-
-// Black circular camera housing.
-const webcamHousing = new THREE.Mesh(
- new THREE.CircleGeometry(2.9,48),
- webcamBlackMaterial
-);
-
-webcamHousing.rotation.x=-Math.PI/2;
-webcamHousing.position.y=.025;
-
-webcamGroup.add(webcamHousing);
-
-// Optical glass.
-const webcamLens = new THREE.Mesh(
- new THREE.CircleGeometry(1.75,48),
- webcamGlassMaterial
-);
-
-webcamLens.rotation.x=-Math.PI/2;
-webcamLens.position.y=.055;
-
-webcamGroup.add(webcamLens);
-
-// Tiny optical reflection.
-const webcamReflection = new THREE.Mesh(
- new THREE.CircleGeometry(.48,24),
- new THREE.MeshBasicMaterial({
-  color:0x70CFFF,
-  transparent:true,
-  opacity:.55
- })
-);
-
-webcamReflection.rotation.x=-Math.PI/2;
-webcamReflection.position.set(-.45,.075,.45);
-
-webcamGroup.add(webcamReflection);
-
-laptopGroup.add(webcamGroup);
-
-
-
-
 
 let foldDeg=0;
 let display=null;
@@ -663,34 +539,6 @@ function makeFoldCurve(theta){
   start,c1,c2,end
  );
 }
-
-
-
-// Keep the camera attached to the upper edge of the OLED.
-// It sits on the left display half, away from the fold seam.
-function positionWebcam(theta){
-
- const totalLength = 2*H + activeCurveLength;
-
- const u = (H*.5)/totalLength;
-
- const p = pathAt(u,theta);
-
- const angle = Math.atan2(p.ty,p.tx);
-
- webcamGroup.position.set(
-  p.x-p.ty*1.05,
-  p.y+p.tx*1.05,
-  -D/2+6
- );
-
- webcamGroup.rotation.set(
-  0,
-  0,
-  angle
- );
-}
-
 
 // Return position and tangent along the complete display.
 // Left panel -> waterdrop curve -> right panel.
@@ -913,15 +761,6 @@ function update(){
  laptopGroup.add(backing);
 
  frame=makeEdgeTrim(theta);
-
-
- // Turn off the surrounding platform when fully closed.
- // The platform returns when the laptop is opened again.
- platformGroup.visible = foldDeg < 179.5;
-
- // Keep the punch-hole camera aligned with the OLED surface.
- positionWebcam(theta);
-
 
  document.getElementById("angleValue").textContent=
   Math.round(180-foldDeg)+"°";
