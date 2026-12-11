@@ -348,9 +348,12 @@ function createBaseBody(){
 
  const geometry=new THREE.ExtrudeGeometry(shape,{
   depth:BASE_THICKNESS,
-  bevelEnabled:false,
+  bevelEnabled:true,
+  bevelSegments:3,
+  bevelSize:.22,
+  bevelThickness:.18,
   steps:1,
-  curveSegments:12
+  curveSegments:16
  });
 
  // Convert the XY shape into an XZ body with
@@ -358,11 +361,13 @@ function createBaseBody(){
  geometry.rotateX(Math.PI/2);
 
  const bodyMaterial=new THREE.MeshPhysicalMaterial({
-  color:0x263b53,
-  metalness:.88,
-  roughness:.25,
-  clearcoat:1,
-  clearcoatRoughness:.2
+  color:0x102B4C,
+  metalness:.92,
+  roughness:.29,
+  clearcoat:.72,
+  clearcoatRoughness:.24,
+  reflectivity:.85,
+  envMapIntensity:1.15
  });
 
  const body=new THREE.Mesh(geometry,bodyMaterial);
@@ -377,9 +382,9 @@ function createBaseBody(){
 
  // Very subtle metallic perimeter highlight.
  const edgeMaterial=new THREE.MeshStandardMaterial({
-  color:0x7393b3,
-  metalness:.9,
-  roughness:.24
+  color:0x47769E,
+  metalness:.94,
+  roughness:.23
  });
 
  const edgePoints=[
@@ -411,9 +416,17 @@ function createBaseBody(){
   new THREE.Vector3(x1-r,-3.58,z1+.12)
  ]);
 
+ const bodyLightMat=new THREE.MeshStandardMaterial({
+  color:0x68CFFF,
+  emissive:0x087DCC,
+  emissiveIntensity:1.15,
+  metalness:.45,
+  roughness:.28
+ });
+
  laptopGroup.add(new THREE.Mesh(
-  new THREE.TubeGeometry(frontLine,80,.38,8,false),
-  lightStripMat
+  new THREE.TubeGeometry(frontLine,80,.23,8,false),
+  bodyLightMat
  ));
 
  return body;
