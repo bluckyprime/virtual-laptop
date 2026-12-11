@@ -82,6 +82,12 @@ button:active{background:#2879bd88}
  <div class="range-labels">
   <span>MAX OPEN 135°</span><span>LAPTOP 90°</span><span>CLOSED</span>
  </div>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:15px;font-size:10px;color:#9bb9d8;">
+  <span>MODEL SIZE</span>
+  <strong id="sizeValue" style="color:#64bdff;">100%</strong>
+ </div>
+ <input id="sizeSlider" type="range" min="65" max="110" step="1" value="100">
+ <div class="range-labels"><span>65%</span><span>100%</span><span>110%</span></div>
  <div class="buttons">
   <button id="laptopBtn">LAPTOP 90°</button>
   <button id="closedBtn">CLOSED</button>
@@ -116,7 +122,8 @@ renderer.toneMappingExposure=1.18;
 host.appendChild(renderer.domElement);
 
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=false;
+controls.enableDamping=true;
+controls.dampingFactor=.07;
 controls.target.set(0,55,0);
 controls.minDistance=220;
 controls.maxDistance=900;
@@ -303,6 +310,10 @@ const CLOSED_CENTER_GAP=2.0;
 
 const STEPS=260;
 
+// All laptop parts are grouped so model size can be adjusted.
+const laptopGroup=new THREE.Group();
+scene.add(laptopGroup);
+
 // ------------------------------------------------------------
 // ULTRA-THIN FUTURISTIC BASE BODY
 // One simple exterior shell; no hidden mechanisms.
@@ -362,7 +373,7 @@ function createBaseBody(){
  body.castShadow=true;
  body.receiveShadow=true;
 
- scene.add(body);
+ laptopGroup.add(body);
 
  // Very subtle metallic perimeter highlight.
  const edgeMaterial=new THREE.MeshStandardMaterial({
@@ -391,7 +402,7 @@ function createBaseBody(){
   edgeMaterial
  );
 
- scene.add(edge);
+ laptopGroup.add(edge);
 
  // Thin cyan light line integrated into the front base edge.
  const frontLine=new THREE.CatmullRomCurve3([
@@ -400,7 +411,7 @@ function createBaseBody(){
   new THREE.Vector3(x1-r,-3.58,z1+.12)
  ]);
 
- scene.add(new THREE.Mesh(
+ laptopGroup.add(new THREE.Mesh(
   new THREE.TubeGeometry(frontLine,80,.38,8,false),
   lightStripMat
  ));
@@ -637,7 +648,7 @@ function dispose(obj){
 
  if(!obj)return;
 
- scene.remove(obj);
+ laptopGroup.remove(obj);
 
  obj.traverse?.(child=>{
   if(child.geometry)child.geometry.dispose();
@@ -702,7 +713,7 @@ function makeEdgeTrim(theta){
   group.add(bar);
  }
 
- scene.add(group);
+ laptopGroup.add(group);
  return group;
 }
 
@@ -724,7 +735,7 @@ function update(){
  dispose(backing);
 
  if(frame){
-  scene.remove(frame);
+  laptopGroup.remove(frame);
   frame.traverse(o=>{
    if(o.geometry)o.geometry.dispose();
   });
@@ -732,11 +743,11 @@ function update(){
 
  // One continuous OLED surface.
  display=buildSurface(glassMat,.8);
- scene.add(display);
+ laptopGroup.add(display);
 
  // Minimal backing surface.
  backing=buildSurface(oledMat,-1.1);
- scene.add(backing);
+ laptopGroup.add(backing);
 
  frame=makeEdgeTrim(theta);
 
@@ -745,6 +756,14 @@ function update(){
 }
 
 const slider=document.getElementById("foldSlider");
+const sizeSlider=document.getElementById("sizeSlider");
+const sizeValue=document.getElementById("sizeValue");
+
+sizeSlider.addEventListener("input",e=>{
+ const percent=Number(e.target.value);
+ laptopGroup.scale.setScalar(percent/100);
+ sizeValue.textContent=percent+"%";
+});
 
 function setFold(v){
 
