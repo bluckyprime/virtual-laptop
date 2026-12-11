@@ -89,8 +89,8 @@ button:active{background:#2879bd88}
 </div>
 
 <div id="note">
- CONTINUOUS FLEXIBLE OLED<br>
- 6 MM TARGET FOLD RADIUS
+ TRANSLUCENT OLED DISPLAY<br>
+ ULTRA-THIN METAL BASE
 </div>
 
 <script type="module">
@@ -136,15 +136,134 @@ const edgeLight=new THREE.PointLight(0x52caff,650,650);
 edgeLight.position.set(170,80,240);
 scene.add(edgeLight);
 
+
+// ------------------------------------------------------------
+// FUTURISTIC OLED WALLPAPER
+// Procedural image texture — deep blue / cyan atmosphere
+// ------------------------------------------------------------
+
+function createWallpaperTexture(){
+
+ const canvas=document.createElement("canvas");
+ canvas.width=1600;
+ canvas.height=1000;
+
+ const ctx=canvas.getContext("2d");
+
+ const bg=ctx.createLinearGradient(0,0,1600,1000);
+ bg.addColorStop(0,"#061326");
+ bg.addColorStop(.42,"#102e53");
+ bg.addColorStop(.72,"#071c37");
+ bg.addColorStop(1,"#020916");
+
+ ctx.fillStyle=bg;
+ ctx.fillRect(0,0,1600,1000);
+
+ // Soft luminous aurora.
+ const glow=ctx.createRadialGradient(
+  1050,400,30,1050,400,650
+ );
+
+ glow.addColorStop(0,"rgba(35,160,255,.60)");
+ glow.addColorStop(.35,"rgba(20,95,180,.24)");
+ glow.addColorStop(1,"rgba(0,0,0,0)");
+
+ ctx.fillStyle=glow;
+ ctx.fillRect(0,0,1600,1000);
+
+ // Abstract flowing luminous ribbons.
+ for(let k=0;k<5;k++){
+
+  ctx.beginPath();
+
+  for(let x=0;x<=1600;x+=8){
+
+   const y=
+    480+
+    Math.sin(x*.003+k*.65)*115+
+    Math.sin(x*.007+k)*35+
+    (k-2)*52;
+
+   if(x===0)ctx.moveTo(x,y);
+   else ctx.lineTo(x,y);
+  }
+
+  ctx.strokeStyle=[
+   "rgba(72,190,255,.12)",
+   "rgba(100,220,255,.18)",
+   "rgba(30,125,230,.15)",
+   "rgba(90,170,255,.12)",
+   "rgba(130,220,255,.10)"
+  ][k];
+
+  ctx.lineWidth=18+k*5;
+  ctx.shadowBlur=35;
+  ctx.shadowColor="#258dff";
+  ctx.stroke();
+ }
+
+ ctx.shadowBlur=0;
+
+ // Small ambient stars.
+ for(let i=0;i<180;i++){
+
+  const x=Math.random()*1600;
+  const y=Math.random()*1000;
+  const radius=Math.random()*1.5+.3;
+
+  ctx.beginPath();
+  ctx.arc(x,y,radius,0,Math.PI*2);
+
+  ctx.fillStyle="rgba(180,225,255,"+
+    (Math.random()*.45+.12)+")";
+
+  ctx.fill();
+ }
+
+ // Subtle central typography.
+ ctx.textAlign="center";
+
+ ctx.font="700 66px Arial";
+ ctx.fillStyle="rgba(225,245,255,.90)";
+ ctx.shadowBlur=24;
+ ctx.shadowColor="#4bbaff";
+ ctx.fillText("BLUCKY PRIME",800,485);
+
+ ctx.shadowBlur=0;
+
+ ctx.font="20px Arial";
+ ctx.fillStyle="rgba(165,210,245,.75)";
+ ctx.fillText("BEYOND THE ORDINARY",800,530);
+
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
+ return texture;
+}
+
+const wallpaperTexture=createWallpaperTexture();
+
 const oledMat=new THREE.MeshPhysicalMaterial({
  color:0x17283d,metalness:.22,roughness:.19,
  clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide
 });
 
 const glassMat=new THREE.MeshPhysicalMaterial({
- color:0x72bfff,emissive:0x123e68,
- emissiveIntensity:.23,metalness:.08,roughness:.23,
- clearcoat:1,side:THREE.DoubleSide
+ map:wallpaperTexture,
+ color:0xffffff,
+ emissive:0x102a48,
+ emissiveIntensity:.10,
+ metalness:.04,
+ roughness:.28,
+ clearcoat:1,
+ clearcoatRoughness:.16,
+ transparent:true,
+ opacity:.80,
+ transmission:.12,
+ thickness:.35,
+ side:THREE.DoubleSide,
+ depthWrite:false
 });
 
 const frameMat=new THREE.MeshStandardMaterial({
@@ -168,6 +287,102 @@ const FOLD_RADIUS=6;
 const CLOSED_CENTER_GAP=2.2;
 
 const STEPS=260;
+
+// ------------------------------------------------------------
+// ULTRA-THIN FUTURISTIC BASE BODY
+// One simple exterior shell; no hidden mechanisms.
+// ------------------------------------------------------------
+
+const BASE_THICKNESS=2.8;
+const BASE_CORNER_RADIUS=6;
+
+function createBaseBody(){
+
+ const shape=new THREE.Shape();
+
+ const x0=-H;
+ const x1=0;
+ const z0=-D/2;
+ const z1=D/2;
+ const r=BASE_CORNER_RADIUS;
+
+ // Rounded rectangle in the X/Z plane.
+ shape.moveTo(x0+r,z0);
+ shape.lineTo(x1-r,z0);
+ shape.quadraticCurveTo(x1,z0,x1,z0+r);
+
+ shape.lineTo(x1,z1-r);
+ shape.quadraticCurveTo(x1,z1,x1-r,z1);
+
+ shape.lineTo(x0+r,z1);
+ shape.quadraticCurveTo(x0,z1,x0,z1-r);
+
+ shape.lineTo(x0,z0+r);
+ shape.quadraticCurveTo(x0,z0,x0+r,z0);
+
+ const geometry=new THREE.ExtrudeGeometry(shape,{
+  depth:BASE_THICKNESS,
+  bevelEnabled:false,
+  steps:1,
+  curveSegments:12
+ });
+
+ // Convert the XY shape into an XZ body with
+ // its thickness extending downwards along Y.
+ geometry.rotateX(Math.PI/2);
+
+ const bodyMaterial=new THREE.MeshPhysicalMaterial({
+  color:0x263b53,
+  metalness:.88,
+  roughness:.25,
+  clearcoat:1,
+  clearcoatRoughness:.2
+ });
+
+ const body=new THREE.Mesh(geometry,bodyMaterial);
+
+ // Keep the top of the base close to the OLED backing.
+ body.position.y=-.8;
+
+ body.castShadow=true;
+ body.receiveShadow=true;
+
+ scene.add(body);
+
+ // Very subtle metallic perimeter highlight.
+ const edgeMaterial=new THREE.MeshStandardMaterial({
+  color:0x7393b3,
+  metalness:.9,
+  roughness:.24
+ });
+
+ const edgePoints=[
+  new THREE.Vector3(x0+r,-3.58,z0),
+  new THREE.Vector3(x1-r,-3.58,z0),
+  new THREE.Vector3(x1,-3.58,z0+r),
+  new THREE.Vector3(x1,-3.58,z1-r),
+  new THREE.Vector3(x1-r,-3.58,z1),
+  new THREE.Vector3(x0+r,-3.58,z1),
+  new THREE.Vector3(x0,-3.58,z1-r),
+  new THREE.Vector3(x0,-3.58,z0+r)
+ ];
+
+ const edgeCurve=new THREE.CatmullRomCurve3(
+  edgePoints,true
+ );
+
+ const edge=new THREE.Mesh(
+  new THREE.TubeGeometry(edgeCurve,120,.28,6,true),
+  edgeMaterial
+ );
+
+ scene.add(edge);
+
+ return body;
+}
+
+const baseBody=createBaseBody();
+
 
 let foldDeg=0;
 let display=null;
