@@ -324,15 +324,6 @@ const BASE_CORNER_RADIUS=6;
 
 function createBaseBody(){
 
- // =========================================================
- // BLUCKY PRIME - CONTINUOUS METALLIC UNIBODY V1
- // Clean exterior shell.
- // No exposed triangular fascia.
- // No separate side-wall panels.
- // No decorative cyan light strip.
- // No hidden mechanical parts.
- // =========================================================
-
  const shape = new THREE.Shape();
 
  const x0 = -H;
@@ -341,10 +332,8 @@ function createBaseBody(){
  const z0 = -D/2;
  const z1 = D/2;
 
- // Smooth but restrained corner radius.
  const r = 6.0;
 
- // A single continuous rounded-rectangle footprint.
  shape.moveTo(x0+r, z0);
 
  shape.lineTo(x1-r, z0);
@@ -358,10 +347,6 @@ function createBaseBody(){
 
  shape.lineTo(x0, z0+r);
  shape.quadraticCurveTo(x0, z0, x0+r, z0);
-
- // ---------------------------------------------------------
- // SINGLE MACHINED SHELL
- // ---------------------------------------------------------
 
  const geometry = new THREE.ExtrudeGeometry(shape, {
 
@@ -381,15 +366,8 @@ function createBaseBody(){
 
  });
 
- // Convert XY extrusion into laptop XZ body.
- // Thickness extends downwards along Y.
  geometry.rotateX(Math.PI/2);
-
  geometry.computeVertexNormals();
-
- // ---------------------------------------------------------
- // DEEP METALLIC BLUE FINISH
- // ---------------------------------------------------------
 
  const bodyMaterial = new THREE.MeshPhysicalMaterial({
 
@@ -416,10 +394,66 @@ function createBaseBody(){
   bodyMaterial
  );
 
- // Keep the original base/display relationship.
  body.position.y = -0.8;
 
- // Four symmetrical matte-black rubber feet.
+ // Gemini's subtle underside trim.
+ const bottomTrimShape = new THREE.Shape();
+
+ const inset = 2.6;
+
+ const tx0 = x0 + inset;
+ const tx1 = x1 - inset;
+ const tz0 = z0 + inset;
+ const tz1 = z1 - inset;
+
+ const tr = Math.max(2.0, r - inset * 0.5);
+
+ bottomTrimShape.moveTo(tx0+tr, tz0);
+ bottomTrimShape.lineTo(tx1-tr, tz0);
+ bottomTrimShape.quadraticCurveTo(tx1, tz0, tx1, tz0+tr);
+
+ bottomTrimShape.lineTo(tx1, tz1-tr);
+ bottomTrimShape.quadraticCurveTo(tx1, tz1, tx1-tr, tz1);
+
+ bottomTrimShape.lineTo(tx0+tr, tz1);
+ bottomTrimShape.quadraticCurveTo(tx0, tz1, tx0, tz1-tr);
+
+ bottomTrimShape.lineTo(tx0, tz0+tr);
+ bottomTrimShape.quadraticCurveTo(tx0, tz0, tx0+tr, tz0);
+
+ const bottomTrimGeometry = new THREE.ExtrudeGeometry(
+  bottomTrimShape,
+  {
+   depth: 0.35,
+   bevelEnabled: true,
+   bevelSegments: 3,
+   bevelSize: 0.08,
+   bevelThickness: 0.08,
+   steps: 1,
+   curveSegments: 24
+  }
+ );
+
+ bottomTrimGeometry.rotateX(Math.PI/2);
+ bottomTrimGeometry.computeVertexNormals();
+
+ const bottomTrimMaterial = new THREE.MeshStandardMaterial({
+  color: 0x0c1e35,
+  metalness: 0.85,
+  roughness: 0.34
+ });
+
+ const bottomTrimMesh = new THREE.Mesh(
+  bottomTrimGeometry,
+  bottomTrimMaterial
+ );
+
+ bottomTrimMesh.position.y = -(BASE_THICKNESS + 0.16);
+ bottomTrimMesh.receiveShadow = true;
+
+ body.add(bottomTrimMesh);
+
+ // Four rubber feet with metallic collars.
  const rubberFootMaterial =
   new THREE.MeshStandardMaterial({
    color: 0x141619,
@@ -427,31 +461,54 @@ function createBaseBody(){
    roughness: 0.9
   });
 
+ const rubberFootCollarMaterial =
+  new THREE.MeshStandardMaterial({
+   color: 0x1d293a,
+   metalness: 0.55,
+   roughness: 0.42
+  });
+
  const rubberFootGeometry =
   new THREE.CylinderGeometry(
-   5.0, 5.0, 1.2, 24
+   5.0, 5.2, 1.2, 24
+  );
+
+ const rubberFootCollarGeometry =
+  new THREE.CylinderGeometry(
+   5.45, 5.45, 0.22, 24
   );
 
  for (const x of [-H + 18.0, -18.0]) {
+
   for (const z of [-D/2 + 18.0, D/2 - 18.0]) {
+
+   const footGroup = new THREE.Group();
+
+   footGroup.position.set(x, -4.7, z);
+
+   const collar = new THREE.Mesh(
+    rubberFootCollarGeometry,
+    rubberFootCollarMaterial
+   );
+
+   collar.position.y = 0.48;
+   footGroup.add(collar);
 
    const foot = new THREE.Mesh(
     rubberFootGeometry,
     rubberFootMaterial
    );
 
-   // Foot center aligned to underside.
-   foot.position.set(x, -4.7, z);
-
    foot.castShadow = true;
    foot.receiveShadow = true;
 
-   body.add(foot);
+   footGroup.add(foot);
+
+   body.add(footGroup);
   }
  }
 
  body.castShadow = true;
-
  body.receiveShadow = true;
 
  laptopGroup.add(body);
@@ -800,15 +857,20 @@ function update(){
  backing=buildSurface(oledMat,-1.1);
  laptopGroup.add(backing);
 
- // Rebuild the small integrated webcam.
+
+ // Rebuild the refined integrated webcam.
  if (webcam) {
 
   laptopGroup.remove(webcam);
 
   webcam.traverse(o => {
-   if (o.geometry) o.geometry.dispose();
+
+   if (o.geometry) {
+    o.geometry.dispose();
+   }
 
    if (o.material) {
+
     if (Array.isArray(o.material)) {
      o.material.forEach(m => m.dispose());
     } else {
@@ -821,7 +883,12 @@ function update(){
  webcam = new THREE.Group();
 
  const totalDisplayPath = H + activeCurveLength + H;
- const webcamU = 1 - (2.8 / totalDisplayPath);
+
+ const webcamU = Math.max(
+  0.55,
+  Math.min(0.996, 1 - (3.2 / totalDisplayPath))
+ );
+
  const webcamPath = pathAt(webcamU, theta);
 
  const webcamNormal = new THREE.Vector3(
@@ -831,8 +898,8 @@ function update(){
  ).normalize();
 
  webcam.position.set(
-  webcamPath.x + webcamNormal.x * 0.89,
-  webcamPath.y + webcamNormal.y * 0.89,
+  webcamPath.x + webcamNormal.x * 0.86,
+  webcamPath.y + webcamNormal.y * 0.86,
   0
  );
 
@@ -841,37 +908,55 @@ function update(){
   webcamNormal
  );
 
+ const webcamBezelMaterial =
+  new THREE.MeshStandardMaterial({
+   color: 0x1b2b40,
+   metalness: 0.72,
+   roughness: 0.32
+  });
+
  const webcamHousingMaterial =
   new THREE.MeshStandardMaterial({
-   color: 0x0b0f17,
-   metalness: 0.6,
-   roughness: 0.4
+   color: 0x090d14,
+   metalness: 0.55,
+   roughness: 0.38
   });
 
  const webcamLensMaterial =
   new THREE.MeshPhysicalMaterial({
-   color: 0x1b3b5c,
-   metalness: 0.35,
-   roughness: 0.15,
-   clearcoat: 1.0
+   color: 0x1a5ca8,
+   emissive: 0x0b2a52,
+   emissiveIntensity: 0.35,
+   metalness: 0.25,
+   roughness: 0.12,
+   clearcoat: 1.0,
+   clearcoatRoughness: 0.08
   });
 
+ const webcamBezel = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.38, 1.44, 0.14, 24),
+  webcamBezelMaterial
+ );
+
+ webcamBezel.position.y = 0.03;
+ webcam.add(webcamBezel);
+
  const webcamHousing = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.1, 1.1, 0.22, 24),
+  new THREE.CylinderGeometry(1.08, 1.08, 0.22, 24),
   webcamHousingMaterial
  );
 
+ webcamHousing.position.y = 0.06;
  webcam.add(webcamHousing);
 
  const webcamLens = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.55, 0.55, 0.05, 24),
+  new THREE.CylinderGeometry(0.62, 0.62, 0.08, 24),
   webcamLensMaterial
  );
 
- webcamLens.position.y = 0.135;
+ webcamLens.position.y = 0.16;
  webcam.add(webcamLens);
 
- // Hidden when the two display surfaces are folded together.
  webcam.visible = foldDeg < 179.5;
 
  laptopGroup.add(webcam);
