@@ -429,6 +429,127 @@ function createBaseBody(){
   bodyLightMat
  ));
 
+ // ---------------------------------------------------------
+ // SIDE_PROFILE_FASCIA_V1
+ // Sculpted exterior side walls.
+ // A subtle wedge profile: thinner toward the front,
+ // slightly fuller toward the rear.
+ // No internal hinge or hidden mechanism is modeled.
+ // ---------------------------------------------------------
+
+ const sideFasciaMat=new THREE.MeshPhysicalMaterial({
+  color:0x123456,
+  metalness:.94,
+  roughness:.27,
+  clearcoat:.8,
+  clearcoatRoughness:.2,
+  side:THREE.DoubleSide
+ });
+
+ const sideHighlightMat=new THREE.MeshStandardMaterial({
+  color:0x6792B8,
+  metalness:.96,
+  roughness:.22
+ });
+
+ // Side walls on the two outer X edges.
+ // z0 = rear side, z1 = front side.
+ for(const side of [-1,1]){
+
+  const sideX=side*(H+.12);
+
+  const zRear=-D/2+5;
+  const zFront=D/2-5;
+
+  const topY=-.96;
+  const rearBottomY=-3.55;
+  const frontBottomY=-2.72;
+
+  const vertices=new Float32Array([
+   sideX,topY,zRear,
+   sideX,topY,zFront,
+   sideX,rearBottomY,zRear,
+   sideX,frontBottomY,zFront
+  ]);
+
+  const indices=[
+   0,2,1,
+   1,2,3
+  ];
+
+  const sideGeometry=new THREE.BufferGeometry();
+
+  sideGeometry.setAttribute(
+   "position",
+   new THREE.BufferAttribute(vertices,3)
+  );
+
+  sideGeometry.setIndex(indices);
+  sideGeometry.computeVertexNormals();
+
+  const fascia=new THREE.Mesh(
+   sideGeometry,
+   sideFasciaMat
+  );
+
+  fascia.castShadow=true;
+  fascia.receiveShadow=true;
+
+  laptopGroup.add(fascia);
+
+  // Fine lower edge highlight following the tapered profile.
+  const lowerEdgeCurve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(
+    sideX,
+    rearBottomY,
+    zRear
+   ),
+   new THREE.Vector3(
+    sideX,
+    (rearBottomY+frontBottomY)/2,
+    (zRear+zFront)/2
+   ),
+   new THREE.Vector3(
+    sideX,
+    frontBottomY,
+    zFront
+   )
+  ]);
+
+  const lowerEdge=new THREE.Mesh(
+   new THREE.TubeGeometry(
+    lowerEdgeCurve,
+    50,
+    .20,
+    6,
+    false
+   ),
+   sideHighlightMat
+  );
+
+  laptopGroup.add(lowerEdge);
+ }
+
+ // Subtle front-facing side fascia.
+ const frontFasciaGeometry=new THREE.BoxGeometry(
+  W-12,
+  .42,
+  .7
+ );
+
+ const frontFascia=new THREE.Mesh(
+  frontFasciaGeometry,
+  sideHighlightMat
+ );
+
+ frontFascia.position.set(
+  -H/2,
+  -2.55,
+  D/2-.2
+ );
+
+ laptopGroup.add(frontFascia);
+
  return body;
 }
 
