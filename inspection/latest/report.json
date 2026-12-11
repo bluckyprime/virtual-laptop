@@ -1,0 +1,66 @@
+{
+  "project": "BLUCKY Virtual Laptop",
+  "inspectionVersion": "V1",
+  "inspectedAt": "2026-12-11T06:28:49.659Z",
+  "website": "https://bluckyprime.github.io/virtual-laptop/",
+  "browser": {
+    "name": "Chromium",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    }
+  },
+  "navigationError": null,
+  "page": {
+    "title": "Waterdrop Hinge V3 | Virtual Laptop Lab",
+    "url": "https://bluckyprime.github.io/virtual-laptop/",
+    "pageWidth": 1440,
+    "pageHeight": 1000,
+    "viewportWidth": 1440,
+    "viewportHeight": 1000,
+    "canvasFound": true,
+    "canvasWidth": 1440,
+    "canvasHeight": 1000,
+    "sliderFound": true,
+    "flatButtonFound": true,
+    "laptopButtonFound": true,
+    "closedButtonFound": true
+  },
+  "foldStates": [
+    {
+      "state": "flat",
+      "requestedAngle": 0,
+      "displayedAngle": "0°",
+      "controlWorked": true,
+      "controlError": null,
+      "screenshot": "flat.png"
+    },
+    {
+      "state": "laptop",
+      "requestedAngle": 90,
+      "displayedAngle": "90°",
+      "controlWorked": true,
+      "controlError": null,
+      "screenshot": "laptop.png"
+    },
+    {
+      "state": "closed",
+      "requestedAngle": 180,
+      "displayedAngle": "180°",
+      "controlWorked": true,
+      "controlError": null,
+      "screenshot": "closed.png"
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "failedRequests": []
+  },
+  "summary": {
+    "canvasDetected": true,
+    "controlsDetected": true,
+    "screenshotsCreated": 3,
+    "browserErrors": 0
+  }
+}

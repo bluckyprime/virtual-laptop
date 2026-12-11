@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLUCKY Inspection Report</title>
+<style>
+body {
+  margin: 0;
+  padding: 24px;
+  background: #08111f;
+  color: #e7f1ff;
+  font-family: Arial, sans-serif;
+}
+h1 { color: #65b8ff; }
+small { color: #91a9c5; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(280px,1fr));
+  gap: 18px;
+  margin-top: 24px;
+}
+.card {
+  padding: 15px;
+  background: #111f32;
+  border: 1px solid #29415e;
+  border-radius: 14px;
+}
+.card img {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #36516f;
+}
+a { color: #70bcff; }
+pre {
+  overflow: auto;
+  background: #111f32;
+  padding: 14px;
+  border-radius: 10px;
+}
+</style>
+</head>
+<body>
+<h1>BLUCKY PRIME / INSPECTION</h1>
+<small>Virtual Laptop · Waterdrop Hinge</small>
+
+<p>Inspection time: 2026-12-11T06:28:49.659Z</p>
+<p>Website: <a href="https://bluckyprime.github.io/virtual-laptop/">https://bluckyprime.github.io/virtual-laptop/</a></p>
+
+<h2>Captured States</h2>
+<div class="grid">
+
+    <section class="card">
+      <h2>FLAT</h2>
+      <p>Requested angle: 0°</p>
+      <p>Displayed angle: 0°</p>
+      <img src="flat.png" alt="flat state">
+    </section>
+  
+    <section class="card">
+      <h2>LAPTOP</h2>
+      <p>Requested angle: 90°</p>
+      <p>Displayed angle: 90°</p>
+      <img src="laptop.png" alt="laptop state">
+    </section>
+  
+    <section class="card">
+      <h2>CLOSED</h2>
+      <p>Requested angle: 180°</p>
+      <p>Displayed angle: 180°</p>
+      <img src="closed.png" alt="closed state">
+    </section>
+  
+</div>
+
+<h2>Inspection Summary</h2>
+<pre>{
+  "canvasDetected": true,
+  "controlsDetected": true,
+  "screenshotsCreated": 3,
+  "browserErrors": 0
+}</pre>
+
+<h2>Browser Errors</h2>
+<pre>{
+  "console": [],
+  "page": [],
+  "failedRequests": []
+}</pre>
+
+<p><a href="report.json">Open full JSON report</a></p>
+</body>
+</html>
