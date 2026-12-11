@@ -1,7 +1,7 @@
 {
   "project": "BLUCKY Virtual Laptop",
   "inspectionVersion": "V1",
-  "inspectedAt": "2026-12-11T06:28:49.659Z",
+  "inspectedAt": "2026-12-11T07:09:48.619Z",
   "website": "https://bluckyprime.github.io/virtual-laptop/",
   "browser": {
     "name": "Chromium",
@@ -12,7 +12,7 @@
   },
   "navigationError": null,
   "page": {
-    "title": "Waterdrop Hinge V3 | Virtual Laptop Lab",
+    "title": "BLUCKY PRIME | Foldable OLED Concept",
     "url": "https://bluckyprime.github.io/virtual-laptop/",
     "pageWidth": 1440,
     "pageHeight": 1000,
