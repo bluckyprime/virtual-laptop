@@ -2601,6 +2601,415 @@ for (const x of [-2.45, 2.45]) {
 
 
 
+/* ==========================================================
+   BP_FOLDABLE_OLED_CONVERSION_V1
+
+   BLUCKY PRIME — ONE PIECE FOLDABLE OLED
+
+   One continuous surface:
+   - Horizontal laptop base
+   - Smooth curved fold transition
+   - Upright upper display
+   - No old desktop UI
+   - No separate display lid
+   ========================================================== */
+
+
+// ----------------------------------------------------------
+// A. REMOVE OLD DISPLAY SYSTEM FROM VIEW
+// ----------------------------------------------------------
+
+// Hide the old continuous glass surface.
+BP_One_Continuous_Glass_Display.visible = false;
+
+// Hide the old decorative CSS3D connectors.
+BP_Premium_Dual_Side_Joints.visible = false;
+
+// Hide the old separate display assembly.
+BP_lidPivot.visible = false;
+lid.visible = false;
+
+// Hide the old front screen DOM.
+screenElement.style.display = "none";
+screenElement.style.visibility = "hidden";
+screenElement.style.opacity = "0";
+screenElement.style.pointerEvents = "none";
+
+// Hide the old CSS3D screen object.
+screenObject.visible = false;
+
+// Hide the old rear cover.
+BP_lidRearCoverObject.visible = false;
+
+
+// ----------------------------------------------------------
+// B. DISPLAY PROFILE DIMENSIONS
+// ----------------------------------------------------------
+
+const BP_FOLD_WIDTH = 5.90;
+const BP_BASE_WIDTH = 5.58;
+
+const BP_BASE_FRONT_Z = 1.625;
+const BP_BASE_REAR_Z = -1.500;
+
+const BP_SCREEN_BOTTOM_Y = 0.250;
+const BP_SCREEN_HEIGHT = 3.72;
+const BP_SCREEN_REAR_Z = -1.669;
+
+
+// ----------------------------------------------------------
+// C. CREATE ONE CONTINUOUS SURFACE
+// ----------------------------------------------------------
+
+const BP_Foldable_OLED_Surface = (() => {
+
+  const widthSegments = 64;
+  const lengthSegments = 280;
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  // The profile moves from the front of the base
+  // around the rear curve and up the display.
+
+  function getPoint(u) {
+
+    // Horizontal base.
+    if (u <= 0.94) {
+
+      const t = u / 0.94;
+
+      return {
+        width: BP_BASE_WIDTH,
+
+        y: 0.039,
+
+        z:
+          BP_BASE_FRONT_Z +
+          (BP_BASE_REAR_Z - BP_BASE_FRONT_Z) * t
+      };
+    }
+
+    // Smooth flexible fold.
+    const t = (u - 0.94) / 0.06;
+    const inv = 1 - t;
+
+    const P0 = {
+      y: 0.039,
+      z: -1.500
+    };
+
+    const P1 = {
+      y: 0.039,
+      z: -1.625
+    };
+
+    const P2 = {
+      y: 0.170,
+      z: -1.669
+    };
+
+    const P3 = {
+      y: BP_SCREEN_BOTTOM_Y,
+      z: BP_SCREEN_REAR_Z
+    };
+
+    const y =
+      inv * inv * inv * P0.y +
+      3 * inv * inv * t * P1.y +
+      3 * inv * t * t * P2.y +
+      t * t * t * P3.y;
+
+    const z =
+      inv * inv * inv * P0.z +
+      3 * inv * inv * t * P1.z +
+      3 * inv * t * t * P2.z +
+      t * t * t * P3.z;
+
+    return {
+      width:
+        BP_BASE_WIDTH +
+        (BP_FOLD_WIDTH - BP_BASE_WIDTH) * t,
+
+      y,
+      z
+    };
+  }
+
+
+  // Generate vertices.
+  for (let i = 0; i <= lengthSegments; i++) {
+
+    const u = i / lengthSegments;
+    const point = getPoint(u);
+
+    for (let j = 0; j <= widthSegments; j++) {
+
+      const v = j / widthSegments;
+
+      const x =
+        (v - 0.5) * point.width;
+
+      positions.push(
+        x,
+        point.y,
+        point.z
+      );
+
+      uvs.push(
+        v,
+        1 - u
+      );
+    }
+  }
+
+
+  // Generate triangles.
+  for (let i = 0; i < lengthSegments; i++) {
+
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a =
+        i * (widthSegments + 1) + j;
+
+      const b =
+        a + widthSegments + 1;
+
+      indices.push(
+        a, b, a + 1,
+        b, b + 1, a + 1
+      );
+    }
+  }
+
+
+  const geometry = new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      positions,
+      3
+    )
+  );
+
+  geometry.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(
+      uvs,
+      2
+    )
+  );
+
+  geometry.setIndex(indices);
+
+  geometry.computeVertexNormals();
+
+
+  // Deep black OLED glass, powered OFF.
+  const material = new THREE.MeshPhysicalMaterial({
+
+    color: 0x02050a,
+
+    metalness: 0.12,
+    roughness: 0.115,
+
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.075,
+
+    reflectivity: 0.92,
+
+    side: THREE.DoubleSide
+
+  });
+
+
+  const surface = new THREE.Mesh(
+    geometry,
+    material
+  );
+
+  surface.name =
+    "BP_One_Piece_Foldable_OLED";
+
+  surface.castShadow = true;
+  surface.receiveShadow = true;
+
+  surface.renderOrder = 20;
+
+  laptop.add(surface);
+
+  return surface;
+
+})();
+
+
+// ----------------------------------------------------------
+// D. UPPER DISPLAY REAR SUPPORT
+// ----------------------------------------------------------
+
+// The backing shell is separate from the visible OLED.
+// It is placed behind the OLED glass.
+
+const BP_Foldable_BackMaterial =
+  new THREE.MeshPhysicalMaterial({
+
+    color: 0x10243a,
+
+    metalness: 0.78,
+    roughness: 0.28,
+
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.20
+
+  });
+
+
+const BP_Foldable_Display_BackShell =
+  BP_createRoundedLidShell(
+
+    laptop,
+
+    BP_FOLD_WIDTH,
+    BP_SCREEN_HEIGHT,
+
+    0.19,
+    0.065,
+
+    BP_Foldable_BackMaterial,
+
+    0,
+
+    BP_SCREEN_BOTTOM_Y +
+      BP_SCREEN_HEIGHT / 2,
+
+    -1.750
+
+  );
+
+BP_Foldable_Display_BackShell.name =
+  "BP_Foldable_OLED_Rear_Support";
+
+BP_Foldable_Display_BackShell.renderOrder = 2;
+
+
+// ----------------------------------------------------------
+// E. CONCEALED HINGE STRUCTURE
+// ----------------------------------------------------------
+
+// Internal hinge barrel.
+// It is hidden behind the continuous glass surface.
+
+const BP_Hidden_Fold_Hinge =
+  new THREE.Group();
+
+BP_Hidden_Fold_Hinge.name =
+  "BP_Hidden_Internal_Fold_Hinge";
+
+
+const BP_HingeMaterial =
+  new THREE.MeshPhysicalMaterial({
+
+    color: 0x172b40,
+
+    metalness: 0.92,
+    roughness: 0.24
+
+  });
+
+
+const BP_HingeBarrel =
+  new THREE.Mesh(
+
+    new THREE.CylinderGeometry(
+      0.075,
+      0.075,
+      5.35,
+      40
+    ),
+
+    BP_HingeMaterial
+
+  );
+
+BP_HingeBarrel.rotation.z =
+  Math.PI / 2;
+
+BP_HingeBarrel.position.set(
+  0,
+  0.025,
+  -1.575
+);
+
+BP_HingeBarrel.castShadow = true;
+
+BP_Hidden_Fold_Hinge.add(
+  BP_HingeBarrel
+);
+
+
+// Internal end supports.
+for (const side of [-1, 1]) {
+
+  const support = new THREE.Mesh(
+
+    new THREE.CylinderGeometry(
+      0.105,
+      0.105,
+      0.15,
+      32
+    ),
+
+    BP_HingeMaterial
+
+  );
+
+  support.rotation.z = Math.PI / 2;
+
+  support.position.set(
+    side * 2.66,
+    0.025,
+    -1.575
+  );
+
+  BP_Hidden_Fold_Hinge.add(support);
+
+}
+
+laptop.add(BP_Hidden_Fold_Hinge);
+
+
+// ----------------------------------------------------------
+// F. STORE REFERENCES
+// ----------------------------------------------------------
+
+window.BP_FOLDABLE_DISPLAY = {
+
+  surface: BP_Foldable_OLED_Surface,
+
+  backing: BP_Foldable_Display_BackShell,
+
+  hinge: BP_Hidden_Fold_Hinge,
+
+  state: "OLED_OFF",
+
+  architecture: "ONE_CONTINUOUS_FOLDABLE_SURFACE"
+
+};
+
+
+console.log(
+  "BLUCKY PRIME — FOLDABLE OLED V1 INSTALLED"
+);
+
+
+/* END BP_FOLDABLE_OLED_CONVERSION_V1 */
+
+
+
+
+
 
 /* LOWER BEZEL LOGO REMOVED — EDGE-TO-EDGE DISPLAY */
 
