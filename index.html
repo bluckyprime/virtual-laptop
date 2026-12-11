@@ -67,7 +67,7 @@ button:active{background:#2879bd88}
 
 <div id="topbar">
  <div class="brand">BLUCKY <span>PRIME</span></div>
- <div class="status">FOLDABLE OLED · EXTERIOR CONCEPT</div>
+ <div class="status">FOLDABLE OLED · WATERDROP CONCEPT</div>
 </div>
 
 <div id="hint">DRAG TO ROTATE VIEW<br>PINCH / SCROLL TO ZOOM</div>
@@ -75,7 +75,7 @@ button:active{background:#2879bd88}
 <div id="panel">
  <div class="panel-title">FOLDABLE DISPLAY</div>
  <div class="panel-sub">
-  A clean exterior concept. Hidden internal mechanisms are intentionally omitted.
+  Continuous flexible OLED with a compact waterdrop fold profile.
  </div>
  <div id="angleValue">0°</div>
  <input id="foldSlider" type="range" min="0" max="180" step="1" value="0">
@@ -91,7 +91,7 @@ button:active{background:#2879bd88}
 
 <div id="note">
  CONTINUOUS FLEXIBLE OLED<br>
- MINIMAL OUTER-BODY MODEL
+ 6 MM TARGET FOLD RADIUS
 </div>
 
 <script type="module">
@@ -156,90 +156,172 @@ const accentMat=new THREE.MeshStandardMaterial({
  color:0x6e8aa5,metalness:.82,roughness:.28
 });
 
-// Concept dimensions, not manufacturer CAD.
+// Display dimensions in millimetres.
 const W=382.5;
 const D=288.5;
 const H=W/2;
-const R=8;
-const STEPS=220;
+
+// Requested design target.
+const FOLD_RADIUS=6;
+
+// Small centerline separation target when fully closed.
+// The visible OLED faces are offset from the neutral surface.
+const CLOSED_CENTER_GAP=2.2;
+
+const STEPS=260;
 
 let foldDeg=0;
 let display=null;
 let backing=null;
 let frame=null;
 
-// The sheet is one continuous surface.
-// Left half stays as the base.
-// Right half rises and folds inward.
+let activeCurve=null;
+let activeCurveLength=0;
+let activeTheta=0;
+
+// Create a waterdrop-like fold profile.
+// Unlike a simple circular arc, the end position is
+// controlled separately so the two folded panels can
+// approach each other closely in the closed state.
+function makeFoldCurve(theta){
+
+ const R=FOLD_RADIUS;
+
+ const dx=R*(1-Math.cos(theta));
+ const dy=R*Math.sin(theta)
+        + CLOSED_CENTER_GAP*Math.sin(theta/2);
+
+ // Cubic Bezier handle approximating a 6mm-radius bend.
+ let handle=(4/3)*R*Math.tan(theta/4);
+ handle=Math.min(handle,2*R);
+
+ const start=new THREE.Vector3(0,0,0);
+ const end=new THREE.Vector3(dx,dy,0);
+
+ const tangentX=Math.cos(theta);
+ const tangentY=Math.sin(theta);
+
+ const c1=new THREE.Vector3(handle,0,0);
+ const c2=new THREE.Vector3(
+  dx-handle*tangentX,
+  dy-handle*tangentY,
+  0
+ );
+
+ return new THREE.CubicBezierCurve3(
+  start,c1,c2,end
+ );
+}
+
+// Return position and tangent along the complete display.
+// Left panel -> waterdrop curve -> right panel.
 function pathAt(u,theta){
+
  const leftLen=H;
- const arcLen=R*theta;
  const rightLen=H;
- const total=leftLen+arcLen+rightLen;
+
+ if(theta<0.00001){
+  return {
+   x:-H+u*W,
+   y:0,
+   tx:1,
+   ty:0
+  };
+ }
+
+ const curve=activeCurve;
+ const bendLen=activeCurveLength;
+ const total=leftLen+bendLen+rightLen;
  const s=u*total;
 
+ // Left flat panel.
  if(s<=leftLen){
-  return [-H+s,0,0,0];
+  return {
+   x:-H+s,
+   y:0,
+   tx:1,
+   ty:0
+  };
  }
 
- if(s<=leftLen+arcLen && arcLen>1e-6){
-  const a=(s-leftLen)/R;
-  return [
-   R*Math.sin(a),
-   R*(1-Math.cos(a)),
-   Math.cos(a),
-   Math.sin(a)
-  ];
+ // Waterdrop transition.
+ if(s<=leftLen+bendLen){
+  const t=Math.max(0,Math.min(
+   1,(s-leftLen)/bendLen
+  ));
+
+  const p=curve.getPointAt(t);
+  const tangent=curve.getTangentAt(t).normalize();
+
+  return {
+   x:p.x,
+   y:p.y,
+   tx:tangent.x,
+   ty:tangent.y
+  };
  }
 
- const a=theta;
- const ex=R*Math.sin(a);
- const ey=R*(1-Math.cos(a));
- const q=Math.max(0,s-leftLen-arcLen);
+ // Right panel.
+ const q=s-leftLen-bendLen;
+ const end=curve.getPointAt(1);
 
- return [
-  ex+q*Math.cos(a),
-  ey+q*Math.sin(a),
-  Math.cos(a),
-  Math.sin(a)
- ];
+ return {
+  x:end.x+q*Math.cos(theta),
+  y:end.y+q*Math.sin(theta),
+  tx:Math.cos(theta),
+  ty:Math.sin(theta)
+ };
 }
 
 function buildSurface(material,offset=0){
+
  const pos=[];
  const uv=[];
  const idx=[];
 
  for(let i=0;i<=STEPS;i++){
-  const p=pathAt(i/STEPS,foldDeg*Math.PI/180);
-  const nx=-p[3];
-  const ny=p[2];
+
+  const p=pathAt(i/STEPS,activeTheta);
+
+  // Surface normal in the fold plane.
+  const nx=-p.ty;
+  const ny=p.tx;
 
   for(let j=0;j<=1;j++){
+
    const z=(j-.5)*D;
+
    pos.push(
-    p[0]+nx*offset,
-    p[1]+ny*offset,
+    p.x+nx*offset,
+    p.y+ny*offset,
     z
    );
+
    uv.push(i/STEPS,j);
   }
  }
 
  for(let i=0;i<STEPS;i++){
-  const a=i*2,b=a+1,c=a+2,d=a+3;
+  const a=i*2;
+  const b=a+1;
+  const c=a+2;
+  const d=a+3;
+
   idx.push(a,b,c,b,d,c);
  }
 
  const g=new THREE.BufferGeometry();
+
  g.setAttribute(
   "position",
   new THREE.Float32BufferAttribute(pos,3)
  );
+
  g.setAttribute(
   "uv",
   new THREE.Float32BufferAttribute(uv,2)
  );
+
  g.setIndex(idx);
  g.computeVertexNormals();
 
@@ -247,51 +329,63 @@ function buildSurface(material,offset=0){
 }
 
 function dispose(obj){
- if(obj){
-  scene.remove(obj);
-  obj.geometry.dispose();
- }
+
+ if(!obj)return;
+
+ scene.remove(obj);
+
+ obj.traverse?.(child=>{
+  if(child.geometry)child.geometry.dispose();
+ });
+
+ if(obj.geometry)obj.geometry.dispose();
 }
 
 function makeEdgeTrim(theta){
+
  const group=new THREE.Group();
 
- // Slim exterior edge trim only.
+ // Two thin side rails following the complete folded edge.
  for(const side of [-1,1]){
+
   const points=[];
 
   for(let i=0;i<=STEPS;i+=2){
+
    const p=pathAt(i/STEPS,theta);
+
    points.push(new THREE.Vector3(
-    p[0]-p[3]*1.15,
-    p[1]+p[2]*1.15,
+    p.x-p.ty*1.1,
+    p.y+p.tx*1.1,
     side*(D/2+1.1)
    ));
   }
 
   const curve=new THREE.CatmullRomCurve3(points);
+
   const rail=new THREE.Mesh(
    new THREE.TubeGeometry(
-    curve,Math.max(80,STEPS/2),.72,8,false
+    curve,Math.max(100,STEPS/2),.65,8,false
    ),
    frameMat
   );
+
   group.add(rail);
  }
 
- // Outer end edges.
+ // End edges.
  for(const u of [0,1]){
+
   const p=pathAt(u,theta);
+
   const bar=new THREE.Mesh(
-   new THREE.BoxGeometry(2,2,D+2),
+   new THREE.BoxGeometry(1.8,1.8,D+2),
    accentMat
   );
-  bar.position.set(
-   p[0]-p[3]*.4,
-   p[1]+p[2]*.4,
-   0
-  );
-  bar.rotation.z=Math.atan2(p[3],p[2]);
+
+  bar.position.set(p.x,p.y,0);
+  bar.rotation.z=Math.atan2(p.ty,p.tx);
+
   group.add(bar);
  }
 
@@ -300,7 +394,18 @@ function makeEdgeTrim(theta){
 }
 
 function update(){
+
  const theta=foldDeg*Math.PI/180;
+ activeTheta=theta;
+
+ // Rebuild the fold profile only once per update.
+ activeCurve=null;
+ activeCurveLength=0;
+
+ if(theta>0.00001){
+  activeCurve=makeFoldCurve(theta);
+  activeCurveLength=activeCurve.getLength();
+ }
 
  dispose(display);
  dispose(backing);
@@ -312,11 +417,11 @@ function update(){
   });
  }
 
- // One continuous flexible OLED.
+ // One continuous OLED surface.
  display=buildSurface(glassMat,.8);
  scene.add(display);
 
- // Minimal outer backing. No exposed internal mechanism.
+ // Minimal backing surface.
  backing=buildSurface(oledMat,-1.1);
  scene.add(backing);
 
@@ -329,12 +434,17 @@ function update(){
 const slider=document.getElementById("foldSlider");
 
 function setFold(v){
+
  foldDeg=Math.max(0,Math.min(180,Number(v)));
+
  slider.value=foldDeg;
  update();
 }
 
-slider.addEventListener("input",e=>setFold(e.target.value));
+slider.addEventListener("input",e=>{
+ setFold(e.target.value);
+});
+
 document.getElementById("flatBtn").onclick=()=>setFold(0);
 document.getElementById("laptopBtn").onclick=()=>setFold(90);
 document.getElementById("closedBtn").onclick=()=>setFold(180);
@@ -348,15 +458,19 @@ grid.position.y=-24;
 scene.add(grid);
 
 function animate(){
+
  requestAnimationFrame(animate);
  controls.update();
  renderer.render(scene,camera);
 }
+
 animate();
 
 addEventListener("resize",()=>{
+
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
+
  renderer.setSize(innerWidth,innerHeight);
 });
 </script>
