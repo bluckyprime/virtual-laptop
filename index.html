@@ -116,8 +116,7 @@ renderer.toneMappingExposure=1.18;
 host.appendChild(renderer.domElement);
 
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;
-controls.dampingFactor=.07;
+controls.enableDamping=false;
 controls.target.set(0,55,0);
 controls.minDistance=220;
 controls.maxDistance=900;
@@ -411,52 +410,64 @@ function createBaseBody(){
 
 const baseBody=createBaseBody();
 
-// Subtle studio light shafts behind the laptop.
-const beamMaterial=new THREE.MeshBasicMaterial({
- color:0x35aaff,
- transparent:true,
- opacity:.045,
- depthWrite:false,
- side:THREE.DoubleSide
-});
+// ============================================================
+// PALE BLUE TRANSLUCENT CIRCULAR PLATFORM
+// ============================================================
 
-function addLightBeam(x,z,rotation){
+const platformGroup=new THREE.Group();
 
- const beam=new THREE.Mesh(
-  new THREE.CylinderGeometry(
-   2.5,30,190,28,1,true
-  ),
-  beamMaterial
- );
+// Main transparent circular surface.
+const platformDisc=new THREE.Mesh(
+ new THREE.CircleGeometry(335,160),
+ new THREE.MeshPhysicalMaterial({
+  color:0x8bdcff,
+  metalness:.12,
+  roughness:.3,
+  transparent:true,
+  opacity:.105,
+  transmission:.18,
+  side:THREE.DoubleSide,
+  depthWrite:false
+ })
+);
 
- beam.position.set(x,62,z);
- beam.rotation.z=rotation;
+platformDisc.rotation.x=-Math.PI/2;
+platformDisc.position.y=-23.4;
 
- scene.add(beam);
-}
+platformGroup.add(platformDisc);
 
-addLightBeam(-145,-115,-.12);
-addLightBeam(155,95,.10);
+// Fine outer circular rim.
+const platformRim=new THREE.Mesh(
+ new THREE.TorusGeometry(335,.85,8,220),
+ new THREE.MeshBasicMaterial({
+  color:0x8bdcff,
+  transparent:true,
+  opacity:.34
+ })
+);
 
-// Low-intensity illuminated platform rings.
-const platformMat=new THREE.MeshBasicMaterial({
- color:0x167bd5,
- transparent:true,
- opacity:.22
-});
+platformRim.rotation.x=Math.PI/2;
+platformRim.position.y=-23.1;
 
-for(const radius of [255,282]){
+platformGroup.add(platformRim);
 
- const ring=new THREE.Mesh(
-  new THREE.TorusGeometry(radius,.55,8,180),
-  platformMat
- );
+// Very subtle inner halo.
+const innerHalo=new THREE.Mesh(
+ new THREE.TorusGeometry(300,.45,8,220),
+ new THREE.MeshBasicMaterial({
+  color:0x63c8ff,
+  transparent:true,
+  opacity:.15
+ })
+);
 
- ring.rotation.x=Math.PI/2;
- ring.position.y=-23.2;
+innerHalo.rotation.x=Math.PI/2;
+innerHalo.position.y=-23.25;
 
- scene.add(ring);
-}
+platformGroup.add(innerHalo);
+
+scene.add(platformGroup);
+
 
 
 let foldDeg=0;
@@ -752,11 +763,7 @@ document.getElementById("closedBtn").onclick=()=>setFold(180);
 
 setFold(90);
 
-const grid=new THREE.GridHelper(
- 850,42,0x284461,0x14263a
-);
-grid.position.y=-24;
-scene.add(grid);
+// Square grid ground removed. Circular platform is used.
 
 function animate(){
 
