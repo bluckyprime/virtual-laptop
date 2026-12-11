@@ -42,7 +42,7 @@ canvas{display:block}
 #angleValue{font-size:25px;font-weight:800;color:#64bdff;margin:5px 0 10px}
 input{width:100%;accent-color:#49aaff}
 .range-labels{display:flex;justify-content:space-between;color:#7994b2;font-size:9px;margin-top:5px}
-.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:15px}
+.buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:15px}
 button{
  border:1px solid #4e9de755;background:#1c477333;color:#e5f2ff;
  border-radius:9px;padding:10px 5px;font-size:10px;
@@ -77,14 +77,13 @@ button:active{background:#2879bd88}
  <div class="panel-sub">
   Continuous flexible OLED with a compact waterdrop fold profile.
  </div>
- <div id="angleValue">0°</div>
- <input id="foldSlider" type="range" min="0" max="180" step="1" value="0">
+ <div id="angleValue">90°</div>
+ <input id="foldSlider" type="range" min="45" max="180" step="1" value="90">
  <div class="range-labels">
-  <span>FLAT</span><span>LAPTOP</span><span>CLOSED</span>
+  <span>MAX OPEN 135°</span><span>LAPTOP 90°</span><span>CLOSED</span>
  </div>
  <div class="buttons">
-  <button id="flatBtn">FLAT</button>
-  <button id="laptopBtn">LAPTOP</button>
+  <button id="laptopBtn">LAPTOP 90°</button>
   <button id="closedBtn">CLOSED</button>
  </div>
 </div>
@@ -428,14 +427,14 @@ function update(){
  frame=makeEdgeTrim(theta);
 
  document.getElementById("angleValue").textContent=
-  Math.round(foldDeg)+"°";
+  Math.round(180-foldDeg)+"°";
 }
 
 const slider=document.getElementById("foldSlider");
 
 function setFold(v){
 
- foldDeg=Math.max(0,Math.min(180,Number(v)));
+ foldDeg=Math.max(45,Math.min(180,Number(v)));
 
  slider.value=foldDeg;
  update();
@@ -445,11 +444,10 @@ slider.addEventListener("input",e=>{
  setFold(e.target.value);
 });
 
-document.getElementById("flatBtn").onclick=()=>setFold(0);
 document.getElementById("laptopBtn").onclick=()=>setFold(90);
 document.getElementById("closedBtn").onclick=()=>setFold(180);
 
-setFold(0);
+setFold(90);
 
 const grid=new THREE.GridHelper(
  850,42,0x284461,0x14263a
