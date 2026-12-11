@@ -2,3898 +2,658 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#080d18">
-<title>BLUCKY Virtual Laptop</title>
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+
+<title>BLUCKY PRIME — Foldable Hinge Lab</title>
 
 <style>
-*{box-sizing:border-box}
-
-html,body{
-  margin:0;
-  width:100%;
-  height:100%;
-  overflow:hidden;
-  background:transparent;
-  font-family:Arial,Helvetica,sans-serif;
-  color:#eaf3ff;
+:root {
+  --bg: #080d17;
+  --panel: #101a2a;
+  --line: #263b57;
+  --blue: #58aaff;
+  --text: #e8f2ff;
+  --muted: #8ca2bd;
 }
 
-#scene{
-  position:fixed;
-  inset:0;
-  overflow:hidden;
-  touch-action:none;
-  background:transparent;
-}
+* { box-sizing: border-box; }
 
-canvas{
-  display:block;
-  outline:none;
-}
-
-#screen-ui{
-  width:960px;
-  height:600px;
-  overflow:hidden;
-  position:relative;
-  background:#071326;
-  color:#eff6ff;
-  font-family:Arial,sans-serif;
-  user-select:none;
-  pointer-events:auto;
-}
-
-.desktop{
-  position:absolute;
-  inset:0;
-  overflow:hidden;
-  background:
-    radial-gradient(ellipse at 75% 25%,#174d83 0%,transparent 38%),
-    radial-gradient(ellipse at 20% 90%,#34236d 0%,transparent 42%),
-    linear-gradient(135deg,#102a49,#07101f 75%);
-}
-
-.wall-grid{
-  position:absolute;
-  inset:0;
-  opacity:.13;
-  background-image:
-    linear-gradient(#7dbdff22 1px,transparent 1px),
-    linear-gradient(90deg,#7dbdff22 1px,transparent 1px);
-  background-size:42px 42px;
-}
-
-.topbar{
-  height:37px;
-  padding:0 20px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  background:#050d1bcc;
-  border-bottom:1px solid #ffffff13;
-  position:relative;
-  z-index:2;
-  font-size:13px;
-}
-
-.bpbrand{
-  font-weight:900;
-  letter-spacing:3px;
-}
-
-.bpbrand span{color:#50adff}
-.topright{color:#a9c5e5}
-
-.desktop-icons{
-  position:absolute;
-  left:18px;
-  top:58px;
-  display:grid;
-  grid-template-columns:repeat(2,90px);
-  gap:14px 8px;
-  z-index:2;
-}
-
-.deskicon{
-  height:84px;
-  border:1px solid transparent;
-  background:transparent;
-  color:#eef6ff;
-  border-radius:9px;
-  cursor:pointer;
-  display:flex;
-  align-items:center;
-  flex-direction:column;
-  justify-content:center;
-  gap:8px;
-  font-size:12px;
-  text-shadow:0 2px 6px #000;
-}
-
-.deskicon:hover{
-  background:#6cb5ff25;
-  border-color:#7abfff55;
-}
-
-.deskicon b{
-  font-size:30px;
-  font-weight:400;
-}
-
-.welcome{
-  position:absolute;
-  right:65px;
-  top:165px;
-  text-align:right;
-  pointer-events:none;
-}
-
-.welcome small{
-  color:#77baff;
-  letter-spacing:5px;
-  font-size:13px;
-}
-
-.welcome h1{
-  margin:12px 0;
-  font-size:67px;
-  letter-spacing:-4px;
-}
-
-.welcome h1 span{color:#52adff}
-.welcome p{color:#9cb5d4;font-size:16px}
-
-.taskbar{
-  position:absolute;
-  bottom:0;
-  left:0;
-  right:0;
-  height:48px;
-  z-index:10;
-  background:#050b16ef;
-  border-top:1px solid #ffffff18;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:0 15px;
-}
-
-.task-left{
-  display:flex;
-  align-items:center;
-  gap:8px;
-}
-
-.taskbtn{
-  border:0;
-  border-radius:8px;
-  height:34px;
-  min-width:38px;
-  color:white;
-  background:#ffffff10;
-  cursor:pointer;
-  font-size:18px;
-}
-
-.taskbtn:hover{background:#348ddd55}
-
-.clock{
-  text-align:right;
-  color:#d7e8fa;
-  font-size:12px;
-  line-height:1.5;
-}
-
-.window{
-  position:absolute;
-  z-index:7;
-  left:17%;
-  top:12%;
-  width:68%;
-  height:73%;
-  border:1px solid #8cbcff55;
-  border-radius:12px;
-  overflow:hidden;
-  display:none;
-  flex-direction:column;
-  background:#0d1b2df5;
-  box-shadow:0 25px 70px #0008;
-}
-
-.window.active{display:flex}
-
-.wtitle{
-  height:42px;
-  flex-shrink:0;
-  padding:0 14px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  background:#182c47;
-  font-size:14px;
-  font-weight:bold;
-}
-
-.wclose{
-  width:27px;
-  height:27px;
-  border:0;
-  border-radius:6px;
-  background:#ffffff18;
-  color:white;
-  cursor:pointer;
-}
-
-.wbody{
-  padding:16px;
-  overflow:auto;
-  flex:1;
-  font-size:14px;
-}
-
-.wbody input,.wbody textarea{
-  background:#071323;
-  color:#eaf4ff;
-  border:1px solid #ffffff22;
-  border-radius:7px;
-  padding:10px;
-}
-
-.wbody textarea{
-  width:100%;
-  height:100%;
-  resize:none;
-  font:14px/1.6 monospace;
-}
-
-.notes-body{height:100%}
-
-.calc{
-  width:280px;
-  max-width:100%;
-  margin:auto;
-}
-
-.calcdisplay{
-  background:#06101e;
-  padding:17px;
-  border:1px solid #ffffff18;
-  border-radius:8px;
-  text-align:right;
-  font-size:25px;
-  margin-bottom:10px;
-  overflow:hidden;
-}
-
-.calcgrid{
-  display:grid;
-  grid-template-columns:repeat(4,1fr);
-  gap:7px;
-}
-
-.calcgrid button{
-  padding:15px 5px;
-  border:0;
-  border-radius:7px;
-  background:#1b3554;
-  color:white;
-  font-size:17px;
-  cursor:pointer;
-}
-
-.calcgrid button:hover{background:#2869a5}
-
-.browserbar{
-  display:flex;
-  gap:8px;
-  margin-bottom:15px;
-}
-
-.browserbar input{
-  flex:1;
-  min-width:0;
-}
-
-.browserpage{
-  background:#f4f8ff;
-  color:#10233c;
-  border-radius:9px;
-  padding:25px;
-  min-height:75%;
-}
-
-.browserpage h2{font-size:30px}
-.browserpage p{color:#52657c;line-height:1.6}
-
-.fileitem{
-  padding:15px;
-  border-bottom:1px solid #ffffff16;
-}
-
-.termout{
-  white-space:pre-wrap;
-  color:#8be3ae;
-  font:14px/1.7 monospace;
-  min-height:70%;
-}
-
-.terminalinput{
-  width:100%;
-  font:14px monospace;
-}
-
-.editor{
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-  height:100%;
-}
-
-.editor textarea{
-  flex:1;
-  min-height:180px;
-}
-
-.editor iframe{
-  width:100%;
-  height:145px;
-  border:1px solid #ffffff33;
-  background:white;
-  border-radius:6px;
-}
-
-.startmenu{
-  display:none;
-  position:absolute;
-  z-index:20;
-  bottom:55px;
-  left:14px;
-  width:245px;
-  padding:13px;
-  border:1px solid #ffffff25;
-  border-radius:12px;
-  background:#0b1728f5;
-  box-shadow:0 15px 45px #0009;
-}
-
-.startmenu.show{display:block}
-
-.startmenu h3{
-  font-size:14px;
-  margin:5px 8px 12px;
-}
-
-.startmenu button{
-  width:100%;
-  text-align:left;
-  padding:11px;
-  border:0;
-  border-radius:7px;
-  background:transparent;
-  color:white;
-  cursor:pointer;
-  font-size:13px;
-}
-
-.startmenu button:hover{background:#ffffff17}
-
-#cursor{
-  position:absolute;
-  z-index:30;
-  width:18px;
-  height:24px;
-  pointer-events:none;
-  display:none;
-  left:0;
-  top:0;
-  filter:drop-shadow(1px 2px 2px #000);
-}
-
-#cursor svg{width:100%;height:100%}
-
-#screen-hint{
-  position:absolute;
-  right:15px;
-  top:14px;
-  color:#9ab9da;
-  font-size:11px;
-  opacity:.65;
-  pointer-events:none;
-}
-
-@media(max-width:700px){
-  .welcome{right:28px;top:180px}
-  .welcome h1{font-size:58px}
-  .desktop-icons{grid-template-columns:repeat(2,78px)}
-  .window{left:7%;width:86%;top:10%;height:76%}
-}
-</style>
-
-<!-- Three.js import map fixes OrbitControls module resolution -->
-<script type="importmap">
-{
-  "imports":{
-    "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
-  }
-}
-</script>
-
-<style id="bp-reference-design-v1">
-
-/* =========================================
-   BLUCKY PRIME — PREMIUM DESKTOP WALLPAPER
-   ========================================= */
-
-#screen-ui {
-  background: #020817 !important;
-  color: #edf6ff !important;
-}
-
-.desktop {
-  background:
-    radial-gradient(
-      ellipse at 50% 48%,
-      #0a2e59 0%,
-      #06172e 42%,
-      #020817 78%
-    ) !important;
+body {
+  margin: 0;
   overflow: hidden;
-}
-
-/* Hide old top branding bar */
-.desktop > .topbar {
-  display: none !important;
-}
-
-/* Remove old grid wallpaper */
-.wall-grid {
-  display: none !important;
-}
-
-/* Blue flowing light-wave wallpaper */
-.desktop::before {
-  content: "";
-  position: absolute;
-  inset: -15%;
-  pointer-events: none;
-  opacity: .95;
-
-  background:
-    radial-gradient(
-      ellipse at 20% 60%,
-      transparent 35%,
-      #087cff22 36%,
-      transparent 48%
-    ),
-    radial-gradient(
-      ellipse at 75% 45%,
-      transparent 38%,
-      #168bff33 39%,
-      transparent 51%
-    ),
-    linear-gradient(
-      155deg,
-      transparent 38%,
-      #087bff00 43%,
-      #087bff65 48%,
-      #55c4ff22 50%,
-      transparent 57%
-    ),
-    linear-gradient(
-      22deg,
-      transparent 43%,
-      #006dff00 47%,
-      #087bff65 51%,
-      #54baff22 54%,
-      transparent 61%
-    );
-
-  filter: blur(1px);
-  transform: rotate(-4deg) scale(1.05);
-}
-
-/* Extra subtle blue light curves */
-.desktop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-
-  background:
-    radial-gradient(
-      ellipse at 50% 100%,
-      #087bff18,
-      transparent 55%
-    ),
-    linear-gradient(
-      115deg,
-      transparent 25%,
-      #168bff0c 48%,
-      transparent 70%
-    );
-}
-
-/* =========================================
-   LEFT DESKTOP ICON COLUMN
-   ========================================= */
-
-.desktop-icons {
-  position: absolute !important;
-  z-index: 4 !important;
-
-  left: 17px !important;
-  top: 25px !important;
-
-  display: flex !important;
-  flex-direction: column !important;
-
-  grid-template-columns: none !important;
-
-  gap: 5px !important;
-  width: 90px !important;
-}
-
-.deskicon {
-  height: 83px !important;
-  width: 86px !important;
-
-  border: 1px solid transparent !important;
-  border-radius: 9px !important;
-
-  background: transparent !important;
-
-  color: #edf6ff !important;
-
-  font-size: 12px !important;
-  text-shadow: 0 2px 7px #000 !important;
-
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex-direction: column !important;
-
-  gap: 5px !important;
-}
-
-.deskicon b {
-  font-size: 31px !important;
-  font-weight: 400 !important;
-  color: #39aaff !important;
-
-  text-shadow:
-    0 0 10px #168bff88,
-    0 0 20px #168bff55 !important;
-}
-
-.deskicon:hover {
-  background: #258bff20 !important;
-  border-color: #5db8ff55 !important;
-}
-
-/* =========================================
-   CENTRAL BLUCKY PRIME LOGO
-   ========================================= */
-
-.welcome {
-  position: absolute !important;
-
-  left: 52% !important;
-  right: auto !important;
-
-  top: 48% !important;
-
-  transform: translate(-50%, -50%) !important;
-
-  width: 480px !important;
-  max-width: 70% !important;
-
-  text-align: center !important;
-
-  z-index: 3 !important;
-  pointer-events: none !important;
-}
-
-.bp-reference-mark {
+  background: var(--bg);
+  color: var(--text);
   font-family: Arial, sans-serif;
-
-  font-size: 142px;
-  line-height: .95;
-
-  font-weight: 900;
-  font-style: italic;
-
-  letter-spacing: -15px;
-
-  padding-right: 15px;
-
-  background: linear-gradient(
-    145deg,
-    #f1fbff 0%,
-    #55caff 22%,
-    #087bff 48%,
-    #d9f5ff 68%,
-    #0874df 100%
-  );
-
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-
-  filter:
-    drop-shadow(0 0 9px #168bff88)
-    drop-shadow(0 0 25px #087bff55);
 }
 
-.welcome h1 {
-  margin: 12px 0 0 !important;
-
-  font-size: 61px !important;
-  line-height: 1.05 !important;
-
-  font-weight: 500 !important;
-  letter-spacing: 3px !important;
-
-  color: #e7f3ff !important;
-
-  text-shadow:
-    0 2px 5px #000,
-    0 0 18px #8bcaff22 !important;
+#viewport {
+  position: fixed;
+  inset: 0;
 }
 
-.welcome h1 span {
-  color: #e7f3ff !important;
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.bp-reference-prime {
-  margin: 12px 0 0 !important;
-
-  color: #25aaff !important;
-
-  font-size: 20px !important;
-  font-weight: 600 !important;
-
-  letter-spacing: 12px !important;
-
-  text-align: center !important;
-
-  text-shadow: 0 0 15px #168bff88 !important;
-}
-
-/* =========================================
-   RIGHT SIDE TAGLINE
-   ========================================= */
-
-.bp-reference-tagline {
-  position: absolute;
-
-  right: 42px;
-  top: 105px;
-
-  z-index: 3;
-
+#topbar {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-
-  align-items: flex-end;
-  gap: 9px;
-
-  color: #d4e6fa;
-
-  font-size: 13px;
-  letter-spacing: 4px;
-
-  text-align: right;
-
+  justify-content: space-between;
+  align-items: center;
   pointer-events: none;
 }
 
-.bp-reference-tagline i {
-  display: block;
-
-  width: 2px;
-  height: 70px;
-
-  margin-top: -65px;
-  margin-right: -13px;
-
-  background: #1aa9ff;
-
-  box-shadow: 0 0 12px #168bff;
+.brand {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #dcecff;
 }
 
-/* =========================================
-   PREMIUM WINDOWS-STYLE TASKBAR
-   ========================================= */
+.brand span { color: var(--blue); }
 
-.taskbar {
-  z-index: 10 !important;
-
-  height: 48px !important;
-
-  background: #050b16eF !important;
-
-  border-top: 1px solid #ffffff22 !important;
-
-  backdrop-filter: blur(16px) !important;
-
-  padding: 0 17px !important;
+#status {
+  padding: 8px 12px;
+  border: 1px solid #294463;
+  border-radius: 20px;
+  background: #0c1727dd;
+  color: #8ecaff;
+  font-size: 11px;
 }
 
-.taskbtn {
-  background: #ffffff0d !important;
-
-  border: 1px solid #ffffff12 !important;
-
-  color: #eaf5ff !important;
-
-  border-radius: 7px !important;
+#panel {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  width: min(340px, calc(100vw - 28px));
+  z-index: 5;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #0c1524ed;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 40px #0008;
 }
 
-.taskbtn:hover {
-  background: #168bff44 !important;
+.heading {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 5px;
 }
 
-/* =========================================
-   APP WINDOWS
-   ========================================= */
-
-.window {
-  z-index: 8 !important;
-
-  border: 1px solid #3d9fff77 !important;
-
-  box-shadow:
-    0 20px 70px #000b,
-    0 0 22px #168bff16 !important;
+.subheading {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 16px;
 }
 
-/* =========================================
-   SMALL SCREEN ADJUSTMENTS
-   ========================================= */
-
-@media (max-width: 700px) {
-
-  .desktop-icons {
-    left: 5px !important;
-    top: 12px !important;
-    width: 72px !important;
-    gap: 2px !important;
-  }
-
-  .deskicon {
-    width: 70px !important;
-    height: 72px !important;
-    font-size: 10px !important;
-  }
-
-  .deskicon b {
-    font-size: 26px !important;
-  }
-
-  .welcome {
-    left: 53% !important;
-    top: 47% !important;
-    max-width: 66% !important;
-  }
-
-  .bp-reference-mark {
-    font-size: 100px !important;
-  }
-
-  .welcome h1 {
-    font-size: 39px !important;
-    letter-spacing: 1px !important;
-  }
-
-  .bp-reference-prime {
-    font-size: 14px !important;
-    letter-spacing: 7px !important;
-  }
-
-  .bp-reference-tagline {
-    right: 18px !important;
-    top: 72px !important;
-    font-size: 9px !important;
-    letter-spacing: 2px !important;
-    gap: 6px !important;
-  }
-
+#angleValue {
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
 }
 
+.small-label {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  margin-bottom: 7px;
+}
+
+input[type=range] {
+  width: 100%;
+  accent-color: var(--blue);
+  margin: 13px 0 16px;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+button {
+  border: 1px solid #2c4564;
+  background: #14243a;
+  color: #dcecff;
+  border-radius: 9px;
+  padding: 10px 5px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+button:active {
+  background: #24476c;
+}
+
+#parts {
+  position: fixed;
+  top: 65px;
+  right: 14px;
+  z-index: 5;
+  width: 180px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #0c1524dd;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+#hint {
+  position: fixed;
+  bottom: 15px;
+  right: 15px;
+  z-index: 4;
+  color: #7189a5;
+  font-size: 10px;
+  text-align: right;
+}
+
+@media(max-width:600px) {
+  #parts { width: 145px; font-size: 10px; }
+  #panel { padding: 13px; }
+  #hint { display: none; }
+}
 </style>
-
-
-<style id="bp-body-keyboard-design-v2">
-
-/* Digital keyboard visual theme */
-#screen-ui {
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Keep the screen and all app controls unchanged. */
-#cursor {
-  filter:
-    drop-shadow(0 0 4px #168bff)
-    drop-shadow(0 0 8px #000);
-}
-
-/* Premium blue selection accents */
-.deskicon:focus-visible,
-.taskbtn:focus-visible {
-  outline: 2px solid #4ab5ff !important;
-  outline-offset: 2px;
-}
-
-/* Refined desktop window borders */
-.window {
-  border-color: #398dce88 !important;
-}
-
-/* Ensure the existing virtual keyboard remains crisp. */
-canvas {
-  image-rendering: auto;
-}
-
-</style>
-
 </head>
 
 <body>
-<div id="scene"></div>
 
-<div id="screen-ui">
-  <div class="desktop" id="desktop">
-    <div class="wall-grid"></div>
+<div id="viewport"></div>
 
-    <div class="topbar">
-      <div class="bpbrand">BLUCKY<span>.</span></div>
-      <div class="topright" id="topdate">SYSTEM ONLINE</div>
-    </div>
-
-    
-<div class="desktop-icons">
-
-  <button class="deskicon" data-app="files">
-    <b>▣</b>
-    This PC
-  </button>
-
-  <button class="deskicon" data-app="notes">
-    <b>♲</b>
-    Recycle Bin
-  </button>
-
-  <button class="deskicon" data-app="projects">
-    <b>☁</b>
-    BLUCKY Cloud
-  </button>
-
-  <button class="deskicon" data-app="about">
-    <b>⚙</b>
-    Settings
-  </button>
-
-  <button class="deskicon" data-app="browser">
-    <b>◎</b>
-    Browser
-  </button>
-
+<div id="topbar">
+  <div class="brand">BLUCKY <span>PRIME</span> / ENGINEERING</div>
+  <div id="status">MECHANISM PROTOTYPE V1</div>
 </div>
 
-
-    
-<div class="welcome">
-
-  <div class="bp-reference-mark">B</div>
-
-  <h1>BLUCKY</h1>
-
-  <p class="bp-reference-prime">P R I M E</p>
-
+<div id="parts">
+  <div class="small-label">ASSEMBLY COMPONENTS</div>
+  <div class="part"><span class="dot"></span> Left support plate</div>
+  <div class="part"><span class="dot" style="background:#4b9de0"></span> Right support plate</div>
+  <div class="part"><span class="dot" style="background:#a8b7c9"></span> Hinge base</div>
+  <div class="part"><span class="dot" style="background:#e1a75d"></span> Swing arms</div>
+  <div class="part"><span class="dot" style="background:#73d7c0"></span> Connecting rods</div>
+  <div class="part"><span class="dot" style="background:#bd91ff"></span> Guide rails</div>
 </div>
 
-<div class="bp-reference-tagline">
-  <span>WORK SMARTER</span>
-  <span>CREATE BIGGER</span>
-  <span>LIVE BEYOND</span>
-  <i></i>
-</div>
+<div id="panel">
+  <div class="heading">Foldable Hinge Lab</div>
+  <div class="subheading">Mechanical assembly — adjustable prototype</div>
 
+  <div class="small-label">FOLD ANGLE</div>
+  <div id="angleValue">180°</div>
+  <input id="angleSlider" type="range"
+         min="0" max="180" value="180" step="1">
 
-    <div class="window" id="app-browser">
-      <div class="wtitle">🌐 Mini Browser
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody">
-        <div class="browserbar">
-          <input id="address" value="bluckyprime.github.io">
-          <button class="bluebtn" id="go">Go</button>
-        </div>
-        <div class="browserpage" id="browserpage">
-          <small>BLUCKY PRIME · DIGITAL STUDIO</small>
-          <h2>Ideas into digital experiences.</h2>
-          <p>Explore the work and experiments of BLUCKY PRIME.</p>
-          <button class="bluebtn" id="visit">Visit Portfolio ↗</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="window" id="app-projects">
-      <div class="wtitle">💻 BLUCKY Projects
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody">
-        <h2>Explore the work</h2>
-        <p>Discover projects and experiments.</p>
-        <p>
-          <a style="color:#65baff" target="_blank" rel="noopener"
-          href="https://bluckyprime.github.io/bluckyweb/pages/projects.html">
-          Open Projects Portfolio ↗</a>
-        </p>
-        <p>
-          <a style="color:#65baff" target="_blank" rel="noopener"
-          href="https://bluckyprime.github.io/nexi-social-hub/">
-          NEXI Social Hub ↗</a>
-        </p>
-      </div>
-    </div>
-
-    <div class="window" id="app-notes">
-      <div class="wtitle">📝 Notes
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody notes-body">
-        <textarea id="notes" placeholder="Write anything..."></textarea>
-      </div>
-    </div>
-
-    <div class="window" id="app-calculator">
-      <div class="wtitle">🧮 Calculator
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody">
-        <div class="calc">
-          <div class="calcdisplay" id="calcdisplay">0</div>
-          <div class="calcgrid">
-            <button data-calc="7">7</button>
-            <button data-calc="8">8</button>
-            <button data-calc="9">9</button>
-            <button data-calc="/">÷</button>
-            <button data-calc="4">4</button>
-            <button data-calc="5">5</button>
-            <button data-calc="6">6</button>
-            <button data-calc="*">×</button>
-            <button data-calc="1">1</button>
-            <button data-calc="2">2</button>
-            <button data-calc="3">3</button>
-            <button data-calc="-">−</button>
-            <button data-calc="0">0</button>
-            <button data-calc=".">.</button>
-            <button data-calc="clear">C</button>
-            <button data-calc="+">+</button>
-            <button data-calc="=" style="grid-column:span 4">Calculate</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="window" id="app-files">
-      <div class="wtitle">📁 File Explorer
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody">
-        <div class="fileitem">📁 &nbsp; Documents</div>
-        <div class="fileitem">📁 &nbsp; Projects</div>
-        <div class="fileitem">📁 &nbsp; Downloads</div>
-        <div class="fileitem">📄 &nbsp; Welcome.txt</div>
-        <div class="fileitem">🖼️ &nbsp; Wallpaper.png</div>
-        <p style="color:#91a9c4">
-          Virtual files only. This app does not access private files on your device.
-        </p>
-      </div>
-    </div>
-
-    <div class="window" id="app-terminal">
-      <div class="wtitle">⌨️ BP Terminal
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody">
-        <div class="termout" id="termout">BLUCKY PRIME TERMINAL
-
-Virtual environment V2
-Type "help" to see commands.
-
-</div>
-        <input class="terminalinput" id="terminalinput"
-        placeholder="Enter command and press Enter">
-      </div>
-    </div>
-
-    <div class="window" id="app-editor">
-      <div class="wtitle">🧑‍💻 Mini Code Editor
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody editor">
-        <div>
-          <button class="bluebtn" id="run">Run Preview</button>
-        </div>
-        <textarea id="code" spellcheck="false"><!DOCTYPE html>
-<html>
-<body style="font-family:Arial;text-align:center;padding:20px">
-<h1>Hello, BLUCKY!</h1>
-<p>I made this little website.</p>
-<button onclick="alert('Hello!')">Click me</button>
-</body>
-</html></textarea>
-        <iframe id="preview" sandbox="allow-scripts"></iframe>
-      </div>
-    </div>
-
-    <div class="window" id="app-about">
-      <div class="wtitle">ℹ️ About
-        <button class="wclose" data-close>×</button>
-      </div>
-      <div class="wbody">
-        <h2 style="color:#5db7ff">BLUCKY Virtual Laptop</h2>
-        <p>A miniature interactive computer experience.</p>
-        <p>Version: 2.0</p>
-        <p>3D environment powered by Three.js.</p>
-      </div>
-    </div>
-
-    <div class="startmenu" id="startmenu">
-      <h3>BLUCKY MENU</h3>
-      <button data-launch="browser">🌐 Browser</button>
-      <button data-launch="editor">🧑‍💻 Code Editor</button>
-      <button data-launch="notes">📝 Notes</button>
-      <button data-launch="calculator">🧮 Calculator</button>
-      <button data-launch="terminal">⌨️ Terminal</button>
-      <button data-launch="projects">💻 Projects</button>
-    </div>
-
-    <div class="taskbar">
-      <div class="task-left">
-        <button class="taskbtn" id="start">⊞</button>
-        <button class="taskbtn" data-launch="browser">🌐</button>
-        <button class="taskbtn" data-launch="editor">⌨️</button>
-        <button class="taskbtn" data-launch="files">📁</button>
-      </div>
-      <div class="clock">
-        <div id="clocktime">00:00</div>
-        <div id="clockdate">--/--/----</div>
-      </div>
-    </div>
-
-    <div id="cursor">
-      <svg viewBox="0 0 24 32">
-        <path d="M2 1 L2 25 L8 19 L13 30 L17 28 L12 17 L21 17 Z"
-        fill="white" stroke="#101820" stroke-width="1.5"/>
-      </svg>
-    </div>
+  <div class="buttons">
+    <button id="closedBtn">Folded</button>
+    <button id="halfBtn">Half</button>
+    <button id="openBtn">Unfolded</button>
   </div>
+</div>
+
+<div id="hint">
+  DRAG TO ROTATE VIEW · PINCH TO ZOOM
 </div>
 
 <script type="module">
 import * as THREE from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-import {OrbitControls} from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+import { OrbitControls } from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
-import {CSS3DRenderer,CSS3DObject} from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/renderers/CSS3DRenderer.js";
+const viewport = document.getElementById("viewport");
 
-
-const mount=document.getElementById("scene");
-
-const scene=new THREE.Scene();
-
-
-
-/*
-  BLUCKY PRIME V8 — CONTROLLED FULLSCREEN SIZE
-
-  Normal mode preserves the original apparent laptop size.
-  Expanded mode targets approximately 1.2x that size.
-*/
-
-const BP_VIEWPORT_SCALE = 2.2;
-const BP_BASE_CAMERA_FOV = 34;
-const BP_FULLSCREEN_SIZE = 1.32;
-
-const BP_INITIAL_VIEWPORT_HEIGHT = window.innerHeight;
-
-const BP_NORMAL_CAMERA_FOV =
-  2 * Math.atan(
-    BP_VIEWPORT_SCALE *
-    Math.tan(
-      THREE.MathUtils.degToRad(
-        BP_BASE_CAMERA_FOV / 2
-      )
-    )
-  ) * 180 / Math.PI;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080d17);
 
 const camera = new THREE.PerspectiveCamera(
-  BP_NORMAL_CAMERA_FOV,
+  38,
   window.innerWidth / window.innerHeight,
-  .1,
+  0.1,
   100
 );
 
-let BP_IS_EXPANDED = false;
-let BP_SAVED_ORBIT = null;
+camera.position.set(9, 7, 10);
 
-function BP_updateCameraView() {
-
-  if (BP_IS_EXPANDED) {
-
-    const heightRatio =
-      window.innerHeight /
-      (BP_INITIAL_VIEWPORT_HEIGHT * BP_FULLSCREEN_SIZE);
-
-    camera.fov =
-      2 * Math.atan(
-        heightRatio *
-        Math.tan(
-          THREE.MathUtils.degToRad(
-            BP_BASE_CAMERA_FOV / 2
-          )
-        )
-      ) * 180 / Math.PI;
-
-  } else {
-
-    camera.fov = BP_NORMAL_CAMERA_FOV;
-
-  }
-
-  camera.updateProjectionMatrix();
-}
-
-/* Receive fullscreen state from the parent website. */
-
-window.addEventListener("message", function(event) {
-
-  if (event.source !== window.parent) return;
-
-  const data = event.data;
-
-  if (!data || data.type !== "bp-laptop-view-mode") {
-    return;
-  }
-
-  const shouldExpand = !!data.expanded;
-
-  // Enter fullscreen: save the current angle first.
-  if (shouldExpand && !BP_IS_EXPANDED) {
-
-    BP_SAVED_ORBIT = orbitState.clone();
-
-    BP_IS_EXPANDED = true;
-    BP_updateCameraView();
-
-    // Face the laptop screen directly toward the viewer.
-    // A slight elevated angle keeps some keyboard visible.
-    orbitState.setFromVector3(
-      new THREE.Vector3(0, 0.36, 16)
-    );
-
-    updateCameraFromOrbit();
-
-    return;
-  }
-
-  // Exit fullscreen: restore the previous camera angle.
-  if (!shouldExpand && BP_IS_EXPANDED) {
-
-    BP_IS_EXPANDED = false;
-    BP_updateCameraView();
-
-    if (BP_SAVED_ORBIT) {
-
-      orbitState.copy(BP_SAVED_ORBIT);
-
-      updateCameraFromOrbit();
-
-      BP_SAVED_ORBIT = null;
-    }
-
-    return;
-  }
-
-  BP_IS_EXPANDED = shouldExpand;
-  BP_updateCameraView();
-
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance"
 });
 
-/* Recalculate after viewport changes or device rotation. */
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-window.addEventListener("resize", function() {
+viewport.appendChild(renderer.domElement);
 
-  if (BP_IS_EXPANDED) {
-    BP_updateCameraView();
-  }
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 0.4, 0);
+controls.minDistance = 5;
+controls.maxDistance = 22;
 
-});
+// ---------------- LIGHTING ----------------
 
+scene.add(new THREE.HemisphereLight(0xbad9ff, 0x172236, 2.0));
 
-
-camera.position.set(7,5.2,9.5);
-
-
-const renderer=new THREE.WebGLRenderer({
-  alpha:true,
-  antialias:true
-});
-
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(window.innerWidth,window.innerHeight);
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
-
-mount.appendChild(renderer.domElement);
-
-
-const cssRenderer=new CSS3DRenderer();
-
-cssRenderer.setSize(window.innerWidth,window.innerHeight);
-cssRenderer.domElement.style.position="absolute";
-cssRenderer.domElement.style.inset="0";
-cssRenderer.domElement.style.pointerEvents="none";
-
-mount.appendChild(cssRenderer.domElement);
-
-
-const controls=new OrbitControls(camera,renderer.domElement);
-
-controls.enableDamping=true;
-controls.dampingFactor=.055;
-controls.enablePan=false;
-controls.minDistance=5.2;
-controls.maxDistance=16;
-
-/* Wider vertical rotation range */
-controls.minPolarAngle=.05;
-controls.maxPolarAngle=Math.PI-.05;
-
-controls.target.set(0,1.45,0);
-controls.rotateSpeed=.72;
-controls.zoomSpeed=.8;
-
-/*
-  OrbitControls input is disabled.
-  Custom hit-tested controls are used below.
-  This prevents the invisible canvas area from
-  responding to rotation or zoom gestures.
-*/
-controls.enabled = false;
-controls.enableRotate = false;
-controls.enableZoom = false;
-controls.enablePan = false;
-
-/* START AT MAXIMUM ZOOM-OUT DISTANCE */
-camera.position.copy(controls.target).add(
-  new THREE.Vector3(0.43,0.36,0.83)
-    .normalize()
-    .multiplyScalar(16)
-);
-
-camera.lookAt(controls.target);
-
-
-/* LIGHTING */
-
-scene.add(new THREE.HemisphereLight(0xc8e2ff,0x182238,2.0));
-
-const keyLight=new THREE.DirectionalLight(0xffffff,3.2);
-keyLight.position.set(5,9,7);
-keyLight.castShadow=true;
-keyLight.shadow.mapSize.set(2048,2048);
+const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+keyLight.position.set(5, 9, 6);
+keyLight.castShadow = true;
 scene.add(keyLight);
 
-const rimLight=new THREE.PointLight(0x398fff,85,15);
-rimLight.position.set(-5,3,-3);
+const rimLight = new THREE.DirectionalLight(0x438fff, 2.0);
+rimLight.position.set(-6, 4, -5);
 scene.add(rimLight);
 
-const fillLight=new THREE.PointLight(0x7c5cff,42,12);
-fillLight.position.set(5,1,4);
-scene.add(fillLight);
+// ---------------- MATERIALS ----------------
 
-
-/* MATERIALS */
-
-const aluminum = new THREE.MeshPhysicalMaterial({
-  color: 0x15385d,
-  metalness: 0.97,
-  roughness: 0.19,
-  clearcoat: 1,
-  clearcoatRoughness: 0.12
+const metal = new THREE.MeshStandardMaterial({
+  color: 0x9eacbd,
+  metalness: 0.86,
+  roughness: 0.25
 });
 
 const darkMetal = new THREE.MeshStandardMaterial({
-  color: 0x0a2038,
-  metalness: 0.94,
-  roughness: 0.22
+  color: 0x253449,
+  metalness: 0.82,
+  roughness: 0.3
 });
 
-const black=new THREE.MeshStandardMaterial({
-  color:0x03070d,
-  metalness:.35,
-  roughness:.22
+const leftMaterial = new THREE.MeshStandardMaterial({
+  color: 0x263a52,
+  metalness: 0.65,
+  roughness: 0.3
 });
 
-const keyMaterial=new THREE.MeshStandardMaterial({
-  color:0x101a28,
-  metalness:.42,
-  roughness:.38
+const rightMaterial = new THREE.MeshStandardMaterial({
+  color: 0x174d7d,
+  metalness: 0.65,
+  roughness: 0.28
 });
 
-const glass=new THREE.MeshPhysicalMaterial({
-  color:0x08121e,
-  metalness:.18,
-  roughness:.12,
-  clearcoat:1,
-  clearcoatRoughness:.05
+const armMaterial = new THREE.MeshStandardMaterial({
+  color: 0xd49b55,
+  metalness: 0.78,
+  roughness: 0.25
 });
 
+const rodMaterial = new THREE.MeshStandardMaterial({
+  color: 0x73cdbc,
+  metalness: 0.65,
+  roughness: 0.28
+});
 
-/* LAPTOP ROOT */
+const guideMaterial = new THREE.MeshStandardMaterial({
+  color: 0x9876d4,
+  metalness: 0.65,
+  roughness: 0.3
+});
 
-const laptop=new THREE.Group();
-scene.add(laptop);
+// ---------------- GROUND ----------------
 
-
-function box(parent,w,h,d,mat,x,y,z){
-  const geo=new THREE.BoxGeometry(w,h,d);
-  const mesh=new THREE.Mesh(geo,mat);
-
-  mesh.position.set(x,y,z);
-  mesh.castShadow=true;
-  mesh.receiveShadow=true;
-
-  parent.add(mesh);
-
-  return mesh;
-}
-
-
-
-/* =========================================================
-   BLUCKY PRIME — PREMIUM UNIBODY CHASSIS V1
-   Rounded aluminum shell with precision bevels
-   ========================================================= */
-
-/*
-  Main dimensions are intentionally preserved.
-  Keyboard, screen, hinge and interaction systems remain
-  in their original positions.
-*/
-
-
-/* ---------------------------------------------------------
-   BODY MATERIALS
-   --------------------------------------------------------- */
-
-// Reuse the original scene materials declared above.
-// The original aluminum material has been updated to silver.
-// darkMetal, black, keyMaterial and glass remain unchanged.
-
-
-/* ---------------------------------------------------------
-   ROUNDED SHAPE GENERATOR
-   --------------------------------------------------------- */
-
-function BP_createRoundedShape(width, depth, radius) {
-
-  const w = width / 2;
-  const d = depth / 2;
-  const r = Math.min(radius, w, d);
-
-  const shape = new THREE.Shape();
-
-  shape.moveTo(-w + r, -d);
-
-  shape.lineTo(w - r, -d);
-  shape.quadraticCurveTo(
-    w, -d,
-    w, -d + r
-  );
-
-  shape.lineTo(w, d - r);
-  shape.quadraticCurveTo(
-    w, d,
-    w - r, d
-  );
-
-  shape.lineTo(-w + r, d);
-  shape.quadraticCurveTo(
-    -w, d,
-    -w, d - r
-  );
-
-  shape.lineTo(-w, -d + r);
-  shape.quadraticCurveTo(
-    -w, -d,
-    -w + r, -d
-  );
-
-  return shape;
-}
-
-
-/* ---------------------------------------------------------
-   BEVELED 3D PLATE GENERATOR
-   --------------------------------------------------------- */
-
-function BP_createBeveledPlate(
-  parent,
-  width,
-  depth,
-  radius,
-  thickness,
-  bevelSize,
-  bevelThickness,
-  material,
-  x,
-  y,
-  z,
-  name
-) {
-
-  const shape = BP_createRoundedShape(
-    width,
-    depth,
-    radius
-  );
-
-  const geometry = new THREE.ExtrudeGeometry(
-    shape,
-    {
-      depth: thickness,
-      steps: 1,
-      bevelEnabled: true,
-      bevelSegments: 5,
-      bevelSize: bevelSize,
-      bevelThickness: bevelThickness,
-      curveSegments: 12
-    }
-  );
-
-  geometry.computeVertexNormals();
-
-  const mesh = new THREE.Mesh(
-    geometry,
-    material
-  );
-
-  // Shape lies in XY. Rotate into horizontal XZ.
-  mesh.rotation.x = -Math.PI / 2;
-
-  mesh.position.set(x, y, z);
-
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-
-  mesh.name = name;
-
-  parent.add(mesh);
-
-  return mesh;
-}
-
-
-/* ---------------------------------------------------------
-   MAIN ALUMINUM CHASSIS
-   --------------------------------------------------------- */
-
-// Main shell:
-// Approx. 5.9 x 3.8 units.
-// Total thickness including bevels: approx. 0.20.
-
-const BP_mainChassis = BP_createBeveledPlate(
-  laptop,
-  5.82,
-  3.72,
-  0.20,
-  0.120,
-  0.012,
-  0.012,
-  aluminum,
-  0,
-  -0.110,
-  0,
-  "BP_Ultra_Slim_Unibody_Chassis"
-);
-
-
-/* ---------------------------------------------------------
-   DARK UNDERBODY LAYER
-   --------------------------------------------------------- */
-
-// A subtle lower structural layer.
-// Mostly visible from low camera angles.
-
-const BP_underbodyMaterial =
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 40),
   new THREE.MeshStandardMaterial({
-    color: 0x07182a,
-    metalness: 0.92,
-    roughness: 0.25
-  });
-
-BP_createBeveledPlate(
-  laptop,
-  5.66,
-  3.56,
-  0.17,
-  0.012,
-  0.005,
-  0.004,
-  BP_underbodyMaterial,
-  0,
-  -0.085,
-  0,
-  "BP_Thin_Underbody"
-);
-
-
-/* ---------------------------------------------------------
-   TOP DECK TRIM
-   --------------------------------------------------------- */
-
-const BP_bodyTrimMaterial =
-  new THREE.MeshStandardMaterial({
-    color: 0x102b49,
-    metalness: 0.96,
-    roughness: 0.20
-  });
-
-const BP_blueEdgeMaterial =
-  new THREE.MeshStandardMaterial({
-    color: 0x075ca8,
-    metalness: 0.72,
-    roughness: 0.25,
-    emissive: 0x063d78,
-    emissiveIntensity: 0.55
-  });
-
-const BP_silverTrimMaterial =
-  new THREE.MeshStandardMaterial({
-    color: 0xc2d1df,
-    metalness: 0.96,
-    roughness: 0.19
-  });
-
-
-
-/* =========================================================
-   BP_SOLID_OPAQUE_BODY_V1
-   Force all structural laptop body materials to be solid.
-   Screen glass and digital keyboard are intentionally excluded.
-   ========================================================= */
-
-function BP_makeBodyMaterialOpaque(material, label) {
-
-  if (!material) {
-    throw new Error("Missing body material: " + label);
-  }
-
-  material.transparent = false;
-  material.opacity = 1;
-  material.depthWrite = true;
-  material.depthTest = true;
-  material.side = THREE.DoubleSide;
-
-  material.alphaTest = 0;
-  material.needsUpdate = true;
-
-  console.log("Solid body material:", label);
-}
-
-// Main chassis and aluminium lid.
-BP_makeBodyMaterialOpaque(aluminum, "aluminum");
-
-// Hinge barrels and dark metal parts.
-BP_makeBodyMaterialOpaque(darkMetal, "darkMetal");
-
-// Bottom structural shell.
-BP_makeBodyMaterialOpaque(
-  BP_underbodyMaterial,
-  "underbody"
-);
-
-// Body trim.
-BP_makeBodyMaterialOpaque(
-  BP_bodyTrimMaterial,
-  "bodyTrim"
-);
-
-// Side and edge structural accents.
-BP_makeBodyMaterialOpaque(
-  BP_blueEdgeMaterial,
-  "blueEdge"
-);
-
-// Metallic trim.
-BP_makeBodyMaterialOpaque(
-  BP_silverTrimMaterial,
-  "silverTrim"
-);
-
-// BP_SOLID_OPAQUE_BODY_V1 END
-
-
-/* =========================================================
-   BP_DARK_BLUE_OPAQUE_PAINT_V2
-   Dark navy blue metallic body coating.
-   Display materials are intentionally excluded.
-   ========================================================= */
-
-function BP_applyBluePaintCoat(
-  material,
-  color,
-  metalness,
-  roughness,
-  clearcoat,
-  clearcoatRoughness
-) {
-  if (!material) {
-    throw new Error("Blue paint material is missing.");
-  }
-
-  material.color.setHex(color);
-
-  material.metalness = metalness;
-  material.roughness = roughness;
-
-  material.transparent = false;
-  material.opacity = 1;
-  material.alphaTest = 0;
-  material.alphaMap = null;
-
-  material.depthWrite = true;
-  material.depthTest = true;
-
-  material.side = THREE.DoubleSide;
-  material.blending = THREE.NormalBlending;
-
-  if ("clearcoat" in material) {
-    material.clearcoat = clearcoat;
-    material.clearcoatRoughness = clearcoatRoughness;
-  }
-
-  material.needsUpdate = true;
-}
-
-
-// Main chassis and outer aluminum shell.
-BP_applyBluePaintCoat(
-  aluminum,
-  0x0b2b49,
-  0.62,
-  0.34,
-  0.62,
-  0.24
-);
-
-
-// Hinges and structural metal.
-BP_applyBluePaintCoat(
-  darkMetal,
-  0x071b30,
-  0.58,
-  0.36,
-  0.35,
-  0.30
-);
-
-
-// Lower body.
-BP_applyBluePaintCoat(
-  BP_underbodyMaterial,
-  0x06182b,
-  0.58,
-  0.38,
-  0.30,
-  0.32
-);
-
-
-// Deck trim.
-BP_applyBluePaintCoat(
-  BP_bodyTrimMaterial,
-  0x0b2947,
-  0.62,
-  0.33,
-  0.55,
-  0.25
-);
-
-
-// Blue steel edges.
-BP_applyBluePaintCoat(
-  BP_blueEdgeMaterial,
-  0x124675,
-  0.55,
-  0.34,
-  0.45,
-  0.28
-);
-
-BP_blueEdgeMaterial.emissive.setHex(0x03101e);
-BP_blueEdgeMaterial.emissiveIntensity = 0.12;
-BP_blueEdgeMaterial.needsUpdate = true;
-
-
-// Silver trim converted to blue steel.
-BP_applyBluePaintCoat(
-  BP_silverTrimMaterial,
-  0x1a4163,
-  0.62,
-  0.31,
-  0.50,
-  0.25
-);
-
-console.log("BP DARK BLUE OPAQUE PAINT V2 applied.");
-
-// BP_DARK_BLUE_OPAQUE_PAINT_V2 END
-
-
-
-
-/* BP_CLEAN_UNIBODY_V1
-       B badge, badge mounting piece, side accents,
-       silver front trim and front lip details removed.
-       Main chassis and underbody remain intact.
-       BP_CLEAN_UNIBODY_V1 END */
-
-
-
-/* ==========================================================
-   BP_SEAMLESS_FLEX_FOLD_V1
-
-   Visible hinge cylinders and mounting brackets removed.
-   The main and secondary displays are visually connected
-   by one smooth curved transition surface.
-   ========================================================== */
-
-// No exposed hinge barrels or separate hinge brackets.
-// The display remains in its existing position.
-
-
-
-
-
-
-
-
-/* ==========================================================
-   BP_ONE_CONTINUOUS_GLASS_SURFACE_V1
-
-   One continuous top surface:
-   - Covers the laptop base.
-   - Curves upward at the rear.
-   - Meets the bottom edge of the main display.
-   - No separate keyboard display.
-   - No separate touchpad.
-   ========================================================== */
-
-const BP_One_Continuous_Glass_Display = (() => {
-
-  const widthSegments = 40;
-  const lengthSegments = 120;
-
-  const positions = [];
-  const uvs = [];
-  const indices = [];
-
-  const baseWidth = 5.58;
-  const displayWidth = 5.90;
-
-  function getSurfacePoint(u) {
-
-    // Main horizontal section of the base.
-    if (u <= 0.94) {
-
-      const t = u / 0.94;
-
-      return {
-        y: 0.039,
-        z: 1.625 + (-1.500 - 1.625) * t,
-        width: baseWidth
-      };
-
-    }
-
-    // Smooth curved transition into the main display.
-    const t = (u - 0.94) / 0.06;
-    const inv = 1 - t;
-
-    const P0 = { y: 0.039, z: -1.500 };
-    const P1 = { y: 0.039, z: -1.669 };
-    const P2 = { y: 0.120, z: -1.669 };
-    const P3 = { y: 0.190, z: -1.669 };
-
-    const y =
-      inv * inv * inv * P0.y +
-      3 * inv * inv * t * P1.y +
-      3 * inv * t * t * P2.y +
-      t * t * t * P3.y;
-
-    const z =
-      inv * inv * inv * P0.z +
-      3 * inv * inv * t * P1.z +
-      3 * inv * t * t * P2.z +
-      t * t * t * P3.z;
-
-    const width =
-      baseWidth + (displayWidth - baseWidth) * t;
-
-    return { y, z, width };
-
-  }
-
-  for (let i = 0; i <= lengthSegments; i++) {
-
-    const u = i / lengthSegments;
-    const point = getSurfacePoint(u);
-
-    for (let j = 0; j <= widthSegments; j++) {
-
-      const v = j / widthSegments;
-      const x = (v - 0.5) * point.width;
-
-      positions.push(
-        x,
-        point.y,
-        point.z
-      );
-
-      uvs.push(v, 1 - u);
-
-    }
-
-  }
-
-  for (let i = 0; i < lengthSegments; i++) {
-
-    for (let j = 0; j < widthSegments; j++) {
-
-      const a = i * (widthSegments + 1) + j;
-      const b = a + widthSegments + 1;
-
-      indices.push(
-        a, b, a + 1,
-        b, b + 1, a + 1
-      );
-
-    }
-
-  }
-
-  const geometry = new THREE.BufferGeometry();
-
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-
-  geometry.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(uvs, 2)
-  );
-
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-
-  const material = new THREE.MeshPhysicalMaterial({
-
-    color: 0x102b46,
-
-    metalness: 0.34,
-    roughness: 0.22,
-
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.12,
-
-    reflectivity: 0.78,
-
-    side: THREE.DoubleSide
-
-  });
-
-  const surface = new THREE.Mesh(
-    geometry,
-    material
-  );
-
-  surface.name =
-    "BP_One_Continuous_Glass_Display";
-
-  surface.castShadow = true;
-  surface.receiveShadow = true;
-
-  laptop.add(surface);
-
-  return surface;
-
-})();
-
-
-// ----------------------------------------------------------
-// PREMIUM DUAL SIDE CONNECTORS
-// ----------------------------------------------------------
-
-
-
-// ----------------------------------------------------------
-// BP_CONNECTED_DUAL_CSS3D_JOINTS_V2
-//
-// Two visible connectors joining:
-// - Main display lower corners
-// - Continuous glass base transition
-//
-// CSS3D is used so the connectors render above the
-// WebGL glass surface and remain visible beside the screen.
-// ----------------------------------------------------------
-
-const BP_Premium_Dual_Side_Joints = new THREE.Group();
-
-BP_Premium_Dual_Side_Joints.name =
-  "BP_Connected_Dual_CSS3D_Joints_V2";
-
-function BP_createSideJoint(side) {
-
-  const element = document.createElement("div");
-
-  element.className = "bp-connected-glass-joint";
-
-  element.style.cssText = `
-    width:144px;
-    height:56px;
-
-    box-sizing:border-box;
-    position:relative;
-    overflow:hidden;
-
-    pointer-events:none;
-    user-select:none;
-
-    border-radius:15px;
-
-    border:1.5px solid rgba(174,215,248,.88);
-
-    background:
-      linear-gradient(
-        180deg,
-        #9abbd4 0%,
-        #506f8b 13%,
-        #1a354e 36%,
-        #0b1d30 72%,
-        #42617b 100%
-      );
-
-    box-shadow:
-      inset 0 2px 3px rgba(255,255,255,.42),
-      inset 0 -3px 5px rgba(0,0,0,.65),
-      0 2px 9px rgba(0,0,0,.55),
-      0 0 10px rgba(69,164,255,.28);
-
-    backface-visibility:visible;
-    -webkit-backface-visibility:visible;
-  `;
-
-  // Inner metallic line and two illuminated details.
-  element.innerHTML = `
-    <div style="
-      position:absolute;
-      left:8px;
-      right:8px;
-      top:7px;
-      height:2px;
-      border-radius:4px;
-      background:rgba(225,244,255,.65);
-    "></div>
-
-    <div style="
-      position:absolute;
-      left:12px;
-      right:12px;
-      bottom:8px;
-      height:1px;
-      background:rgba(110,177,225,.35);
-    "></div>
-
-    <div style="
-      position:absolute;
-      left:50%;
-      top:50%;
-      transform:translate(-50%,-50%);
-      width:30px;
-      height:7px;
-      border-radius:10px;
-      background:linear-gradient(
-        90deg,
-        #3976a5,
-        #a8dfff,
-        #3976a5
-      );
-      box-shadow:0 0 9px rgba(94,190,255,.75);
-    "></div>
-
-    <div style="
-      position:absolute;
-      left:13px;
-      top:50%;
-      transform:translateY(-50%);
-      width:5px;
-      height:5px;
-      border-radius:50%;
-      background:#b8d9ef;
-      box-shadow:0 0 4px #69baff;
-    "></div>
-
-    <div style="
-      position:absolute;
-      right:13px;
-      top:50%;
-      transform:translateY(-50%);
-      width:5px;
-      height:5px;
-      border-radius:50%;
-      background:#b8d9ef;
-      box-shadow:0 0 4px #69baff;
-    "></div>
-  `;
-
-  const jointObject = new CSS3DObject(element);
-
-  // Main display width = 5.90 units.
-  // Its lower edge meets the hinge at:
-  // Y = 0.190, Z = -1.669.
-  //
-  // The connector overlaps the lower screen corners
-  // and the curved glass transition.
-
-  jointObject.position.set(
-    side * 2.70,
-    0.200,
-    -1.625
-  );
-
-  // Physical connector dimensions:
-  // Width = 0.52 units
-  // Height = 0.20 units
-
-  jointObject.scale.set(
-    0.52 / 144,
-    0.20 / 56,
-    1
-  );
-
-  jointObject.name =
-    side < 0
-      ? "BP_Left_Connected_Display_Joint"
-      : "BP_Right_Connected_Display_Joint";
-
-  BP_Premium_Dual_Side_Joints.add(jointObject);
-
-  return jointObject;
-}
-
-
-// Create both connectors.
-const BP_Left_Display_Joint =
-  BP_createSideJoint(-1);
-
-const BP_Right_Display_Joint =
-  BP_createSideJoint(1);
-
-
-// Attach both CSS3D connectors to the laptop.
-// They share the same laptop coordinate system
-// as the main display pivot and continuous base.
-
-laptop.add(BP_Premium_Dual_Side_Joints);
-
-
-// END BP_CONNECTED_DUAL_CSS3D_JOINTS_V2
-
-
-
-/* END BP_ONE_CONTINUOUS_GLASS_SURFACE_V1 */
-
-
-
-
-/* BOTTOM RUBBER FEET */
-
-for (const x of [-2.45, 2.45]) {
-  for (const z of [-1.55, 1.55]) {
-    box(
-      laptop,
-      .28, .025, .15,
-      black,
-      x, -.137, z
-    );
-  }
-}
-
-
-/* LID GROUP */
-
-// ERGONOMIC DISPLAY PIVOT
-//
-// The pivot is located exactly at the existing
-// continuous glass fold connection.
-//
-// Original opening: 90 degrees.
-// New opening: 110 degrees.
-// Display leans backward by 20 degrees.
-//
-// Screen bottom remains anchored to the fold.
-
-const BP_lidPivot = new THREE.Group();
-
-BP_lidPivot.name =
-  "BP_Ergonomic_Display_Pivot_110";
-
-BP_lidPivot.position.set(
-  0,
-  0.190,
-  -1.669
-);
-
-laptop.add(BP_lidPivot);
-
-
-const lid = new THREE.Group();
-
-lid.name = "BP_Main_Display_Lid";
-
-BP_lidPivot.add(lid);
-
-
-// Preserve the original world position at zero rotation.
-// These are the original lid coordinates relative to pivot.
-
-lid.position.set(
-  0,
-  -0.162,
-  -0.051
-);
-
-
-// 20 degrees backward from vertical = 110 degree opening.
-const BP_DISPLAY_LEAN_BACK_DEG = 20;
-
-lid.rotation.x = THREE.MathUtils.degToRad(
-  -BP_DISPLAY_LEAN_BACK_DEG
-);
-
-
-
-/* BP_DARK_BLUE_STEEL_V3 — ROUNDED DISPLAY HELPERS */
-
-function BP_createRoundedLidShell(
-  parent, width, height, radius, thickness,
-  material, x, y, z
-) {
-  const shape = BP_createRoundedShape(
-    width, height, radius
-  );
-
-  const geometry = new THREE.ExtrudeGeometry(
-    shape,
-    {
-      depth: thickness,
-      steps: 1,
-      bevelEnabled: true,
-      bevelSegments: 5,
-      bevelSize: 0.010,
-      bevelThickness: 0.004,
-      curveSegments: 16
-    }
-  );
-
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.name = "BP_Rounded_Display_Shell";
-  parent.add(mesh);
-
-  return mesh;
-}
-
-function BP_createRoundedLidFace(
-  parent, width, height, radius,
-  material, x, y, z
-) {
-  const shape = BP_createRoundedShape(
-    width, height, radius
-  );
-
-  const geometry = new THREE.ShapeGeometry(
-    shape, 16
-  );
-
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  mesh.name = "BP_Rounded_Display_Face";
-  parent.add(mesh);
-
-  return mesh;
-}
-
-/* END BP_DARK_BLUE_STEEL_V3 HELPERS */
-
-
-/* SCREEN SHELL */
-
-// FULL-SURFACE EDGE-TO-EDGE GLASS DISPLAY.
-// No separate black bezel or inset glass frame.
-//
-// The lid is shifted upward to align the enlarged
-// screen's lower edge with the existing flex-fold.
-
-const BP_lidBackShell = BP_createRoundedLidShell(
-  lid,
-  5.90, 3.72, 0.19, 0.05,
-  aluminum,
-  0, 2.022, -0.025
-);
-
-// The CSS3D display itself is the complete front surface.
-// No separate bezel geometry is created here.
-
-
-
-/* CAMERA DOT REMOVED — FULL-SURFACE DISPLAY */
-
-
-/* SCREEN DOM */
-
-const screenElement=document.getElementById("screen-ui");
-
-const screenObject=new CSS3DObject(screenElement);
-
-screenObject.position.set(0, 2.022, 0.051);
-screenObject.scale.set(5.90/960,3.72/600,1);
-
-lid.add(screenObject);
-
-
-/* Allow real screen interaction */
-screenElement.style.pointerEvents="auto";
-screenElement.style.borderRadius = "3.22% 3.22% 0 0 / 5.1% 5.1% 0 0";
-screenElement.style.overflow = "hidden";
-screenElement.style.backfaceVisibility = "visible";
-screenElement.style.webkitBackfaceVisibility = "visible";
-
-
-
-/* ==========================================================
-   BP_CSS3D_REAR_COVER_V1
-
-   A second CSS3D surface is placed on the rear of the lid.
-
-   Both the front display and rear cover belong to the same
-   CSS3D scene and therefore participate in browser 3D depth
-   ordering.
-
-   Front view:
-   - Main HTML screen is visible.
-   - Rear cover is behind the screen.
-
-   Rear view:
-   - Rear cover faces the camera.
-   - Rear cover is closer than the main screen.
-   - The screen is physically covered within the CSS3D layer.
-
-   No changes to the laptop body, keyboard or flex fold.
-   ========================================================== */
-
-
-// Keep the WebGL lid shell opaque.
-BP_lidBackShell.material =
-  BP_lidBackShell.material.clone();
-
-BP_lidBackShell.material.transparent = false;
-BP_lidBackShell.material.opacity = 1;
-BP_lidBackShell.material.depthWrite = true;
-BP_lidBackShell.material.depthTest = true;
-BP_lidBackShell.material.side = THREE.DoubleSide;
-BP_lidBackShell.material.needsUpdate = true;
-
-
-// Main screen: front-facing only.
-screenElement.style.backfaceVisibility = "visible";
-screenElement.style.webkitBackfaceVisibility = "visible";
-screenElement.style.pointerEvents = "auto";
-screenElement.style.visibility = "visible";
-
-screenObject.visible = true;
-
-
-// Create a dedicated opaque rear cover element.
-// Its dimensions match the physical outer lid.
-const BP_lidRearCoverElement =
-  document.createElement("div");
-
-BP_lidRearCoverElement.id =
-  "bp-css3d-rear-cover";
-
-BP_lidRearCoverElement.style.cssText = `
-  width:1180px;
-  height:744px;
-  box-sizing:border-box;
-  position:relative;
-  overflow:hidden;
-  pointer-events:none;
-  user-select:none;
-
-  border-radius:3.3%;
-  border:2px solid #344a60;
-
-  background:
-    linear-gradient(
-      145deg,
-      rgba(95,145,185,.48) 0%,
-      rgba(25,53,80,.48) 38%,
-      rgba(8,22,39,.54) 72%,
-      rgba(5,15,28,.58) 100%
-    );
-
-  backdrop-filter:blur(7px) saturate(125%);
-  -webkit-backdrop-filter:blur(7px) saturate(125%);
-
-  box-shadow:
-    inset 0 0 0 2px rgba(160,205,245,.13),
-    inset 0 0 28px rgba(0,0,0,.18),
-    inset 0 1px 3px rgba(255,255,255,.20);
-
-  backface-visibility:hidden;
-  -webkit-backface-visibility:hidden;
-`;
-
-
-// Add a subtle premium finish without changing the lid model.
-const BP_rearCoverHighlight =
-  document.createElement("div");
-
-BP_rearCoverHighlight.style.cssText = `
-  position:absolute;
-  inset:1.2%;
-  border-radius:3%;
-  border:1px solid rgba(150,190,225,.08);
-  pointer-events:none;
-`;
-
-BP_lidRearCoverElement.appendChild(
-  BP_rearCoverHighlight
-);
-
-
-// Convert the rear cover into a CSS3D object.
-const BP_lidRearCoverObject =
-  new CSS3DObject(BP_lidRearCoverElement);
-
-
-// Position it just behind the solid lid shell.
-// Shell back surface is approximately local Z = -0.025.
-BP_lidRearCoverObject.position.set(
-  0,
-  2.022,
-  -0.031
-);
-
-
-// Face the rear of the laptop.
-BP_lidRearCoverObject.rotation.y = Math.PI;
-
-
-// Match the physical lid dimensions:
-// 5.90 x 3.72 units.
-BP_lidRearCoverObject.scale.set(
-  5.90 / 1180,
-  3.72 / 744,
-  1
-);
-
-
-// Add to the SAME lid group and SAME CSS3D scene.
-lid.add(BP_lidRearCoverObject);
-
-
-// Ensure the rear cover never intercepts user input.
-BP_lidRearCoverElement.style.pointerEvents = "none";
-
-
-/* ==========================================================
-   BP_TWO_DISPLAY_CSS3D_V1_2_UNDERSIDE_START
-
-   Opaque CSS3D underside cover.
-
-   The WebGL chassis cannot cover CSS3D HTML elements.
-   This CSS3D surface acts as the visible underside shell.
-
-   Four CSS3D rubber feet preserve the original underside look.
-   ========================================================== */
-
-
-// Create the opaque underside body surface.
-const BP_baseUndersideElement =
-  document.createElement("div");
-
-BP_baseUndersideElement.id =
-  "bp-css3d-base-underside";
-
-BP_baseUndersideElement.style.cssText = `
-  width:1132px;
-  height:712px;
-
-  box-sizing:border-box;
-  position:relative;
-  overflow:hidden;
-
-  pointer-events:none;
-  user-select:none;
-
-  border-radius:3.1%;
-  border:2px solid #26394e;
-
-  background:
-    linear-gradient(
-      145deg,
-      #1b2b3d 0%,
-      #101e2e 30%,
-      #091624 68%,
-      #071321 100%
-    );
-
-  box-shadow:
-    inset 0 0 0 3px rgba(130,170,210,.09),
-    inset 0 0 24px rgba(0,0,0,.32),
-    inset 0 1px 2px rgba(255,255,255,.10);
-
-  backface-visibility:hidden;
-  -webkit-backface-visibility:hidden;
-`;
-
-
-// Fine inner edge detail.
-const BP_baseUndersideHighlight =
-  document.createElement("div");
-
-BP_baseUndersideHighlight.style.cssText = `
-  position:absolute;
-  inset:1.2%;
-
-  border-radius:3%;
-  border:1px solid rgba(150,190,225,.08);
-
-  pointer-events:none;
-`;
-
-BP_baseUndersideElement.appendChild(
-  BP_baseUndersideHighlight
-);
-
-
-// Convert the underside cover into CSS3D.
-const BP_baseUndersideObject =
-  new CSS3DObject(BP_baseUndersideElement);
-
-
-// The original underbody is approximately 5.66 x 3.56.
-BP_baseUndersideObject.position.set(
-  0,
-  -0.124,
-  0
-);
-
-
-// Face the underside of the laptop.
-BP_baseUndersideObject.rotation.x = Math.PI / 2;
-
-
-// Match the physical underbody dimensions.
-BP_baseUndersideObject.scale.set(
-  5.66 / 1132,
-  3.56 / 712,
-  1
-);
-
-
-// Attach to the moving laptop group.
-laptop.add(BP_baseUndersideObject);
-
-
-// ----------------------------------------------------------
-// UNDERSIDE RUBBER FEET
-// ----------------------------------------------------------
-
-// Original WebGL feet are at:
-// X = +/- 2.45
-// Z = +/- 1.55
-//
-// CSS3D replacements are placed slightly below the cover.
-
-const BP_baseUndersideFeet = [];
-
-for (const x of [-2.45, 2.45]) {
-
-  for (const z of [-1.55, 1.55]) {
-
-    const footElement =
-      document.createElement("div");
-
-    footElement.style.cssText = `
-      width:56px;
-      height:30px;
-
-      box-sizing:border-box;
-      position:relative;
-
-      border-radius:42%;
-
-      border:1px solid #263342;
-
-      background:
-        linear-gradient(
-          145deg,
-          #101820 0%,
-          #050a10 55%,
-          #02060b 100%
-        );
-
-      box-shadow:
-        inset 0 1px 2px rgba(255,255,255,.10),
-        inset 0 -2px 3px rgba(0,0,0,.75);
-
-      pointer-events:none;
-      backface-visibility:hidden;
-      -webkit-backface-visibility:hidden;
-    `;
-
-
-    const footObject =
-      new CSS3DObject(footElement);
-
-
-    footObject.position.set(
-      x,
-      -0.151,
-      z
-    );
-
-
-    footObject.rotation.x = Math.PI / 2;
-
-
-    footObject.scale.set(
-      0.28 / 56,
-      0.15 / 30,
-      1
-    );
-
-
-    laptop.add(footObject);
-
-    BP_baseUndersideFeet.push(footObject);
-
-  }
-
-}
-
-
-/* BP_TWO_DISPLAY_CSS3D_V1_2_UNDERSIDE_END */
-
-
-
-
-/* END BP_CSS3D_REAR_COVER_V1 */
-
-
-
-/* ==========================================================
-   BP_FOLDABLE_OLED_CONVERSION_V1
-
-   BLUCKY PRIME — ONE PIECE FOLDABLE OLED
-
-   One continuous surface:
-   - Horizontal laptop base
-   - Smooth curved fold transition
-   - Upright upper display
-   - No old desktop UI
-   - No separate display lid
-   ========================================================== */
-
-
-// ----------------------------------------------------------
-// A. REMOVE OLD DISPLAY SYSTEM FROM VIEW
-// ----------------------------------------------------------
-
-// Hide the old continuous glass surface.
-BP_One_Continuous_Glass_Display.visible = false;
-
-// Hide the old decorative CSS3D connectors.
-BP_Premium_Dual_Side_Joints.visible = false;
-
-// Hide the old separate display assembly.
-BP_lidPivot.visible = false;
-lid.visible = false;
-
-// Hide the old front screen DOM.
-screenElement.style.display = "none";
-screenElement.style.visibility = "hidden";
-screenElement.style.opacity = "0";
-screenElement.style.pointerEvents = "none";
-
-// Hide the old CSS3D screen object.
-screenObject.visible = false;
-
-// Hide the old rear cover.
-BP_lidRearCoverObject.visible = false;
-
-
-// ----------------------------------------------------------
-// B. DISPLAY PROFILE DIMENSIONS
-// ----------------------------------------------------------
-
-const BP_FOLD_WIDTH = 5.90;
-const BP_BASE_WIDTH = 5.58;
-
-const BP_BASE_FRONT_Z = 1.625;
-const BP_BASE_REAR_Z = -1.500;
-
-const BP_SCREEN_BOTTOM_Y = 0.250;
-const BP_SCREEN_HEIGHT = 3.72;
-const BP_SCREEN_REAR_Z = -1.669;
-
-
-// ----------------------------------------------------------
-// C. CREATE ONE CONTINUOUS SURFACE
-// ----------------------------------------------------------
-
-const BP_Foldable_OLED_Surface = (() => {
-
-  const widthSegments = 64;
-  const lengthSegments = 280;
-
-  const positions = [];
-  const uvs = [];
-  const indices = [];
-
-  // The profile moves from the front of the base
-  // around the rear curve and up the display.
-
-  function getPoint(u) {
-
-    // Horizontal base.
-    if (u <= 0.94) {
-
-      const t = u / 0.94;
-
-      return {
-        width: BP_BASE_WIDTH,
-
-        y: 0.039,
-
-        z:
-          BP_BASE_FRONT_Z +
-          (BP_BASE_REAR_Z - BP_BASE_FRONT_Z) * t
-      };
-    }
-
-    // Smooth flexible fold.
-    const t = (u - 0.94) / 0.06;
-    const inv = 1 - t;
-
-    const P0 = {
-      y: 0.039,
-      z: -1.500
-    };
-
-    const P1 = {
-      y: 0.039,
-      z: -1.625
-    };
-
-    const P2 = {
-      y: 0.170,
-      z: -1.669
-    };
-
-    const P3 = {
-      y: BP_SCREEN_BOTTOM_Y,
-      z: BP_SCREEN_REAR_Z
-    };
-
-    const y =
-      inv * inv * inv * P0.y +
-      3 * inv * inv * t * P1.y +
-      3 * inv * t * t * P2.y +
-      t * t * t * P3.y;
-
-    const z =
-      inv * inv * inv * P0.z +
-      3 * inv * inv * t * P1.z +
-      3 * inv * t * t * P2.z +
-      t * t * t * P3.z;
-
-    return {
-      width:
-        BP_BASE_WIDTH +
-        (BP_FOLD_WIDTH - BP_BASE_WIDTH) * t,
-
-      y,
-      z
-    };
-  }
-
-
-  // Generate vertices.
-  for (let i = 0; i <= lengthSegments; i++) {
-
-    const u = i / lengthSegments;
-    const point = getPoint(u);
-
-    for (let j = 0; j <= widthSegments; j++) {
-
-      const v = j / widthSegments;
-
-      const x =
-        (v - 0.5) * point.width;
-
-      positions.push(
-        x,
-        point.y,
-        point.z
-      );
-
-      uvs.push(
-        v,
-        1 - u
-      );
-    }
-  }
-
-
-  // Generate triangles.
-  for (let i = 0; i < lengthSegments; i++) {
-
-    for (let j = 0; j < widthSegments; j++) {
-
-      const a =
-        i * (widthSegments + 1) + j;
-
-      const b =
-        a + widthSegments + 1;
-
-      indices.push(
-        a, b, a + 1,
-        b, b + 1, a + 1
-      );
-    }
-  }
-
-
-  const geometry = new THREE.BufferGeometry();
-
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      positions,
-      3
-    )
-  );
-
-  geometry.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(
-      uvs,
-      2
-    )
-  );
-
-  geometry.setIndex(indices);
-
-  geometry.computeVertexNormals();
-
-
-  // Deep black OLED glass, powered OFF.
-  const material = new THREE.MeshPhysicalMaterial({
-
-    color: 0x02050a,
-
-    metalness: 0.12,
-    roughness: 0.115,
-
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.075,
-
-    reflectivity: 0.92,
-
-    side: THREE.DoubleSide
-
-  });
-
-
-  const surface = new THREE.Mesh(
-    geometry,
-    material
-  );
-
-  surface.name =
-    "BP_One_Piece_Foldable_OLED";
-
-  surface.castShadow = true;
-  surface.receiveShadow = true;
-
-  surface.renderOrder = 20;
-
-  laptop.add(surface);
-
-  return surface;
-
-})();
-
-
-// ----------------------------------------------------------
-// D. UPPER DISPLAY REAR SUPPORT
-// ----------------------------------------------------------
-
-// The backing shell is separate from the visible OLED.
-// It is placed behind the OLED glass.
-
-const BP_Foldable_BackMaterial =
-  new THREE.MeshPhysicalMaterial({
-
-    color: 0x10243a,
-
-    metalness: 0.78,
-    roughness: 0.28,
-
-    clearcoat: 0.75,
-    clearcoatRoughness: 0.20
-
-  });
-
-
-const BP_Foldable_Display_BackShell =
-  BP_createRoundedLidShell(
-
-    laptop,
-
-    BP_FOLD_WIDTH,
-    BP_SCREEN_HEIGHT,
-
-    0.19,
-    0.065,
-
-    BP_Foldable_BackMaterial,
-
-    0,
-
-    BP_SCREEN_BOTTOM_Y +
-      BP_SCREEN_HEIGHT / 2,
-
-    -1.750
-
-  );
-
-BP_Foldable_Display_BackShell.name =
-  "BP_Foldable_OLED_Rear_Support";
-
-BP_Foldable_Display_BackShell.renderOrder = 2;
-
-
-// ----------------------------------------------------------
-// E. CONCEALED HINGE STRUCTURE
-// ----------------------------------------------------------
-
-// Internal hinge barrel.
-// It is hidden behind the continuous glass surface.
-
-const BP_Hidden_Fold_Hinge =
-  new THREE.Group();
-
-BP_Hidden_Fold_Hinge.name =
-  "BP_Hidden_Internal_Fold_Hinge";
-
-
-const BP_HingeMaterial =
-  new THREE.MeshPhysicalMaterial({
-
-    color: 0x172b40,
-
-    metalness: 0.92,
-    roughness: 0.24
-
-  });
-
-
-const BP_HingeBarrel =
-  new THREE.Mesh(
-
-    new THREE.CylinderGeometry(
-      0.075,
-      0.075,
-      5.35,
-      40
-    ),
-
-    BP_HingeMaterial
-
-  );
-
-BP_HingeBarrel.rotation.z =
-  Math.PI / 2;
-
-BP_HingeBarrel.position.set(
-  0,
-  0.025,
-  -1.575
-);
-
-BP_HingeBarrel.castShadow = true;
-
-BP_Hidden_Fold_Hinge.add(
-  BP_HingeBarrel
-);
-
-
-// Internal end supports.
-for (const side of [-1, 1]) {
-
-  const support = new THREE.Mesh(
-
-    new THREE.CylinderGeometry(
-      0.105,
-      0.105,
-      0.15,
-      32
-    ),
-
-    BP_HingeMaterial
-
-  );
-
-  support.rotation.z = Math.PI / 2;
-
-  support.position.set(
-    side * 2.66,
-    0.025,
-    -1.575
-  );
-
-  BP_Hidden_Fold_Hinge.add(support);
-
-}
-
-laptop.add(BP_Hidden_Fold_Hinge);
-
-
-// ----------------------------------------------------------
-// F. STORE REFERENCES
-// ----------------------------------------------------------
-
-window.BP_FOLDABLE_DISPLAY = {
-
-  surface: BP_Foldable_OLED_Surface,
-
-  backing: BP_Foldable_Display_BackShell,
-
-  hinge: BP_Hidden_Fold_Hinge,
-
-  state: "OLED_OFF",
-
-  architecture: "ONE_CONTINUOUS_FOLDABLE_SURFACE"
-
-};
-
-
-console.log(
-  "BLUCKY PRIME — FOLDABLE OLED V1 INSTALLED"
-);
-
-
-/* END BP_FOLDABLE_OLED_CONVERSION_V1 */
-
-
-
-
-
-
-/* LOWER BEZEL LOGO REMOVED — EDGE-TO-EDGE DISPLAY */
-
-
-/* FLOATING PRESENTATION */
-
-const halo=new THREE.Mesh(
-  new THREE.CircleGeometry(4.3,80),
-  new THREE.MeshBasicMaterial({
-    color:0x1c69b7,
-    transparent:true,
-    opacity:.10,
-    side:THREE.DoubleSide
+    color: 0x0b1422,
+    roughness: 0.9
   })
 );
 
-halo.rotation.x=-Math.PI/2;
-halo.position.y=-.6;
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -1.05;
+ground.receiveShadow = true;
+scene.add(ground);
 
-scene.add(halo);
+const grid = new THREE.GridHelper(24, 24, 0x29425f, 0x17283c);
+grid.position.y = -1.035;
+scene.add(grid);
 
-/* Blue base response is handled by hit-tested controls below. */
+// ---------------- MAIN ASSEMBLY ----------------
 
+const assembly = new THREE.Group();
+scene.add(assembly);
 
-/* SCREEN APP LOGIC */
+const W = 5.4;
+const L = 3.55;
+const PLATE_T = 0.12;
 
-const apps=[
-  "browser","projects","notes","calculator",
-  "files","terminal","editor","about"
-];
+// Hinge axis runs along X.
+// Left support plate remains stationary.
+// Right plate rotates around the central X axis.
 
+const leftPlate = new THREE.Mesh(
+  new THREE.BoxGeometry(W, PLATE_T, L),
+  leftMaterial
+);
 
-function closeApps(){
-  apps.forEach(a=>{
-    document.getElementById("app-"+a).classList.remove("active");
+leftPlate.position.set(0, 0, -L / 2);
+leftPlate.castShadow = true;
+leftPlate.receiveShadow = true;
+assembly.add(leftPlate);
+
+// Thin structural ribs under left plate
+for (const x of [-2.1, -1.05, 0, 1.05, 2.1]) {
+  const rib = new THREE.Mesh(
+    new THREE.BoxGeometry(0.10, 0.18, L - 0.25),
+    darkMetal
+  );
+  rib.position.set(x, -0.14, -L / 2);
+  assembly.add(rib);
+}
+
+// Right moving support plate
+const rightPivot = new THREE.Group();
+rightPivot.position.set(0, 0, 0);
+assembly.add(rightPivot);
+
+const rightPlate = new THREE.Mesh(
+  new THREE.BoxGeometry(W, PLATE_T, L),
+  rightMaterial
+);
+
+rightPlate.position.set(0, 0, L / 2);
+rightPlate.castShadow = true;
+rightPlate.receiveShadow = true;
+rightPivot.add(rightPlate);
+
+// Structural ribs on moving plate
+for (const x of [-2.1, -1.05, 0, 1.05, 2.1]) {
+  const rib = new THREE.Mesh(
+    new THREE.BoxGeometry(0.10, 0.18, L - 0.25),
+    darkMetal
+  );
+  rib.position.set(x, -0.14, L / 2);
+  rightPivot.add(rib);
+}
+
+// ---------------- CENTRAL HINGE BASE ----------------
+
+const hingeBase = new THREE.Mesh(
+  new THREE.BoxGeometry(4.5, 0.34, 0.62),
+  metal
+);
+
+hingeBase.position.set(0, -0.31, 0);
+hingeBase.castShadow = true;
+assembly.add(hingeBase);
+
+// Main hinge barrel
+const barrel = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.19, 0.19, 4.7, 48),
+  darkMetal
+);
+
+barrel.rotation.z = Math.PI / 2;
+barrel.position.set(0, -0.06, 0);
+barrel.castShadow = true;
+assembly.add(barrel);
+
+// Barrel end caps
+for (const x of [-2.4, 2.4]) {
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.25, 0.12, 32),
+    metal
+  );
+  cap.rotation.z = Math.PI / 2;
+  cap.position.set(x, -0.06, 0);
+  assembly.add(cap);
+}
+
+// ---------------- MECHANICAL HELPERS ----------------
+
+function makeBar(material, radius = 0.055) {
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 1, 16),
+    material
+  );
+  mesh.castShadow = true;
+  assembly.add(mesh);
+  return mesh;
+}
+
+function placeBar(mesh, a, b) {
+  const A = new THREE.Vector3(...a);
+  const B = new THREE.Vector3(...b);
+  const direction = new THREE.Vector3().subVectors(B, A);
+  mesh.position.copy(A).add(B).multiplyScalar(0.5);
+  mesh.scale.set(1, direction.length(), 1);
+  mesh.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    direction.normalize()
+  );
+}
+
+function makePin(position, radius = 0.11) {
+  const pin = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 20, 16),
+    metal
+  );
+  pin.position.set(...position);
+  assembly.add(pin);
+  return pin;
+}
+
+// ---------------- SWING ARMS ----------------
+
+const mechanisms = [];
+
+for (const side of [-1, 1]) {
+
+  const x = side * 2.15;
+
+  // Fixed pivot
+  const fixedPoint = [x, -0.12, -0.22];
+
+  // Moving pivot on right support plate
+  const movingLocal = [x, -0.10, 0.60];
+
+  const swingArm = makeBar(armMaterial, 0.075);
+  const connectingRod = makeBar(rodMaterial, 0.045);
+
+  const fixedPin = makePin(fixedPoint);
+  const movingPin = makePin([x, 0, 0.6]);
+
+  mechanisms.push({
+    side,
+    x,
+    fixedPoint,
+    movingLocal,
+    swingArm,
+    connectingRod,
+    fixedPin,
+    movingPin
   });
 }
 
+// ---------------- GUIDE RAILS ----------------
 
-function openApp(name){
-  closeApps();
+const guideRails = [];
+const sliderBlocks = [];
 
-  const el=document.getElementById("app-"+name);
+for (const side of [-1, 1]) {
 
-  if(el)el.classList.add("active");
+  const x = side * 2.48;
 
-  document.getElementById("startmenu").classList.remove("show");
-
-  if(name==="notes"){
-    document.getElementById("notes").value=
-      localStorage.getItem("bp-v2-notes")||"";
-  }
-
-  if(name==="editor")runCode();
-}
-
-
-document.querySelectorAll("[data-app]").forEach(b=>{
-  b.addEventListener("click",()=>openApp(b.dataset.app));
-});
-
-document.querySelectorAll("[data-launch]").forEach(b=>{
-  b.addEventListener("click",()=>openApp(b.dataset.launch));
-});
-
-document.querySelectorAll("[data-close]").forEach(b=>{
-  b.addEventListener("click",closeApps);
-});
-
-
-document.getElementById("start").addEventListener("click",()=>{
-  document.getElementById("startmenu").classList.toggle("show");
-});
-
-
-document.getElementById("notes").addEventListener("input",e=>{
-  localStorage.setItem("bp-v2-notes",e.target.value);
-});
-
-
-/* CLOCK */
-
-function updateClock(){
-  const d=new Date();
-
-  document.getElementById("clocktime").textContent=
-    d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-
-  document.getElementById("clockdate").textContent=
-    d.toLocaleDateString();
-
-  document.getElementById("topdate").textContent=
-    d.toLocaleDateString([],{
-      weekday:"short",
-      month:"short",
-      day:"numeric"
-    });
-}
-
-updateClock();
-setInterval(updateClock,1000);
-
-
-/* CALCULATOR */
-
-let expression="";
-
-document.querySelectorAll("[data-calc]").forEach(b=>{
-  b.addEventListener("click",()=>{
-    const v=b.dataset.calc;
-
-    if(v==="clear"){
-      expression="";
-    }
-    else if(v==="="){
-      try{
-        if(
-          expression.length>80 ||
-          !/^[0-9+\-*/(). ]+$/.test(expression)
-        )throw 0;
-
-        const result=Function(
-          '"use strict";return ('+expression+')'
-        )();
-
-        if(!Number.isFinite(result))throw 0;
-
-        expression=String(Number(result.toFixed(8)));
-
-      }catch(e){
-        expression="Error";
-      }
-    }
-    else{
-      if(expression==="Error")expression="";
-      expression+=v;
-    }
-
-    document.getElementById("calcdisplay").textContent=
-      expression||"0";
-  });
-});
-
-
-/* BROWSER */
-
-document.getElementById("visit").addEventListener("click",()=>{
-  window.open(
-    "https://bluckyprime.github.io/bluckyweb/",
-    "_blank",
-    "noopener"
+  const rail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.12, 1.35),
+    guideMaterial
   );
-});
 
+  rail.position.set(x, -0.42, 0.18);
+  rail.castShadow = true;
+  assembly.add(rail);
 
-document.getElementById("go").addEventListener("click",()=>{
-  let value=document.getElementById("address").value.trim();
+  const block = new THREE.Mesh(
+    new THREE.BoxGeometry(0.30, 0.22, 0.30),
+    metal
+  );
 
-  if(value.includes("bluckyprime.github.io")){
-    window.open(
-      "https://"+value.replace(/^https?:\/\//,""),
-      "_blank",
-      "noopener"
-    );
-  }
-  else{
-    document.getElementById("browserpage").innerHTML=
-      "<h2>Mini Browser</h2><p>Try bluckyprime.github.io</p>";
-  }
-});
+  block.position.set(x, -0.30, 0.18);
+  block.castShadow = true;
+  assembly.add(block);
 
-
-/* CODE EDITOR */
-
-function runCode(){
-  document.getElementById("preview").srcdoc=
-    document.getElementById("code").value;
+  guideRails.push({ side, rail });
+  sliderBlocks.push({ side, block });
 }
 
-document.getElementById("run").addEventListener("click",runCode);
+// ---------------- DISPLAY-FREE PROTOTYPE ----------------
 
+// This first version deliberately has NO OLED surface.
+// We are testing the mechanical assembly before adding a display.
 
-/* TERMINAL */
-
-const term=document.getElementById("termout");
-
-function writeTerm(t){
-  term.textContent+=t+"\n";
-  term.scrollTop=term.scrollHeight;
+// Add pivot markers along the hinge axis
+for (const x of [-2.15, -1.1, 0, 1.1, 2.15]) {
+  makePin([x, -0.05, 0], 0.075);
 }
 
+// ---------------- MOTION MODEL ----------------
 
-document.getElementById("terminalinput").addEventListener(
-  "keydown",e=>{
-    if(e.key!=="Enter")return;
+let targetAngle = 180;
+let currentAngle = 180;
 
-    const cmd=e.target.value.trim().toLowerCase();
+const slider = document.getElementById("angleSlider");
+const angleValue = document.getElementById("angleValue");
 
-    e.target.value="";
+function updateMechanism(degrees) {
 
-    writeTerm("> "+cmd);
+  const angle = THREE.MathUtils.degToRad(degrees);
 
-    if(cmd==="help"){
-      writeTerm("help, about, date, time, clear, projects, whoami");
-    }
-    else if(cmd==="about"){
-      writeTerm("BLUCKY Virtual Laptop V2");
-    }
-    else if(cmd==="date"){
-      writeTerm(new Date().toDateString());
-    }
-    else if(cmd==="time"){
-      writeTerm(new Date().toLocaleTimeString());
-    }
-    else if(cmd==="clear"){
-      term.textContent="";
-    }
-    else if(cmd==="projects"){
-      openApp("projects");
-    }
-    else if(cmd==="whoami"){
-      writeTerm("guest@blucky-virtual-laptop");
-    }
-    else if(cmd){
-      writeTerm("Command not found. Type help.");
-    }
-  }
-);
+  // 180° = fully unfolded
+  // 90°  = half-folded
+  // 0°   = fully folded
 
+  rightPivot.rotation.x = -(Math.PI - angle);
 
+  // The moving points are transformed by the right pivot.
+  for (const m of mechanisms) {
 
-
-/* BP_SOFTWARE_KEYBOARD_WILL_BE_ADDED_LATER */
-
-
-
-/* ==========================================================
-   BLUCKY PRIME V5 — SURFACE-ONLY LAPTOP INTERACTION
-   ========================================================== */
-
-/*
-  Laptop model / blue base:
-      Rotate, pinch zoom and wheel zoom.
-
-  Outside the actual model:
-      Forward touch scrolling to the parent website.
-
-  Double tap on laptop:
-      Restore original camera position and zoom.
-*/
-
-renderer.domElement.style.touchAction = "none";
-
-const interactionPointers = new Map();
-const backgroundPointers = new Map();
-
-const orbitState = new THREE.Spherical();
-
-orbitState.setFromVector3(
-  camera.position.clone().sub(controls.target)
-);
-
-camera.lookAt(controls.target);
-
-const initialOrbitState = orbitState.clone();
-
-let previousPinchDistance = 0;
-let lastLaptopTap = null;
-
-/* Floating animation pauses for 10 seconds after touch. */
-
-const BP_FLOAT_BASE_Y = laptop.position.y;
-
-let BP_FLOAT_PAUSE_UNTIL = 0;
-let BP_FLOAT_PAUSE_Y = laptop.position.y;
-
-const interactionRay = new THREE.Raycaster();
-const interactionPointer = new THREE.Vector2();
-
-
-/* Parent website scrolling */
-
-
-let backgroundInertiaVelocity = 0;
-let backgroundInertiaFrame = 0;
-
-
-/* Parent website scrolling — instant movement */
-
-function scrollParentBy(dx, dy) {
-
-  try {
-
-    const target =
-      (window.parent && window.parent !== window)
-        ? window.parent
-        : window;
-
-    const doc = target.document;
-    const root = doc.documentElement;
-    const body = doc.body;
-
-    const oldRootBehavior = root.style.scrollBehavior;
-    const oldBodyBehavior = body ? body.style.scrollBehavior : "";
-
-    root.style.scrollBehavior = "auto";
-    if (body) body.style.scrollBehavior = "auto";
-
-    target.scrollTo({
-      left: target.scrollX + dx,
-      top: target.scrollY + dy,
-      behavior: "instant"
-    });
-
-    root.style.scrollBehavior = oldRootBehavior;
-    if (body) body.style.scrollBehavior = oldBodyBehavior;
-
-  } catch (error) {
-
-    try {
-      window.parent.postMessage({
-        type: "bp-laptop-parent-scroll",
-        dx: dx,
-        dy: dy
-      }, "*");
-    } catch (ignored) {}
-
-  }
-}
-
-
-/* Stop an existing momentum animation */
-
-function stopBackgroundInertia() {
-
-  if (backgroundInertiaFrame) {
-    cancelAnimationFrame(backgroundInertiaFrame);
-  }
-
-  backgroundInertiaFrame = 0;
-  backgroundInertiaVelocity = 0;
-}
-
-
-/* Start natural-feeling scroll momentum */
-
-function startBackgroundInertia() {
-
-  if (backgroundInertiaFrame) {
-    cancelAnimationFrame(backgroundInertiaFrame);
-  }
-
-  backgroundInertiaFrame = 0;
-
-  if (Math.abs(backgroundInertiaVelocity) < 0.35) {
-    backgroundInertiaVelocity = 0;
-    return;
-  }
-
-  let previousFrameTime = performance.now();
-
-  function animateBackgroundScroll(now) {
-
-    const elapsed = Math.min(
-      2,
-      (now - previousFrameTime) / 16.67
+    const local = new THREE.Vector3(
+      ...m.movingLocal
     );
 
-    previousFrameTime = now;
+    const world = rightPivot.localToWorld(local.clone());
 
-    scrollParentBy(
-      0,
-      backgroundInertiaVelocity * elapsed
+    const fixed = m.fixedPoint;
+
+    placeBar(
+      m.swingArm,
+      fixed,
+      [world.x, world.y, world.z]
     );
 
-    backgroundInertiaVelocity *= Math.pow(
-      0.92,
-      elapsed
+    // A second link follows a separate conceptual path.
+    const intermediate = [
+      m.x,
+      -0.42,
+      0.25 + (180 - degrees) / 180 * 0.38
+    ];
+
+    placeBar(
+      m.connectingRod,
+      intermediate,
+      [world.x, world.y, world.z]
     );
 
-    if (Math.abs(backgroundInertiaVelocity) > 0.25) {
-
-      backgroundInertiaFrame =
-        requestAnimationFrame(animateBackgroundScroll);
-
-    } else {
-
-      backgroundInertiaVelocity = 0;
-      backgroundInertiaFrame = 0;
-
-    }
+    m.movingPin.position.copy(world);
   }
 
-  backgroundInertiaFrame =
-    requestAnimationFrame(animateBackgroundScroll);
-}
+  // Slider blocks move along their guide rails.
+  const slideAmount = (180 - degrees) / 180;
 
-
-/* Actual laptop / blue base hit detection */
-
-function getInteractionHit(event) {
-
-  const rect = renderer.domElement.getBoundingClientRect();
-
-  interactionPointer.x =
-    ((event.clientX - rect.left) / rect.width) * 2 - 1;
-
-  interactionPointer.y =
-    -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-  interactionRay.setFromCamera(
-    interactionPointer,
-    camera
-  );
-
-  const hits = interactionRay.intersectObjects(
-    [laptop, halo],
-    true
-  );
-
-  if (!hits.length) return null;
-
-  // Only the real laptop and its nearby blue base
-  // are allowed to receive rotation gestures.
-  const BLUE_BASE_TOUCH_RADIUS = 1.85;
-
-  for (const hit of hits) {
-
-    const object = hit.object;
-
-    // Keyboard touches are handled by the keyboard system.
-    if (
-      object.name === "bpKeyboardSurface" ||
-      object.name === "bpKeyboardKey"
-    ) {
-      return null;
-    }
-
-    // The blue halo is visually large, but its
-    // interactive area is restricted to the laptop.
-    if (object === halo) {
-
-      const localPoint = hit.point.clone();
-
-      halo.worldToLocal(localPoint);
-
-      const distanceFromCenter = Math.hypot(
-        localPoint.x,
-        localPoint.z
-      );
-
-      if (distanceFromCenter > BLUE_BASE_TOUCH_RADIUS) {
-        continue;
-      }
-
-    }
-
-    return hit;
+  for (const item of sliderBlocks) {
+    item.block.position.z =
+      0.18 + slideAmount * 0.52;
   }
 
-  // Everything outside the laptop/base is
-  // treated as normal website scrolling space.
-  return null;
+  angleValue.textContent = Math.round(degrees) + "°";
 }
 
-
-/* Camera update */
-
-function updateCameraFromOrbit() {
-
-  // Original zoom limits are preserved.
-  orbitState.radius = THREE.MathUtils.clamp(
-    orbitState.radius,
-    5.2,
-    16
-  );
-
-  orbitState.phi = THREE.MathUtils.clamp(
-    orbitState.phi,
-    .05,
-    Math.PI - .05
-  );
-
-  camera.position
-    .setFromSpherical(orbitState)
-    .add(controls.target);
-
-  camera.lookAt(controls.target);
+function setAngle(value) {
+  targetAngle = THREE.MathUtils.clamp(value, 0, 180);
+  slider.value = targetAngle;
 }
 
+slider.addEventListener("input", e => {
+  setAngle(Number(e.target.value));
+});
 
-/* Reset to the exact initial camera state */
+document.getElementById("closedBtn").onclick =
+  () => setAngle(0);
 
-function resetLaptopCamera() {
+document.getElementById("halfBtn").onclick =
+  () => setAngle(90);
 
-  orbitState.copy(initialOrbitState);
+document.getElementById("openBtn").onclick =
+  () => setAngle(180);
 
-  previousPinchDistance = 0;
+// ---------------- CAMERA START ----------------
 
-  updateCameraFromOrbit();
+camera.position.set(8.8, 7.0, 9.5);
+controls.target.set(0, 0.2, 0);
+controls.update();
 
-  halo.userData.touchGlow = .16;
-  halo.userData.touchScale = .06;
-}
+// ---------------- ANIMATION LOOP ----------------
 
-
-/* Pinch distance */
-
-function getPointerDistance() {
-
-  const points = Array.from(
-    interactionPointers.values()
-  );
-
-  if (points.length < 2) return 0;
-
-  const dx = points[0].x - points[1].x;
-  const dy = points[0].y - points[1].y;
-
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
-
-/* Pointer down */
-
-renderer.domElement.addEventListener(
-  "pointerdown",
-
-  e => {
-
-    const hit = getInteractionHit(e);
-
-    if (hit) {
-
-      // A real touch on the laptop pauses floating for 10 seconds.
-      if (e.pointerType === "touch") {
-
-        BP_FLOAT_PAUSE_Y = laptop.position.y;
-
-        BP_FLOAT_PAUSE_UNTIL =
-          performance.now() + 10000;
-
-      }
-
-      interactionPointers.set(e.pointerId, {
-        x: e.clientX,
-        y: e.clientY,
-        startX: e.clientX,
-        startY: e.clientY,
-        moved: false
-      });
-
-      try {
-        renderer.domElement.setPointerCapture(e.pointerId);
-      } catch (error) {}
-
-      if (interactionPointers.size === 2) {
-        previousPinchDistance = getPointerDistance();
-      }
-
-      if (e.pointerType === "touch") {
-        halo.userData.touchGlow = .18;
-        halo.userData.touchScale = .08;
-      }
-
-      e.preventDefault();
-
-      return;
-    }
-
-    // Keyboard interaction is handled above.
-    // Other blank areas remain website scrolling areas.
-
-    // Blank transparent area = website scrolling.
-    stopBackgroundInertia();
-
-    backgroundPointers.set(e.pointerId, {
-      lastY: e.clientY,
-      lastTime: performance.now(),
-      velocity: 0
-    });
-
-    try {
-      renderer.domElement.setPointerCapture(e.pointerId);
-    } catch (error) {}
-
-    e.preventDefault();
-
-  },
-
-  { passive: false }
-);
-
-
-/* Pointer movement */
-
-renderer.domElement.addEventListener(
-  "pointermove",
-
-  e => {
-
-    // Forward background dragging to the parent website.
-    if (backgroundPointers.has(e.pointerId)) {
-
-      const state = backgroundPointers.get(e.pointerId);
-
-      const now = performance.now();
-
-      const deltaY = state.lastY - e.clientY;
-
-      const deltaTime = Math.max(
-        1,
-        now - state.lastTime
-      );
-
-      state.lastY = e.clientY;
-      state.lastTime = now;
-
-      const instantVelocity =
-        (deltaY / deltaTime) * 16.67;
-
-      state.velocity =
-        state.velocity * 0.55 +
-        instantVelocity * 0.45;
-
-      // Immediate finger-following scroll.
-      scrollParentBy(0, deltaY * 1.25);
-
-      e.preventDefault();
-
-      return;
-    }
-
-    if (!interactionPointers.has(e.pointerId)) return;
-
-    const previous = interactionPointers.get(e.pointerId);
-
-    const dx = e.clientX - previous.x;
-    const dy = e.clientY - previous.y;
-
-    const movedDistance = Math.hypot(
-      e.clientX - previous.startX,
-      e.clientY - previous.startY
-    );
-
-    interactionPointers.set(e.pointerId, {
-      x: e.clientX,
-      y: e.clientY,
-      startX: previous.startX,
-      startY: previous.startY,
-      moved: previous.moved || movedDistance > 9
-    });
-
-    // One finger = rotation.
-    if (interactionPointers.size === 1) {
-
-      orbitState.theta -= dx * .006;
-      orbitState.phi -= dy * .006;
-
-      updateCameraFromOrbit();
-
-    }
-
-    // Two fingers = pinch zoom.
-    else if (interactionPointers.size >= 2) {
-
-      const currentDistance = getPointerDistance();
-
-      if (
-        previousPinchDistance > 0 &&
-        currentDistance > 0
-      ) {
-
-        orbitState.radius *=
-          previousPinchDistance / currentDistance;
-
-        updateCameraFromOrbit();
-      }
-
-      previousPinchDistance = currentDistance;
-    }
-
-    e.preventDefault();
-
-  },
-
-  { passive: false }
-);
-
-
-/* Finish interactions */
-
-function finishLaptopInteraction(e) {
-
-  const state = interactionPointers.get(e.pointerId);
-
-  // Only a stationary single-finger tap counts.
-  if (
-    state &&
-    interactionPointers.size === 1 &&
-    !state.moved
-  ) {
-
-    const now = performance.now();
-
-    const isDoubleTap =
-      lastLaptopTap &&
-      now - lastLaptopTap.time < 420 &&
-      Math.hypot(
-        e.clientX - lastLaptopTap.x,
-        e.clientY - lastLaptopTap.y
-      ) < 45;
-
-    if (isDoubleTap) {
-
-      resetLaptopCamera();
-
-      lastLaptopTap = null;
-
-    } else {
-
-      lastLaptopTap = {
-        time: now,
-        x: e.clientX,
-        y: e.clientY
-      };
-
-    }
-  }
-
-  interactionPointers.delete(e.pointerId);
-
-  if (interactionPointers.size < 2) {
-    previousPinchDistance = 0;
-  }
-
-  if (e.pointerType === "touch") {
-    halo.userData.touchGlow = .035;
-  }
-}
-
-
-function finishBackgroundInteraction(e) {
-
-  const state = backgroundPointers.get(e.pointerId);
-
-  backgroundPointers.delete(e.pointerId);
-
-  if (state && backgroundPointers.size === 0) {
-
-    backgroundInertiaVelocity =
-      state.velocity * 1.25;
-
-    startBackgroundInertia();
-
-  }
-}
-
-
-renderer.domElement.addEventListener(
-  "pointerup",
-  finishLaptopInteraction
-);
-
-renderer.domElement.addEventListener(
-  "pointercancel",
-  finishLaptopInteraction
-);
-
-renderer.domElement.addEventListener(
-  "pointerup",
-  finishBackgroundInteraction
-);
-
-renderer.domElement.addEventListener(
-  "pointercancel",
-  finishBackgroundInteraction
-);
-
-
-/* Mouse wheel */
-
-renderer.domElement.addEventListener(
-  "wheel",
-
-  e => {
-
-    const hit = getInteractionHit(e);
-
-    if (hit) {
-
-      orbitState.radius *= Math.exp(e.deltaY * .001);
-
-      updateCameraFromOrbit();
-
-    } else {
-
-      // Wheel outside laptop scrolls the actual website.
-      scrollParentBy(0, e.deltaY);
-
-    }
-
-    e.preventDefault();
-
-  },
-
-  { passive: false }
-);
-
-
-/* ==========================================================
-   END V5 INTERACTION SYSTEM
-   ========================================================== */
-
-
-
-
-
-/* ANIMATION */
-
-function animate(){
+function animate() {
   requestAnimationFrame(animate);
 
-  // Custom hit-tested camera controls are updated by pointer events.
+  currentAngle += (targetAngle - currentAngle) * 0.09;
 
-  const now = performance.now();
-  const t = now * .001;
-
-  // Slightly stronger floating movement.
-  // Freeze at the touched position for 10 seconds.
-  if (now < BP_FLOAT_PAUSE_UNTIL) {
-
-    laptop.position.y = BP_FLOAT_PAUSE_Y;
-
-  } else {
-
-    laptop.position.y =
-      BP_FLOAT_BASE_Y + Math.sin(t*.8)*.105;
-
+  if (Math.abs(targetAngle - currentAngle) < 0.02) {
+    currentAngle = targetAngle;
   }
 
-  laptop.rotation.y = Math.sin(t*.22)*.035;
+  updateMechanism(currentAngle);
 
-  halo.material.opacity =
-  (halo.userData.touchGlow || 0) +
-  .07 + Math.sin(t)*.018;
-
-halo.userData.touchGlow *= .90;
-halo.scale.setScalar(
-  1 + (halo.userData.touchScale || 0)
-);
-
-halo.userData.touchScale *= .90;
-
-  
-
-  renderer.render(scene,camera);
-  cssRenderer.render(scene,camera);
+  controls.update();
+  renderer.render(scene, camera);
 }
 
+updateMechanism(180);
 animate();
 
+// ---------------- RESIZE ----------------
 
-/* RESPONSIVE */
-
-function resize(){
-  camera.aspect=window.innerWidth/window.innerHeight;
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
 
-  renderer.setSize(window.innerWidth,window.innerHeight);
-  cssRenderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
 
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-}
-
-window.addEventListener("resize",resize);
-
-
-document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){
-    closeApps();
-
-    document.getElementById("startmenu").classList.remove("show");
-  }
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 1.7)
+  );
 });
 
 </script>
