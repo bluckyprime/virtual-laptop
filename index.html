@@ -1,245 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
 <meta charset="UTF-8">
-
-<meta name="viewport"
-content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-
-<title>BLUCKY PRIME — Foldable OLED Lab</title>
-
-<style>
-
-:root {
-    --bg: #070c16;
-    --panel: #101c2d;
-    --border: #29415f;
-    --blue: #59baff;
-    --text: #eaf4ff;
-    --muted: #91a8c2;
-}
-
-* {
-    box-sizing: border-box;
-}
-
-html, body {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: var(--bg);
-    color: var(--text);
-    font-family: Arial, sans-serif;
-}
-
-#viewport {
-    position: fixed;
-    inset: 0;
-}
-
-canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-}
-
-#loading {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #070c16;
-    color: #a9d8ff;
-    font-size: 13px;
-    letter-spacing: 2px;
-    transition: opacity .5s;
-    pointer-events: none;
-}
-
-#loading.hidden {
-    opacity: 0;
-}
-
-#topbar {
-    position: fixed;
-    z-index: 5;
-    top: 15px;
-    left: 16px;
-    right: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    pointer-events: none;
-}
-
-.brand {
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 2px;
-}
-
-.brand span {
-    color: var(--blue);
-}
-
-#status {
-    background: #0c1929e8;
-    border: 1px solid #315477;
-    border-radius: 30px;
-    padding: 9px 13px;
-    color: #9bd4ff;
-    font-size: 10px;
-}
-
-#parts {
-    position: fixed;
-    z-index: 5;
-    top: 75px;
-    right: 14px;
-    width: 175px;
-    padding: 13px;
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    background: #0c1728e8;
-    backdrop-filter: blur(14px);
-    font-size: 11px;
-    color: var(--muted);
-}
-
-.part-title {
-    font-size: 10px;
-    letter-spacing: 1.5px;
-    margin-bottom: 12px;
-}
-
-.part {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin: 11px 0;
-}
-
-.dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    flex: none;
-}
-
-#panel {
-    position: fixed;
-    z-index: 5;
-    left: 15px;
-    bottom: 15px;
-    width: min(390px, calc(100vw - 30px));
-    padding: 16px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: #0c1728ed;
-    backdrop-filter: blur(18px);
-    box-shadow: 0 12px 45px #0008;
-}
-
-.heading {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 5px;
-}
-
-.subheading {
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 15px;
-}
-
-.small-label {
-    font-size: 10px;
-    letter-spacing: 1.5px;
-    color: var(--muted);
-    margin-bottom: 7px;
-}
-
-#angleValue {
-    font-size: 27px;
-    font-weight: 800;
-    color: var(--blue);
-}
-
-#modeValue {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 3px;
-}
-
-input[type=range] {
-    width: 100%;
-    accent-color: var(--blue);
-    margin: 15px 0;
-}
-
-.buttons {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 7px;
-}
-
-button {
-    border: 1px solid #304a6b;
-    border-radius: 10px;
-    padding: 11px 4px;
-    color: #e5f3ff;
-    background: #172a43;
-    font-size: 11px;
-    cursor: pointer;
-}
-
-button:active {
-    background: #28527a;
-}
-
-#hint {
-    position: fixed;
-    right: 16px;
-    bottom: 20px;
-    z-index: 4;
-    font-size: 10px;
-    color: #829bb7;
-    text-align: right;
-}
-
-@media(max-width:600px) {
-
-    #parts {
-        width: 145px;
-        right: 10px;
-        top: 72px;
-        padding: 10px;
-        font-size: 10px;
-    }
-
-    #panel {
-        left: 12px;
-        bottom: 12px;
-        width: calc(100vw - 24px);
-        padding: 14px;
-    }
-
-    #hint {
-        display: none;
-    }
-
-    .brand {
-        font-size: 10px;
-    }
-}
-
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waterdrop Hinge V3 | Virtual Laptop Lab</title>
 
 <script type="importmap">
 {
@@ -249,873 +13,819 @@ button:active {
 }
 </script>
 
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #080d17;
+  color: #eaf3ff;
+  font-family: Arial, sans-serif;
+}
+
+#viewport {
+  position: absolute;
+  inset: 0;
+}
+
+canvas {
+  display: block;
+}
+
+#topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  min-height: 62px;
+  padding: 15px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(5,10,20,.95), rgba(5,10,20,.12));
+  pointer-events: none;
+}
+
+.brand {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+}
+
+.brand span {
+  color: #51aaff;
+}
+
+.status {
+  color: #9db6d4;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+#panel {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 17px;
+  border: 1px solid rgba(113,174,255,.2);
+  border-radius: 17px;
+  background: rgba(9,18,32,.88);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 15px 50px rgba(0,0,0,.3);
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 5px;
+}
+
+.panel-sub {
+  color: #8ca6c5;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-bottom: 17px;
+}
+
+#angleValue {
+  color: #64b5ff;
+  font-size: 25px;
+  font-weight: 700;
+  margin: 8px 0 12px;
+}
+
+input[type=range] {
+  width: 100%;
+  accent-color: #4da9ff;
+}
+
+.range-labels {
+  display: flex;
+  justify-content: space-between;
+  color: #7892b0;
+  font-size: 10px;
+  margin-top: 5px;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 17px;
+}
+
+button {
+  border: 1px solid rgba(100,170,255,.3);
+  background: rgba(48,112,185,.15);
+  color: #dcecff;
+  border-radius: 9px;
+  padding: 10px 5px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+button:active {
+  background: rgba(60,145,240,.4);
+}
+
+#parts {
+  position: absolute;
+  right: 15px;
+  bottom: 17px;
+  width: 205px;
+  padding: 13px;
+  background: rgba(9,18,32,.82);
+  border: 1px solid rgba(113,174,255,.17);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #9db2ce;
+  font-size: 10px;
+  margin: 8px 0;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+}
+
+#hint {
+  position: absolute;
+  top: 76px;
+  left: 20px;
+  color: #718aa8;
+  font-size: 10px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+@media(max-width:650px) {
+  #parts {
+    display: none;
+  }
+
+  #panel {
+    bottom: 10px;
+    left: 10px;
+    width: calc(100vw - 20px);
+  }
+
+  #hint {
+    top: 67px;
+    left: 13px;
+  }
+}
+</style>
 </head>
 
 <body>
 
 <div id="viewport"></div>
 
-<div id="loading">INITIALIZING FOLDABLE OLED ENGINE...</div>
-
 <div id="topbar">
-
-    <div class="brand">
-        BLUCKY <span>PRIME</span> / ENGINEERING
-    </div>
-
-    <div id="status">FOLDABLE OLED V2.1</div>
-
-</div>
-
-<div id="parts">
-
-    <div class="part-title">DISPLAY ASSEMBLY</div>
-
-    <div class="part">
-        <span class="dot" style="background:#42baff"></span>
-        Flexible OLED
-    </div>
-
-    <div class="part">
-        <span class="dot" style="background:#4d82b7"></span>
-        Left support plate
-    </div>
-
-    <div class="part">
-        <span class="dot" style="background:#2872b5"></span>
-        Right support plate
-    </div>
-
-    <div class="part">
-        <span class="dot" style="background:#a9b9cc"></span>
-        Central hinge
-    </div>
-
-    <div class="part">
-        <span class="dot" style="background:#bb91ff"></span>
-        Fold region
-    </div>
-
-</div>
-
-<div id="panel">
-
-    <div class="heading">Continuous Flexible OLED</div>
-
-    <div class="subheading">
-        Millimetre-scale display engineering prototype
-    </div>
-
-    <div class="small-label">FOLD ANGLE</div>
-
-    <div id="angleValue">180°</div>
-
-    <div id="modeValue">Fully unfolded</div>
-
-    <input
-        id="angleSlider"
-        type="range"
-        min="0"
-        max="180"
-        value="180"
-        step="1"
-    >
-
-    <div class="buttons">
-
-        <button id="closedBtn">Folded</button>
-        <button id="laptopBtn">Laptop</button>
-        <button id="openBtn">Unfolded</button>
-
-    </div>
-
+  <div class="brand">BLUCKY <span>PRIME</span> / MECHANICAL LAB</div>
+  <div class="status">WATERDROP HINGE V3 · CONCEPT MODEL</div>
 </div>
 
 <div id="hint">
-    DRAG TO ROTATE · PINCH TO ZOOM
+  DRAG TO ROTATE VIEW<br>
+  PINCH / SCROLL TO ZOOM
+</div>
+
+<div id="panel">
+  <div class="panel-title">FOLD MECHANISM CONTROL</div>
+  <div class="panel-sub">
+    Explore the synchronized movement of the two support assemblies.
+  </div>
+
+  <div id="angleValue">0°</div>
+
+  <input id="foldSlider" type="range" min="0" max="180"
+         step="1" value="0">
+
+  <div class="range-labels">
+    <span>FLAT · 0°</span>
+    <span>LAPTOP · 90°</span>
+    <span>CLOSED · 180°</span>
+  </div>
+
+  <div class="buttons">
+    <button id="flatBtn">FLAT</button>
+    <button id="laptopBtn">LAPTOP</button>
+    <button id="closedBtn">CLOSED</button>
+  </div>
+</div>
+
+<div id="parts">
+  <div class="part"><span class="dot" style="background:#56b9ff"></span>Continuous OLED</div>
+  <div class="part"><span class="dot" style="background:#9caec4"></span>Support plates</div>
+  <div class="part"><span class="dot" style="background:#e7a85b"></span>Swing arms</div>
+  <div class="part"><span class="dot" style="background:#64d9b0"></span>Connecting rods</div>
+  <div class="part"><span class="dot" style="background:#d78cff"></span>Slider blocks</div>
+  <div class="part"><span class="dot" style="background:#e5e8ef"></span>Central shaft</div>
 </div>
 
 <script type="module">
-
 import * as THREE from "three";
-
 import { OrbitControls } from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
-
-
-try {
-
-/* =========================================================
-   01 — DESIGN DIMENSIONS
-
-   One Three.js unit = one millimetre.
-========================================================= */
-
-const DISPLAY_W = 382.5;
-const DISPLAY_D = 288.5;
-
-const HALF_W = DISPLAY_W / 2;
-
-const OLED_T = 0.35;
-const PLATE_T = 1.2;
-const BEND_R = 4.0;
-
-const X_SEGMENTS = 180;
-const Z_SEGMENTS = 48;
-
-const OLED_OFFSET = PLATE_T + OLED_T;
-
-
-/* =========================================================
-   02 — SCENE
-========================================================= */
 
 const viewport = document.getElementById("viewport");
 
 const scene = new THREE.Scene();
-
-scene.background = new THREE.Color(0x070c16);
+scene.background = new THREE.Color(0x080d17);
 
 const camera = new THREE.PerspectiveCamera(
-    38,
-    window.innerWidth / window.innerHeight,
-    1,
-    5000
+  38,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  3000
 );
 
-camera.position.set(480, 430, 650);
+camera.position.set(95, 145, 490);
 
 const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false,
-    powerPreference: "high-performance"
+  antialias: true,
+  alpha: false
 });
 
-renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, 1.6)
-);
-
-renderer.setSize(
-    window.innerWidth,
-    window.innerHeight
-);
-
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 
 viewport.appendChild(renderer.domElement);
 
-
-/* =========================================================
-   03 — CAMERA CONTROLS
-========================================================= */
-
-const controls = new OrbitControls(
-    camera,
-    renderer.domElement
-);
-
+const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.dampingFactor = 0.07;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 0, 0);
+controls.minDistance = 180;
+controls.maxDistance = 850;
 
-controls.target.set(0, 45, 0);
+// -----------------------------
+// LIGHTING
+// -----------------------------
 
-controls.minDistance = 300;
-controls.maxDistance = 1300;
+scene.add(new THREE.HemisphereLight(0x9fcaff, 0x172033, 2.0));
 
-
-/* =========================================================
-   04 — LIGHTING
-========================================================= */
-
-scene.add(
-    new THREE.HemisphereLight(
-        0xc9e5ff,
-        0x172236,
-        2.0
-    )
-);
-
-const keyLight = new THREE.DirectionalLight(
-    0xffffff,
-    3
-);
-
-keyLight.position.set(-350, 600, 450);
-keyLight.castShadow = true;
-
+const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+keyLight.position.set(150, 240, 200);
 scene.add(keyLight);
 
-const blueLight = new THREE.DirectionalLight(
-    0x438fff,
-    2
-);
-
-blueLight.position.set(400, 250, -400);
-
+const blueLight = new THREE.PointLight(0x258cff, 1000, 700);
+blueLight.position.set(-150, 80, -130);
 scene.add(blueLight);
 
+const rimLight = new THREE.PointLight(0x55caff, 700, 600);
+rimLight.position.set(100, -80, 180);
+scene.add(rimLight);
 
-/* =========================================================
-   05 — MATERIALS
-========================================================= */
+// -----------------------------
+// MATERIALS
+// -----------------------------
 
-const leftMaterial = new THREE.MeshStandardMaterial({
-    color: 0x263e59,
-    metalness: 0.78,
-    roughness: 0.27
+const metalMat = new THREE.MeshStandardMaterial({
+  color: 0x8396aa,
+  metalness: 0.85,
+  roughness: 0.27
 });
 
-const rightMaterial = new THREE.MeshStandardMaterial({
-    color: 0x155184,
-    metalness: 0.78,
-    roughness: 0.24
+const darkMetalMat = new THREE.MeshStandardMaterial({
+  color: 0x26374b,
+  metalness: 0.9,
+  roughness: 0.32
 });
 
-const metalMaterial = new THREE.MeshStandardMaterial({
-    color: 0x9daec1,
-    metalness: 0.9,
-    roughness: 0.22
+const armMat = new THREE.MeshStandardMaterial({
+  color: 0xd59a50,
+  metalness: 0.78,
+  roughness: 0.27
 });
 
-const darkMetal = new THREE.MeshStandardMaterial({
-    color: 0x24364c,
-    metalness: 0.85,
-    roughness: 0.28
+const rodMat = new THREE.MeshStandardMaterial({
+  color: 0x64d9b0,
+  metalness: 0.7,
+  roughness: 0.3
 });
 
-const oledMaterial = new THREE.MeshStandardMaterial({
-    color: 0x102b48,
-    metalness: 0.38,
-    roughness: 0.17,
-    emissive: 0x06172d,
-    emissiveIntensity: 0.8,
-    side: THREE.DoubleSide
+const sliderMat = new THREE.MeshStandardMaterial({
+  color: 0xb77be5,
+  metalness: 0.65,
+  roughness: 0.25
 });
 
+const oledMat = new THREE.MeshStandardMaterial({
+  color: 0x68baff,
+  emissive: 0x1264b4,
+  emissiveIntensity: 0.5,
+  metalness: 0.12,
+  roughness: 0.22,
+  side: THREE.DoubleSide
+});
 
-/* =========================================================
-   06 — GROUND
-========================================================= */
+const plateMat = new THREE.MeshStandardMaterial({
+  color: 0x8296ad,
+  metalness: 0.82,
+  roughness: 0.3,
+  side: THREE.DoubleSide
+});
 
-const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1600, 1600),
-    new THREE.MeshStandardMaterial({
-        color: 0x0a1422,
-        roughness: 0.9
-    })
+// -----------------------------
+// MODEL DIMENSIONS (mm)
+// Conceptual values, not Huawei CAD.
+// -----------------------------
+
+const DISPLAY_W = 382.5;
+const DISPLAY_D = 288.5;
+const HALF = DISPLAY_W / 2;
+
+const PLATE_T = 1.2;
+const OLED_T = 0.35;
+
+const HINGE_WIDTH = DISPLAY_D * 0.76;
+const FOLD_GAP = 6;
+
+let fold = 0;
+
+// -----------------------------
+// HELPERS
+// -----------------------------
+
+function box(w, h, d, material, parent=scene) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+  parent.add(mesh);
+  return mesh;
+}
+
+function cylinder(radius, length, material, parent=scene) {
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, length, 32),
+    material
+  );
+  mesh.rotation.x = Math.PI / 2;
+  parent.add(mesh);
+  return mesh;
+}
+
+function makeRod(material, radius=1.5) {
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 1, 16),
+    material
+  );
+  scene.add(mesh);
+  return mesh;
+}
+
+function setRod(rod, a, b) {
+  const start = new THREE.Vector3(...a);
+  const end = new THREE.Vector3(...b);
+  const delta = new THREE.Vector3().subVectors(end, start);
+  rod.position.copy(start).add(end).multiplyScalar(0.5);
+  rod.scale.set(1, delta.length(), 1);
+  rod.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    delta.normalize()
+  );
+}
+
+function transformLocal(group, x, y, z) {
+  const v = new THREE.Vector3(x, y, z);
+  group.localToWorld(v);
+  return [v.x, v.y, v.z];
+}
+
+// -----------------------------
+// CENTRAL HINGE BASE
+// -----------------------------
+
+const hingeBase = box(
+  30, 9, HINGE_WIDTH,
+  darkMetalMat
 );
 
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -22;
-ground.receiveShadow = true;
+hingeBase.position.set(0, -5, 0);
 
-scene.add(ground);
-
-const grid = new THREE.GridHelper(
-    1000,
-    40,
-    0x294765,
-    0x172b42
+const centralShaft = cylinder(
+  3.2,
+  HINGE_WIDTH + 14,
+  metalMat
 );
 
-grid.position.y = -21.8;
+centralShaft.position.set(0, 0, 0);
 
+const shaftEndLeft = cylinder(5, 5, darkMetalMat);
+shaftEndLeft.position.set(0, 0, -HINGE_WIDTH/2 - 5);
+
+const shaftEndRight = cylinder(5, 5, darkMetalMat);
+shaftEndRight.position.set(0, 0, HINGE_WIDTH/2 + 5);
+
+// -----------------------------
+// TWO SUPPORT PLATE ASSEMBLIES
+// -----------------------------
+
+const leftGroup = new THREE.Group();
+const rightGroup = new THREE.Group();
+
+scene.add(leftGroup);
+scene.add(rightGroup);
+
+const leftPlate = box(
+  HALF, PLATE_T, DISPLAY_D,
+  plateMat, leftGroup
+);
+
+leftPlate.position.set(-HALF/2, -1, 0);
+
+const rightPlate = box(
+  HALF, PLATE_T, DISPLAY_D,
+  plateMat, rightGroup
+);
+
+rightPlate.position.set(HALF/2, -1, 0);
+
+// Thin reinforcement ribs
+for (let z of [-105, 0, 105]) {
+  const ribL = box(HALF-12, 1.4, 3, darkMetalMat, leftGroup);
+  ribL.position.set(-HALF/2, -2.5, z);
+
+  const ribR = box(HALF-12, 1.4, 3, darkMetalMat, rightGroup);
+  ribR.position.set(HALF/2, -2.5, z);
+}
+
+// -----------------------------
+// GUIDE RAILS AND SLIDER BLOCKS
+// -----------------------------
+
+const railLeft = box(45, 3, 7, metalMat);
+const railRight = box(45, 3, 7, metalMat);
+
+railLeft.position.set(-18, -8, 0);
+railRight.position.set(18, -8, 0);
+
+const sliderLeft = box(13, 7, 13, sliderMat);
+const sliderRight = box(13, 7, 13, sliderMat);
+
+sliderLeft.position.set(-18, -5, 0);
+sliderRight.position.set(18, -5, 0);
+
+// Slider guides at both ends of the hinge
+const endRails = [];
+
+for (const z of [-HINGE_WIDTH/2 + 8, HINGE_WIDTH/2 - 8]) {
+  const a = box(48, 2, 4, metalMat);
+  const b = box(48, 2, 4, metalMat);
+  a.position.set(-18, -9, z);
+  b.position.set(18, -9, z);
+  endRails.push(a,b);
+}
+
+// -----------------------------
+// SWING ARMS AND CONNECTING RODS
+// -----------------------------
+
+const swingArms = [];
+const connectingRods = [];
+
+for (const z of [-HINGE_WIDTH/2 + 12, HINGE_WIDTH/2 - 12]) {
+  const armL = makeRod(armMat, 2.1);
+  const armR = makeRod(armMat, 2.1);
+
+  const rodL = makeRod(rodMat, 1.5);
+  const rodR = makeRod(rodMat, 1.5);
+
+  swingArms.push({armL, armR, z});
+  connectingRods.push({rodL, rodR, z});
+}
+
+// -----------------------------
+// CAM FOLLOWER PINS
+// -----------------------------
+
+const pins = [];
+
+for (const z of [-HINGE_WIDTH/2 + 12, HINGE_WIDTH/2 - 12]) {
+  const p1 = cylinder(3, 7, sliderMat);
+  const p2 = cylinder(3, 7, sliderMat);
+
+  p1.position.set(-18, -4, z);
+  p2.position.set(18, -4, z);
+
+  pins.push({p1, p2, z});
+}
+
+// -----------------------------
+// OLED MESH BUILDER
+// -----------------------------
+
+let oledMesh = null;
+
+function createOLEDMesh(points) {
+  const positions = [];
+  const indices = [];
+
+  const halfDepth = DISPLAY_D / 2;
+
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+
+    positions.push(
+      p[0], p[1] + OLED_T/2, -halfDepth,
+      p[0], p[1] + OLED_T/2,  halfDepth
+    );
+  }
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+
+    indices.push(a, c, b);
+    indices.push(b, c, d);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
+
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  return new THREE.Mesh(geometry, oledMat);
+}
+
+// -----------------------------
+// DISPLAY FOLD PATH
+// -----------------------------
+
+function bezier(p0, p1, p2, p3, t) {
+  const u = 1-t;
+
+  return [
+    u*u*u*p0[0] + 3*u*u*t*p1[0] +
+    3*u*t*t*p2[0] + t*t*t*p3[0],
+
+    u*u*u*p0[1] + 3*u*u*t*p1[1] +
+    3*u*t*t*p2[1] + t*t*t*p3[1]
+  ];
+}
+
+function makeDisplayPath() {
+  const points = [];
+
+  const angle = fold * Math.PI / 2;
+
+  // Left display half: outer edge to central hinge
+  for (let i = 0; i <= 90; i++) {
+    const t = 1 - i/90;
+
+    const localX = -HALF * t;
+    const x = -FOLD_GAP/2 +
+      localX * Math.cos(angle);
+
+    const y = localX * Math.sin(angle);
+
+    points.push([x, y]);
+  }
+
+  // Central flexible fold zone.
+  // This is a conceptual teardrop-like bend profile.
+  const leftEnd = points[points.length - 1];
+
+  const rightEnd = [
+    FOLD_GAP/2,
+    0
+  ];
+
+  const bendAmount = Math.sin(fold * Math.PI/2);
+
+  const bulge = 13 * bendAmount;
+  const side = 8 * bendAmount;
+
+  const p1 = [
+    leftEnd[0] - side,
+    leftEnd[1] + bulge
+  ];
+
+  const p2 = [
+    rightEnd[0] + side,
+    rightEnd[1] + bulge
+  ];
+
+  for (let i = 1; i <= 44; i++) {
+    const t = i/44;
+
+    points.push(
+      bezier(leftEnd, p1, p2, rightEnd, t)
+    );
+  }
+
+  // Right display half: central hinge to outer edge
+  for (let i = 1; i <= 90; i++) {
+    const t = i/90;
+
+    const localX = HALF * t;
+
+    const x = FOLD_GAP/2 +
+      localX * Math.cos(angle);
+
+    const y = -localX * Math.sin(angle);
+
+    points.push([x, y]);
+  }
+
+  return points;
+}
+
+function updateOLED() {
+  if (oledMesh) {
+    scene.remove(oledMesh);
+    oledMesh.geometry.dispose();
+  }
+
+  oledMesh = createOLEDMesh(makeDisplayPath());
+  scene.add(oledMesh);
+}
+
+// -----------------------------
+// KINEMATIC UPDATE
+// -----------------------------
+
+function updateMechanism() {
+  const angle = fold * Math.PI/2;
+
+  // Two synchronized support assemblies.
+  leftGroup.position.set(-FOLD_GAP/2, 0, 0);
+  rightGroup.position.set(FOLD_GAP/2, 0, 0);
+
+  leftGroup.rotation.set(0, 0, angle);
+  rightGroup.rotation.set(0, 0, -angle);
+
+  // Slider movement is coupled to fold angle.
+  const travel = 17 * fold;
+
+  sliderLeft.position.x = -18 + travel;
+  sliderRight.position.x = 18 - travel;
+
+  // Move the two slider pins.
+  for (const item of pins) {
+    item.p1.position.x = -18 + travel;
+    item.p2.position.x = 18 - travel;
+  }
+
+  // Swing arms and connecting rods.
+  for (let i = 0; i < swingArms.length; i++) {
+    const item = swingArms[i];
+    const rods = connectingRods[i];
+
+    const z = item.z;
+
+    const pivotL = [-16, -4, z];
+    const pivotR = [16, -4, z];
+
+    const armLength = 20;
+
+    const armAngleL = 0.35 + fold * 0.9;
+    const armAngleR = Math.PI - 0.35 - fold * 0.9;
+
+    const endL = [
+      pivotL[0] + armLength * Math.cos(armAngleL),
+      pivotL[1] + armLength * Math.sin(armAngleL),
+      z
+    ];
+
+    const endR = [
+      pivotR[0] + armLength * Math.cos(armAngleR),
+      pivotR[1] + armLength * Math.sin(armAngleR),
+      z
+    ];
+
+    setRod(item.armL, pivotL, endL);
+    setRod(item.armR, pivotR, endR);
+
+    const sliderPointL = [
+      sliderLeft.position.x,
+      -5,
+      z
+    ];
+
+    const sliderPointR = [
+      sliderRight.position.x,
+      -5,
+      z
+    ];
+
+    setRod(rods.rodL, sliderPointL, endL);
+    setRod(rods.rodR, sliderPointR, endR);
+  }
+
+  updateOLED();
+
+  document.getElementById("angleValue").textContent =
+    Math.round(fold * 180) + "°";
+}
+
+// -----------------------------
+// FLOOR / REFERENCE GRID
+// -----------------------------
+
+const grid = new THREE.GridHelper(700, 35, 0x28415f, 0x17283d);
+grid.position.y = -35;
 scene.add(grid);
 
-
-/* =========================================================
-   07 — MAIN ASSEMBLY
-========================================================= */
-
-const assembly = new THREE.Group();
-
-scene.add(assembly);
-
-
-/* =========================================================
-   08 — LEFT SUPPORT PLATE
-========================================================= */
-
-const leftPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(
-        HALF_W,
-        PLATE_T,
-        DISPLAY_D
-    ),
-    leftMaterial
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(1200, 1200),
+  new THREE.MeshStandardMaterial({
+    color: 0x080d17,
+    roughness: 0.95
+  })
 );
 
-leftPlate.position.set(
-    -HALF_W / 2,
-    -PLATE_T / 2,
-    0
-);
+floor.rotation.x = -Math.PI/2;
+floor.position.y = -36;
+scene.add(floor);
 
-leftPlate.castShadow = true;
-leftPlate.receiveShadow = true;
+// -----------------------------
+// CONTROLS
+// -----------------------------
 
-assembly.add(leftPlate);
+const slider = document.getElementById("foldSlider");
 
-
-/* =========================================================
-   09 — RIGHT SUPPORT PLATE
-
-   Its local origin is the beginning of the
-   moving plate, at the flexible fold boundary.
-========================================================= */
-
-const rightPivot = new THREE.Group();
-
-assembly.add(rightPivot);
-
-const rightPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(
-        HALF_W,
-        PLATE_T,
-        DISPLAY_D
-    ),
-    rightMaterial
-);
-
-rightPlate.position.set(
-    HALF_W / 2,
-    -PLATE_T / 2,
-    0
-);
-
-rightPlate.castShadow = true;
-rightPlate.receiveShadow = true;
-
-rightPivot.add(rightPlate);
-
-
-/* =========================================================
-   10 — SUPPORT RIBS
-========================================================= */
-
-function addRibs(parent, centerX, material) {
-
-    for (const z of [-105, -52, 0, 52, 105]) {
-
-        const rib = new THREE.Mesh(
-            new THREE.BoxGeometry(
-                HALF_W - 20,
-                2.2,
-                7
-            ),
-            material
-        );
-
-        rib.position.set(
-            centerX,
-            -2.5,
-            z
-        );
-
-        rib.castShadow = true;
-
-        parent.add(rib);
-    }
+function setFold(degrees) {
+  fold = Math.max(0, Math.min(1, degrees/180));
+  slider.value = Math.round(fold*180);
+  updateMechanism();
 }
 
-addRibs(
-    assembly,
-    -HALF_W / 2,
-    darkMetal
-);
-
-addRibs(
-    rightPivot,
-    HALF_W / 2,
-    darkMetal
-);
-
-
-/* =========================================================
-   11 — CENTRAL HINGE
-========================================================= */
-
-function makeHingeCylinder(z, length, radius, material) {
-
-    const cylinder = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-            radius,
-            radius,
-            length,
-            40
-        ),
-        material
-    );
-
-    cylinder.rotation.x = Math.PI / 2;
-
-    cylinder.position.set(
-        0,
-        -4,
-        z
-    );
-
-    cylinder.castShadow = true;
-
-    assembly.add(cylinder);
-
-    return cylinder;
-}
-
-makeHingeCylinder(
-    0,
-    DISPLAY_D - 30,
-    3.8,
-    darkMetal
-);
-
-for (const z of [-120, -65, 65, 120]) {
-
-    makeHingeCylinder(
-        z,
-        12,
-        4.8,
-        metalMaterial
-    );
-}
-
-
-/* =========================================================
-   12 — HINGE BRACKETS
-========================================================= */
-
-for (const z of [-125, 125]) {
-
-    const bracket = new THREE.Mesh(
-        new THREE.BoxGeometry(
-            14,
-            9,
-            10
-        ),
-        metalMaterial
-    );
-
-    bracket.position.set(
-        0,
-        -4,
-        z
-    );
-
-    bracket.castShadow = true;
-
-    assembly.add(bracket);
-}
-
-
-/* =========================================================
-   13 — CONTINUOUS OLED GEOMETRY
-
-   One mesh across the complete display.
-   The centre bend is calculated using a circular arc.
-
-   This is a conceptual display surface, not a
-   manufacturing-ready flexible OLED stack.
-========================================================= */
-
-const vertexCount =
-    (X_SEGMENTS + 1) * (Z_SEGMENTS + 1);
-
-const positions = new Float32Array(
-    vertexCount * 3
-);
-
-const indices = [];
-
-for (let ix = 0; ix < X_SEGMENTS; ix++) {
-
-    for (let iz = 0; iz < Z_SEGMENTS; iz++) {
-
-        const a =
-            ix * (Z_SEGMENTS + 1) + iz;
-
-        const b =
-            a + Z_SEGMENTS + 1;
-
-        indices.push(
-            a, b, a + 1,
-            b, b + 1, a + 1
-        );
-    }
-}
-
-const oledGeometry = new THREE.BufferGeometry();
-
-oledGeometry.setAttribute(
-    "position",
-    new THREE.BufferAttribute(positions, 3)
-);
-
-oledGeometry.setIndex(indices);
-
-const oled = new THREE.Mesh(
-    oledGeometry,
-    oledMaterial
-);
-
-oled.frustumCulled = false;
-
-assembly.add(oled);
-
-
-/* =========================================================
-   14 — OLED FOLD MATHEMATICS
-
-   The bend occupies an arc length R * delta.
-
-   Left panel: flat.
-   Centre: circular arc.
-   Right panel: straight continuation tangent
-                to the circular arc.
-
-   Surface offset is applied along the normal.
-========================================================= */
-
-function getFoldPoint(x, delta) {
-
-    let px;
-    let py;
-    let theta;
-
-    const arcLength = BEND_R * delta;
-
-    if (x < 0) {
-
-        px = x;
-        py = 0;
-        theta = 0;
-
-    } else if (
-        x <= arcLength &&
-        delta > 0.000001
-    ) {
-
-        const t = x / BEND_R;
-
-        px = BEND_R * Math.sin(t);
-
-        py = BEND_R * (1 - Math.cos(t));
-
-        theta = t;
-
-    } else {
-
-        const s = x - arcLength;
-
-        px =
-            BEND_R * Math.sin(delta) +
-            s * Math.cos(delta);
-
-        py =
-            BEND_R * (1 - Math.cos(delta)) +
-            s * Math.sin(delta);
-
-        theta = delta;
-    }
-
-    const nx = -Math.sin(theta);
-    const ny = Math.cos(theta);
-
-    px += nx * OLED_OFFSET;
-    py += ny * OLED_OFFSET;
-
-    return {
-        x: px,
-        y: py,
-        theta: theta
-    };
-}
-
-
-/* =========================================================
-   15 — UPDATE CONTINUOUS DISPLAY
-========================================================= */
-
-function updateOLED(degrees) {
-
-    const delta = THREE.MathUtils.degToRad(
-        180 - degrees
-    );
-
-    let p = 0;
-
-    for (let ix = 0; ix <= X_SEGMENTS; ix++) {
-
-        const x =
-            -HALF_W +
-            DISPLAY_W * ix / X_SEGMENTS;
-
-        const point = getFoldPoint(
-            x,
-            delta
-        );
-
-        for (let iz = 0; iz <= Z_SEGMENTS; iz++) {
-
-            const z =
-                -DISPLAY_D / 2 +
-                DISPLAY_D * iz / Z_SEGMENTS;
-
-            positions[p++] = point.x;
-            positions[p++] = point.y;
-            positions[p++] = z;
-        }
-    }
-
-    oledGeometry.attributes.position.needsUpdate = true;
-
-    oledGeometry.computeVertexNormals();
-
-    oledGeometry.computeBoundingSphere();
-}
-
-
-/* =========================================================
-   16 — MATCH RIGHT SUPPORT PLATE TO OLED ARC
-
-   The right support starts at the end of the
-   circular bend, with the same tangent angle.
-
-   This corrects the previous pivot offset mismatch.
-========================================================= */
-
-function updateRightPlate(degrees) {
-
-    const delta = THREE.MathUtils.degToRad(
-        180 - degrees
-    );
-
-    const endX =
-        BEND_R * Math.sin(delta);
-
-    const endY =
-        BEND_R * (1 - Math.cos(delta));
-
-    rightPivot.position.set(
-        endX,
-        endY,
-        0
-    );
-
-    rightPivot.rotation.z = delta;
-}
-
-
-/* =========================================================
-   17 — HINGE MARKERS
-========================================================= */
-
-for (const z of [-110, -55, 55, 110]) {
-
-    const pin = new THREE.Mesh(
-        new THREE.SphereGeometry(
-            3.1,
-            20,
-            16
-        ),
-        metalMaterial
-    );
-
-    pin.position.set(
-        0,
-        -3,
-        z
-    );
-
-    assembly.add(pin);
-}
-
-
-/* =========================================================
-   18 — USER CONTROLS
-========================================================= */
-
-let targetAngle = 180;
-let currentAngle = 180;
-
-const slider = document.getElementById("angleSlider");
-
-const angleValue = document.getElementById("angleValue");
-
-const modeValue = document.getElementById("modeValue");
-
-function setAngle(value) {
-
-    targetAngle = THREE.MathUtils.clamp(
-        Number(value),
-        0,
-        180
-    );
-
-    slider.value = targetAngle;
-}
-
-slider.addEventListener(
-    "input",
-    function(event) {
-        setAngle(event.target.value);
-    }
-);
-
-document.getElementById("closedBtn").onclick =
-    () => setAngle(0);
+slider.addEventListener("input", (e) => {
+  setFold(Number(e.target.value));
+});
+
+document.getElementById("flatBtn").onclick =
+  () => setFold(0);
 
 document.getElementById("laptopBtn").onclick =
-    () => setAngle(90);
+  () => setFold(90);
 
-document.getElementById("openBtn").onclick =
-    () => setAngle(180);
+document.getElementById("closedBtn").onclick =
+  () => setFold(180);
 
+// -----------------------------
+// INITIAL STATE
+// -----------------------------
 
-/* =========================================================
-   19 — CAMERA
-========================================================= */
+setFold(0);
 
-camera.position.set(
-    480,
-    430,
-    650
-);
-
-controls.target.set(
-    0,
-    45,
-    0
-);
-
-controls.update();
-
-
-/* =========================================================
-   20 — ANIMATION LOOP
-========================================================= */
+// -----------------------------
+// ANIMATION LOOP
+// -----------------------------
 
 function animate() {
+  requestAnimationFrame(animate);
 
-    requestAnimationFrame(animate);
-
-    currentAngle +=
-        (targetAngle - currentAngle) * 0.085;
-
-    if (
-        Math.abs(targetAngle - currentAngle) < 0.02
-    ) {
-        currentAngle = targetAngle;
-    }
-
-    updateRightPlate(currentAngle);
-
-    updateOLED(currentAngle);
-
-    const rounded = Math.round(currentAngle);
-
-    angleValue.textContent =
-        rounded + "°";
-
-    if (rounded <= 5) {
-
-        modeValue.textContent =
-            "Fully folded";
-
-    } else if (rounded >= 175) {
-
-        modeValue.textContent =
-            "Fully unfolded";
-
-    } else if (Math.abs(rounded - 90) < 5) {
-
-        modeValue.textContent =
-            "Laptop mode";
-
-    } else {
-
-        modeValue.textContent =
-            "Adjustable fold position";
-    }
-
-    controls.update();
-
-    renderer.render(
-        scene,
-        camera
-    );
+  controls.update();
+  renderer.render(scene, camera);
 }
-
-
-/* =========================================================
-   21 — INITIALIZE
-========================================================= */
-
-updateRightPlate(180);
-
-updateOLED(180);
 
 animate();
 
+// -----------------------------
+// RESPONSIVE RESIZE
+// -----------------------------
 
-/* =========================================================
-   22 — RESPONSIVE RENDERING
-========================================================= */
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
 
-window.addEventListener(
-    "resize",
-    function() {
-
-        camera.aspect =
-            window.innerWidth / window.innerHeight;
-
-        camera.updateProjectionMatrix();
-
-        renderer.setSize(
-            window.innerWidth,
-            window.innerHeight
-        );
-
-        renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio, 1.6)
-        );
-    }
-);
-
-
-/* =========================================================
-   23 — READY
-========================================================= */
-
-document
-    .getElementById("loading")
-    .classList.add("hidden");
-
-console.log("BLUCKY PRIME OLED V2.1 READY");
-
-console.log("Display dimensions:", DISPLAY_W, DISPLAY_D);
-
-console.log("OLED visual thickness:", OLED_T);
-
-console.log("Support thickness:", PLATE_T);
-
-console.log("Bend radius:", BEND_R);
-
-} catch(error) {
-
-    console.error("OLED ENGINE ERROR:", error);
-
-    const loading = document.getElementById("loading");
-
-    loading.textContent =
-        "3D ENGINE ERROR — CHECK CONSOLE";
-
-    loading.style.pointerEvents = "auto";
-}
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+});
 
 </script>
-
 </body>
 </html>
