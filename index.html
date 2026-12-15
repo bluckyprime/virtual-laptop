@@ -103,6 +103,8 @@ button:active{background:#2879bd88}
 import * as THREE from "three";
 import {OrbitControls} from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+import {RoomEnvironment} from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js";
 
 const host=document.getElementById("viewport");
 const scene=new THREE.Scene();
@@ -119,6 +121,18 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.18;
+
+// Real studio environment reflections for the laptop body.
+const bodyPMREMGenerator = new THREE.PMREMGenerator(renderer);
+const bodyRoomEnvironment = new RoomEnvironment();
+const bodyEnvironmentRT = bodyPMREMGenerator.fromScene(
+  bodyRoomEnvironment
+);
+const bodyEnvironmentMap = bodyEnvironmentRT.texture;
+
+bodyRoomEnvironment.dispose();
+bodyPMREMGenerator.dispose();
+
 host.appendChild(renderer.domElement);
 
 const controls=new OrbitControls(camera,renderer.domElement);
@@ -371,19 +385,22 @@ function createBaseBody(){
 
  const bodyMaterial = new THREE.MeshPhysicalMaterial({
 
-  color: 0xB8C2CC,
+  // Titanium Silver — neutral light metallic grey.
+  color: 0xC3CBD3,
 
-  metalness: 0.94,
+  // Balanced metal response.
+  metalness: 0.78,
+  roughness: 0.32,
 
-  roughness: 0.25,
+  // Soft premium clearcoat.
+  clearcoat: 0.55,
+  clearcoatRoughness: 0.24,
 
-  clearcoat: 0.82,
-
-  clearcoatRoughness: 0.19,
+  // Actual studio environment reflections.
+  envMap: bodyEnvironmentMap,
+  envMapIntensity: 1.35,
 
   reflectivity: 0.9,
-
-  envMapIntensity: 1.2,
 
   side: THREE.FrontSide
 
