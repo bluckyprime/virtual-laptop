@@ -265,8 +265,14 @@ function createWallpaperTexture(){
 const wallpaperTexture=createWallpaperTexture();
 
 const oledMat=new THREE.MeshPhysicalMaterial({
- color:0x17283d,metalness:.22,roughness:.19,
- clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide
+ color:0xAEB9C4,
+ metalness:.72,
+ roughness:.34,
+ clearcoat:.48,
+ clearcoatRoughness:.26,
+ envMap:bodyEnvironmentMap,
+ envMapIntensity:1.15,
+ side:THREE.DoubleSide
 });
 
 const glassMat=new THREE.MeshPhysicalMaterial({
@@ -287,11 +293,19 @@ const glassMat=new THREE.MeshPhysicalMaterial({
 });
 
 const frameMat=new THREE.MeshStandardMaterial({
- color:0x26384c,metalness:.88,roughness:.24
+ color:0x8997A5,
+ metalness:.78,
+ roughness:.30,
+ envMap:bodyEnvironmentMap,
+ envMapIntensity:1.25
 });
 
 const accentMat=new THREE.MeshStandardMaterial({
- color:0x6e8aa5,metalness:.82,roughness:.28
+ color:0xC6D0DA,
+ metalness:.80,
+ roughness:.27,
+ envMap:bodyEnvironmentMap,
+ envMapIntensity:1.20
 });
 
 const lightStripMat=new THREE.MeshStandardMaterial({
@@ -455,9 +469,11 @@ function createBaseBody(){
  bottomTrimGeometry.computeVertexNormals();
 
  const bottomTrimMaterial = new THREE.MeshStandardMaterial({
-  color: 0x0c1e35,
-  metalness: 0.85,
-  roughness: 0.34
+  color: 0x8794A1,
+  metalness: 0.72,
+  roughness: 0.36,
+  envMap: bodyEnvironmentMap,
+  envMapIntensity: 1.10
  });
 
  const bottomTrimMesh = new THREE.Mesh(
