@@ -1088,16 +1088,19 @@ function makeEdgeTrim(theta){
  const group=new THREE.Group();
 
  const SEGMENTS=Math.max(220,STEPS);
+ const ARC_STEPS=40;
 
  const totalPathLength=
   H+activeCurveLength+H;
 
  const R=8.0;
 
- // Rounded corners at the upper end only.
- const cornerU=1-R/totalPathLength;
+ // Rounded corners at BOTH ends.
+ const cornerU=R/totalPathLength;
 
- // Convert a surface coordinate into a 3D point.
+ const endU=1-cornerU;
+
+ // Convert surface coordinates into 3D points.
  function edgePoint(u,z,side){
 
   const p=pathAt(u,theta);
@@ -1112,7 +1115,6 @@ function makeEdgeTrim(theta){
   );
  }
 
- // Create a premium rounded tube from a curve.
  function makeTube(curve,radius,material,segments){
 
   const mesh=new THREE.Mesh(
@@ -1131,19 +1133,62 @@ function makeEdgeTrim(theta){
   return mesh;
  }
 
+ function addLight(curve,segments){
+
+  group.add(
+   makeTube(
+    curve,
+    GLOW_RADIUS,
+    lightGlowMat,
+    segments
+   )
+  );
+
+  group.add(
+   makeTube(
+    curve,
+    CORE_RADIUS,
+    lightStripMat,
+    segments
+   )
+  );
+ }
+
  // ----------------------------------------------------------
- // 1. TWO LONG SIDE LIGHTS
- // Each side smoothly curves around its upper corner.
+ // 1. TWO LONG SIDE STRIPS
+ // Rounded at BOTH the start and end corners.
  // ----------------------------------------------------------
 
  for(const side of [-1,1]){
 
   const points=[];
 
-  // Straight longitudinal section.
-  for(let i=0;i<=SEGMENTS;i++){
+  const centerZ=side*(D/2-R);
 
-   const u=cornerU*i/SEGMENTS;
+  // START CORNER:
+  // Rounded transition from lower transverse strip
+  // into the longitudinal side strip.
+
+  for(let i=0;i<=ARC_STEPS;i++){
+
+   const t=i/ARC_STEPS;
+
+   const angle = side===1
+    ? Math.PI-(Math.PI/2)*t
+    : -Math.PI+(Math.PI/2)*t;
+
+   const u=cornerU+(R*Math.cos(angle))/totalPathLength;
+   const z=centerZ+R*Math.sin(angle);
+
+   points.push(edgePoint(u,z,side));
+  }
+
+  // STRAIGHT LONGITUDINAL SECTION.
+
+  for(let i=1;i<=SEGMENTS;i++){
+
+   const t=i/SEGMENTS;
+   const u=cornerU+(endU-cornerU)*t;
 
    points.push(
     edgePoint(
@@ -1154,32 +1199,21 @@ function makeEdgeTrim(theta){
    );
   }
 
-  // Rounded upper corner.
-  // Quarter-circle transition into the top light.
-  const ARC_STEPS=32;
+  // END CORNER:
+  // Rounded transition into upper transverse strip.
 
   for(let i=1;i<=ARC_STEPS;i++){
 
    const t=i/ARC_STEPS;
 
-   let angle;
+   const angle = side===1
+    ? Math.PI/2-(Math.PI/2)*t
+    : -Math.PI/2+(Math.PI/2)*t;
 
-   if(side===1){
-    angle=Math.PI/2-(Math.PI/2)*t;
-   }else{
-    angle=-Math.PI/2+(Math.PI/2)*t;
-   }
-
-   const centerU=cornerU;
-   const centerZ=side*(D/2-R);
-
-   const u=centerU+(R*Math.cos(angle))/totalPathLength;
-
+   const u=endU+(R*Math.cos(angle))/totalPathLength;
    const z=centerZ+R*Math.sin(angle);
 
-   points.push(
-    edgePoint(u,z,side)
-   );
+   points.push(edgePoint(u,z,side));
   }
 
   const curve=new THREE.CatmullRomCurve3(
@@ -1188,111 +1222,67 @@ function makeEdgeTrim(theta){
    "centripetal"
   );
 
-  curve.curveType="centripetal";
-
-  group.add(
-   makeTube(
-    curve,
-    GLOW_RADIUS,
-    lightGlowMat,
-    SEGMENTS+ARC_STEPS
-   )
-  );
-
-  group.add(
-   makeTube(
-    curve,
-    CORE_RADIUS,
-    lightStripMat,
-    SEGMENTS+ARC_STEPS
-   )
-  );
-
-  // Rounded lower termination.
-  // No lower horizontal light strip.
-  const bottomPoint=edgePoint(
-   0,
-   side*D/2,
-   side
-  );
-
-  const bottomGlow=new THREE.Mesh(
-   new THREE.SphereGeometry(
-    GLOW_RADIUS,
-    16,
-    12
-   ),
-   lightGlowMat
-  );
-
-  const bottomCore=new THREE.Mesh(
-   new THREE.SphereGeometry(
-    CORE_RADIUS,
-    16,
-    12
-   ),
-   lightStripMat
-  );
-
-  bottomGlow.position.copy(bottomPoint);
-  bottomCore.position.copy(bottomPoint);
-
-  group.add(bottomGlow);
-  group.add(bottomCore);
+  addLight(curve,SEGMENTS+ARC_STEPS*2);
  }
 
  // ----------------------------------------------------------
- // 2. ONE TOP TRANSVERSE LIGHT
- // Rounded corners connect both side tubes to this tube.
+ // 2. LOWER TRANSVERSE STRIP
  // ----------------------------------------------------------
 
- const topPoint=pathAt(1,theta);
+ const lowerPoint=pathAt(0,theta);
 
- const topNX=-topPoint.ty;
- const topNY=topPoint.tx;
+ const lowerNX=-lowerPoint.ty;
+ const lowerNY=lowerPoint.tx;
 
- const topStart=new THREE.Vector3(
-  topPoint.x+topNX*TUBE_OFFSET,
-  topPoint.y+topNY*TUBE_OFFSET,
+ const lowerStart=new THREE.Vector3(
+  lowerPoint.x+lowerNX*TUBE_OFFSET,
+  lowerPoint.y+lowerNY*TUBE_OFFSET,
   -(D/2-R+TUBE_OFFSET)
  );
 
- const topFinish=new THREE.Vector3(
-  topPoint.x+topNX*TUBE_OFFSET,
-  topPoint.y+topNY*TUBE_OFFSET,
+ const lowerFinish=new THREE.Vector3(
+  lowerPoint.x+lowerNX*TUBE_OFFSET,
+  lowerPoint.y+lowerNY*TUBE_OFFSET,
   D/2-R+TUBE_OFFSET
  );
 
- const topCurve=new THREE.LineCurve3(
-  topStart,
-  topFinish
+ const lowerCurve=new THREE.LineCurve3(
+  lowerStart,
+  lowerFinish
  );
 
- group.add(
-  makeTube(
-   topCurve,
-   GLOW_RADIUS,
-   lightGlowMat,
-   96
-  )
+ addLight(lowerCurve,96);
+
+ // ----------------------------------------------------------
+ // 3. UPPER TRANSVERSE STRIP
+ // ----------------------------------------------------------
+
+ const upperPoint=pathAt(1,theta);
+
+ const upperNX=-upperPoint.ty;
+ const upperNY=upperPoint.tx;
+
+ const upperStart=new THREE.Vector3(
+  upperPoint.x+upperNX*TUBE_OFFSET,
+  upperPoint.y+upperNY*TUBE_OFFSET,
+  -(D/2-R+TUBE_OFFSET)
  );
 
- group.add(
-  makeTube(
-   topCurve,
-   CORE_RADIUS,
-   lightStripMat,
-   96
-  )
+ const upperFinish=new THREE.Vector3(
+  upperPoint.x+upperNX*TUBE_OFFSET,
+  upperPoint.y+upperNY*TUBE_OFFSET,
+  D/2-R+TUBE_OFFSET
  );
 
- // IMPORTANT:
- // No transverse light is created at u=0.
- // The lower horizontal light strip is removed.
+ const upperCurve=new THREE.LineCurve3(
+  upperStart,
+  upperFinish
+ );
+
+ addLight(upperCurve,96);
 
  return group;
 }
-
 function update(){
 
  const theta=foldDeg*Math.PI/180;
