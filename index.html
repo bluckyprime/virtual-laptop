@@ -142,7 +142,35 @@ controls.target.set(0,55,0);
 controls.minDistance=220;
 controls.maxDistance=900;
 
-scene.add(new THREE.HemisphereLight(0xb9dcff,0x182337,2.1));
+scene.add(new THREE.HemisphereLight(
+  0xdce8f4,
+  0x8f9ba8,
+  2.1
+));
+
+// Soft neutral fill light for the laptop underside.
+// It reveals the silver aluminum bottom without
+// changing the fold geometry or display materials.
+const underbodyFillLight = new THREE.DirectionalLight(
+  0xe7edf5,
+  2.4
+);
+
+underbodyFillLight.position.set(0, -260, 130);
+underbodyFillLight.target.position.set(0, 0, 0);
+
+scene.add(underbodyFillLight);
+scene.add(underbodyFillLight.target);
+
+// A softer secondary bounce light.
+const underbodyBounceLight = new THREE.PointLight(
+  0xcbd8e6,
+  180,
+  650
+);
+
+underbodyBounceLight.position.set(0, -180, -100);
+scene.add(underbodyBounceLight);
 
 const key=new THREE.DirectionalLight(0xffffff,3.2);
 key.position.set(180,300,260);
@@ -469,11 +497,15 @@ function createBaseBody(){
  bottomTrimGeometry.computeVertexNormals();
 
  const bottomTrimMaterial = new THREE.MeshStandardMaterial({
-  color: 0x8794A1,
-  metalness: 0.72,
-  roughness: 0.36,
+  // Light titanium silver underside trim.
+  color: 0xC5CED7,
+
+  // Satin aluminum response.
+  metalness: 0.38,
+  roughness: 0.46,
+
   envMap: bodyEnvironmentMap,
-  envMapIntensity: 1.10
+  envMapIntensity: 0.75
  });
 
  const bottomTrimMesh = new THREE.Mesh(
