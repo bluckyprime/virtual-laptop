@@ -1,7 +1,7 @@
 {
   "project": "BLUCKY Virtual Laptop",
   "inspectionVersion": "V1",
-  "inspectedAt": "2026-12-11T09:22:09.525Z",
+  "inspectedAt": "2026-12-16T11:27:20.656Z",
   "website": "https://bluckyprime.github.io/virtual-laptop/",
   "browser": {
     "name": "Chromium",
@@ -40,7 +40,7 @@
       "requestedAngle": 90,
       "displayedAngle": "135°",
       "controlWorked": false,
-      "controlError": "locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for locator('#laptopBtn')\n    - locator resolved to <button id=\"laptopBtn\">LAPTOP 90°</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n",
+      "controlError": "locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for locator('#laptopBtn')\n    - locator resolved to <button id=\"laptopBtn\">LAPTOP 90°</button>\n",
       "screenshot": "laptop.png"
     },
     {
@@ -48,7 +48,7 @@
       "requestedAngle": 180,
       "displayedAngle": "135°",
       "controlWorked": false,
-      "controlError": "locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for locator('#closedBtn')\n    - locator resolved to <button id=\"closedBtn\">CLOSED</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n",
+      "controlError": "locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for locator('#closedBtn')\n    - locator resolved to <button id=\"closedBtn\">CLOSED</button>\n",
       "screenshot": "closed.png"
     }
   ],
