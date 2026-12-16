@@ -429,14 +429,14 @@ function createBaseBody(){
  bodyGeometry.computeVertexNormals();
 
  const bodyMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0xB8D0E8,
-  metalness: 0.88,
-  roughness: 0.20,
-  clearcoat: 0.95,
-  clearcoatRoughness: 0.12,
+  color: 0xDCEEFF,
+  metalness: 0.86,
+  roughness: 0.19,
+  clearcoat: 0.96,
+  clearcoatRoughness: 0.11,
   envMap: bodyEnvironmentMap,
-  envMapIntensity: 1.40,
-  reflectivity: 0.95,
+  envMapIntensity: 1.45,
+  reflectivity: 0.96,
   side: THREE.DoubleSide
  });
 
@@ -473,13 +473,14 @@ function createBaseBody(){
  panelGeometry.computeVertexNormals();
 
  const panelMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0xAEBAC6,
-  metalness: 0.52,
-  roughness: 0.43,
-  clearcoat: 0.48,
-  clearcoatRoughness: 0.34,
+  color: 0xDCEEFF,
+  metalness: 0.86,
+  roughness: 0.19,
+  clearcoat: 0.96,
+  clearcoatRoughness: 0.11,
   envMap: bodyEnvironmentMap,
-  envMapIntensity: 0.9,
+  envMapIntensity: 1.45,
+  reflectivity: 0.96,
   side: THREE.DoubleSide
  });
 
