@@ -378,178 +378,398 @@ scene.add(laptopGroup);
 const BASE_THICKNESS=4.5;
 const BASE_CORNER_RADIUS=6;
 
+
 function createBaseBody(){
 
- const shape = new THREE.Shape();
+ const BASE_THICKNESS = 4.5;
+ const BASE_CORNER_RADIUS = 8;
 
  const x0 = -H;
  const x1 = 0;
-
  const z0 = -D/2;
  const z1 = D/2;
+ const r = BASE_CORNER_RADIUS;
 
- const r = 6.0;
+ // Titanium Silver chassis geometry.
+ function roundedRectShape(ax,bx,az,bz,rad){
 
- shape.moveTo(x0+r, z0);
+  const s = new THREE.Shape();
 
- shape.lineTo(x1-r, z0);
- shape.quadraticCurveTo(x1, z0, x1, z0+r);
+  s.moveTo(ax+rad,az);
+  s.lineTo(bx-rad,az);
+  s.quadraticCurveTo(bx,az,bx,az+rad);
 
- shape.lineTo(x1, z1-r);
- shape.quadraticCurveTo(x1, z1, x1-r, z1);
+  s.lineTo(bx,bz-rad);
+  s.quadraticCurveTo(bx,bz,bx-rad,bz);
 
- shape.lineTo(x0+r, z1);
- shape.quadraticCurveTo(x0, z1, x0, z1-r);
+  s.lineTo(ax+rad,bz);
+  s.quadraticCurveTo(ax,bz,ax,bz-rad);
 
- shape.lineTo(x0, z0+r);
- shape.quadraticCurveTo(x0, z0, x0+r, z0);
+  s.lineTo(ax,az+rad);
+  s.quadraticCurveTo(ax,az,ax+rad,az);
 
- const geometry = new THREE.ExtrudeGeometry(shape, {
+  return s;
+ }
 
-  depth: BASE_THICKNESS,
+ // ----------------------------------------------------------
+ // MAIN UNIBODY
+ // ----------------------------------------------------------
 
-  bevelEnabled: true,
+ const bodyShape = roundedRectShape(
+  x0,x1,z0,z1,r
+ );
 
-  bevelSegments: 5,
+ const bodyGeometry = new THREE.ExtrudeGeometry(
+  bodyShape,
+  {
+   depth: BASE_THICKNESS,
+   bevelEnabled: true,
+   bevelSegments: 6,
+   bevelSize: 0.32,
+   bevelThickness: 0.24,
+   steps: 1,
+   curveSegments: 32
+  }
+ );
 
-  bevelSize: 0.25,
-
-  bevelThickness: 0.20,
-
-  steps: 1,
-
-  curveSegments: 28
-
- });
-
- geometry.rotateX(Math.PI/2);
- geometry.computeVertexNormals();
+ bodyGeometry.rotateX(Math.PI/2);
+ bodyGeometry.computeVertexNormals();
 
  const bodyMaterial = new THREE.MeshPhysicalMaterial({
-
-  // Titanium Silver — neutral light metallic grey.
-  color: 0xC3CBD3,
-
-  // Balanced metal response.
-  metalness: 0.78,
-  roughness: 0.32,
-
-  // Soft premium clearcoat.
-  clearcoat: 0.55,
-  clearcoatRoughness: 0.24,
-
-  // Actual studio environment reflections.
+  color: 0xC5CED7,
+  metalness: 0.66,
+  roughness: 0.38,
+  clearcoat: 0.72,
+  clearcoatRoughness: 0.28,
   envMap: bodyEnvironmentMap,
-  envMapIntensity: 1.35,
-
-  reflectivity: 0.9,
-
-  side: THREE.FrontSide
-
+  envMapIntensity: 1.25,
+  reflectivity: 0.88,
+  side: THREE.DoubleSide
  });
 
  const body = new THREE.Mesh(
-  geometry,
+  bodyGeometry,
   bodyMaterial
  );
 
  body.position.y = -0.8;
+ body.castShadow = true;
+ body.receiveShadow = true;
 
- // Gemini's subtle underside trim.
- const bottomTrimShape = new THREE.Shape();
+ // ----------------------------------------------------------
+ // UNDERSIDE SERVICE PANEL
+ // ----------------------------------------------------------
 
- const inset = 2.6;
+ const panelShape = roundedRectShape(
+  -157,-35,-91,91,7
+ );
 
- const tx0 = x0 + inset;
- const tx1 = x1 - inset;
- const tz0 = z0 + inset;
- const tz1 = z1 - inset;
-
- const tr = Math.max(2.0, r - inset * 0.5);
-
- bottomTrimShape.moveTo(tx0+tr, tz0);
- bottomTrimShape.lineTo(tx1-tr, tz0);
- bottomTrimShape.quadraticCurveTo(tx1, tz0, tx1, tz0+tr);
-
- bottomTrimShape.lineTo(tx1, tz1-tr);
- bottomTrimShape.quadraticCurveTo(tx1, tz1, tx1-tr, tz1);
-
- bottomTrimShape.lineTo(tx0+tr, tz1);
- bottomTrimShape.quadraticCurveTo(tx0, tz1, tx0, tz1-tr);
-
- bottomTrimShape.lineTo(tx0, tz0+tr);
- bottomTrimShape.quadraticCurveTo(tx0, tz0, tx0+tr, tz0);
-
- const bottomTrimGeometry = new THREE.ExtrudeGeometry(
-  bottomTrimShape,
+ const panelGeometry = new THREE.ExtrudeGeometry(
+  panelShape,
   {
-   depth: 0.35,
+   depth: 0.22,
    bevelEnabled: true,
    bevelSegments: 3,
-   bevelSize: 0.08,
+   bevelSize: 0.10,
    bevelThickness: 0.08,
-   steps: 1,
    curveSegments: 24
   }
  );
 
- bottomTrimGeometry.rotateX(Math.PI/2);
- bottomTrimGeometry.computeVertexNormals();
+ panelGeometry.rotateX(Math.PI/2);
+ panelGeometry.computeVertexNormals();
 
- const bottomTrimMaterial = new THREE.MeshStandardMaterial({
-  // Light titanium silver underside trim.
-  color: 0xC5CED7,
-
-  // Satin aluminum response.
-  metalness: 0.38,
-  roughness: 0.46,
-
+ const panelMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0xAEBAC6,
+  metalness: 0.52,
+  roughness: 0.43,
+  clearcoat: 0.48,
+  clearcoatRoughness: 0.34,
   envMap: bodyEnvironmentMap,
-  envMapIntensity: 0.75
+  envMapIntensity: 0.9,
+  side: THREE.DoubleSide
  });
 
- const bottomTrimMesh = new THREE.Mesh(
-  bottomTrimGeometry,
-  bottomTrimMaterial
+ const servicePanel = new THREE.Mesh(
+  panelGeometry,
+  panelMaterial
  );
 
- bottomTrimMesh.position.y = -(BASE_THICKNESS + 0.16);
- bottomTrimMesh.receiveShadow = true;
+ servicePanel.position.y = -(BASE_THICKNESS + 0.07);
+ body.add(servicePanel);
 
- body.add(bottomTrimMesh);
+ // ----------------------------------------------------------
+ // BRAND PLATE
+ // ----------------------------------------------------------
 
- // Four rubber feet with metallic collars.
- const rubberFootMaterial =
-  new THREE.MeshStandardMaterial({
-   color: 0x141619,
-   metalness: 0.0,
-   roughness: 0.9
-  });
+ const logoCanvas = document.createElement("canvas");
+ logoCanvas.width = 768;
+ logoCanvas.height = 192;
 
- const rubberFootCollarMaterial =
-  new THREE.MeshStandardMaterial({
-   color: 0x1d293a,
-   metalness: 0.55,
-   roughness: 0.42
-  });
+ const logoCtx = logoCanvas.getContext("2d");
 
- const rubberFootGeometry =
-  new THREE.CylinderGeometry(
-   5.0, 5.2, 1.2, 24
+ logoCtx.fillStyle = "#0D1E31";
+ logoCtx.fillRect(0,0,768,192);
+
+ logoCtx.strokeStyle = "#64BEFF";
+ logoCtx.lineWidth = 4;
+ logoCtx.strokeRect(8,8,752,176);
+
+ logoCtx.textAlign = "center";
+ logoCtx.fillStyle = "#E5F2FF";
+ logoCtx.font = "bold 58px Arial";
+ logoCtx.fillText("BLUCKY PRIME",384,91);
+
+ logoCtx.fillStyle = "#83BFEF";
+ logoCtx.font = "22px Arial";
+ logoCtx.fillText("FOLDABLE OLED CONCEPT",384,139);
+
+ const logoTexture = new THREE.CanvasTexture(logoCanvas);
+ logoTexture.colorSpace = THREE.SRGBColorSpace;
+
+ const logoMaterial = new THREE.MeshBasicMaterial({
+  map: logoTexture,
+  side: THREE.DoubleSide
+ });
+
+ const logoPlate = new THREE.Mesh(
+  new THREE.PlaneGeometry(78,19.5),
+  logoMaterial
+ );
+
+ logoPlate.rotation.x = Math.PI/2;
+ logoPlate.position.set(
+  -96,
+  -(BASE_THICKNESS + 0.34),
+  0
+ );
+
+ body.add(logoPlate);
+
+ // ----------------------------------------------------------
+ // PRECISION SCREWS
+ // ----------------------------------------------------------
+
+ const screwMaterial = new THREE.MeshStandardMaterial({
+  color: 0x657585,
+  metalness: 0.82,
+  roughness: 0.32,
+  envMap: bodyEnvironmentMap,
+  envMapIntensity: 0.9
+ });
+
+ const screwGeometry = new THREE.CylinderGeometry(
+  1.15,1.15,0.24,20
+ );
+
+ const screwSlotMaterial = new THREE.MeshBasicMaterial({
+  color: 0x253545
+ });
+
+ for(const sx of [-150,-42]){
+  for(const sz of [-83,83]){
+
+   const screw = new THREE.Mesh(
+    screwGeometry,
+    screwMaterial
+   );
+
+   screw.position.set(
+    sx,
+    -(BASE_THICKNESS + 0.19),
+    sz
+   );
+
+   body.add(screw);
+
+   const slot = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2,0.08,0.28),
+    screwSlotMaterial
+   );
+
+   slot.position.set(
+    sx,
+    -(BASE_THICKNESS + 0.33),
+    sz
+   );
+
+   body.add(slot);
+  }
+ }
+
+ // ----------------------------------------------------------
+ // UNDERSIDE VENTILATION
+ // ----------------------------------------------------------
+
+ const ventMaterial = new THREE.MeshStandardMaterial({
+  color: 0x465565,
+  metalness: 0.48,
+  roughness: 0.58
+ });
+
+ const ventGeometry = new THREE.BoxGeometry(
+  1.5,0.18,6.5
+ );
+
+ for(const vx of [-165,-25]){
+  for(let i=0;i<11;i++){
+
+   const vent = new THREE.Mesh(
+    ventGeometry,
+    ventMaterial
+   );
+
+   vent.position.set(
+    vx,
+    -(BASE_THICKNESS + 0.08),
+    -45+i*9
+   );
+
+   body.add(vent);
+  }
+ }
+
+ // ----------------------------------------------------------
+ // SPEAKER GRILLES
+ // ----------------------------------------------------------
+
+ const speakerMaterial = new THREE.MeshStandardMaterial({
+  color: 0x283746,
+  metalness: 0.25,
+  roughness: 0.82
+ });
+
+ const speakerGeometry = new THREE.CylinderGeometry(
+  0.68,0.68,0.7,12
+ );
+
+ for(const side of [-1,1]){
+  for(let i=0;i<24;i++){
+
+   const hole = new THREE.Mesh(
+    speakerGeometry,
+    speakerMaterial
+   );
+
+   hole.rotation.x = Math.PI/2;
+
+   hole.position.set(
+    -169+i*5.9,
+    -2.45,
+    side*(D/2+0.08)
+   );
+
+   body.add(hole);
+  }
+ }
+
+ // ----------------------------------------------------------
+ // SIDE PORTS
+ // ----------------------------------------------------------
+
+ const portMaterial = new THREE.MeshStandardMaterial({
+  color: 0x111c29,
+  metalness: 0.35,
+  roughness: 0.62
+ });
+
+ const portInnerMaterial = new THREE.MeshBasicMaterial({
+  color: 0x4bbcff
+ });
+
+ const portGeometry = new THREE.BoxGeometry(
+  11,2.5,0.9
+ );
+
+ const portInnerGeometry = new THREE.BoxGeometry(
+  4.2,0.35,0.35
+ );
+
+ for(const side of [-1,1]){
+  for(const px of [-125,-90]){
+
+   const port = new THREE.Mesh(
+    portGeometry,
+    portMaterial
+   );
+
+   port.position.set(
+    px,-2.5,side*(D/2+0.08)
+   );
+
+   body.add(port);
+
+   const inner = new THREE.Mesh(
+    portInnerGeometry,
+    portInnerMaterial
+   );
+
+   inner.position.set(
+    px,-2.5,side*(D/2+0.55)
+   );
+
+   body.add(inner);
+  }
+ }
+
+ // ----------------------------------------------------------
+ // MACHINED EDGE DETAILS
+ // ----------------------------------------------------------
+
+ const seamMaterial = new THREE.MeshStandardMaterial({
+  color: 0x8493A2,
+  metalness: 0.78,
+  roughness: 0.30,
+  envMap: bodyEnvironmentMap,
+  envMapIntensity: 1.0
+ });
+
+ for(const side of [-1,1]){
+
+  const seam = new THREE.Mesh(
+   new THREE.BoxGeometry(W-16,0.22,0.55),
+   seamMaterial
   );
 
- const rubberFootCollarGeometry =
-  new THREE.CylinderGeometry(
-   5.45, 5.45, 0.22, 24
+  seam.position.set(
+   -H/2,-4.05,side*(D/2-0.12)
   );
 
- for (const x of [-H + 18.0, -18.0]) {
+  body.add(seam);
+ }
 
-  for (const z of [-D/2 + 18.0, D/2 - 18.0]) {
+ // ----------------------------------------------------------
+ // RUBBER FEET + METALLIC COLLARS
+ // ----------------------------------------------------------
+
+ const rubberFootMaterial = new THREE.MeshStandardMaterial({
+  color: 0x141619,
+  metalness: 0.0,
+  roughness: 0.92
+ });
+
+ const rubberFootCollarMaterial = new THREE.MeshStandardMaterial({
+  color: 0x657587,
+  metalness: 0.72,
+  roughness: 0.34,
+  envMap: bodyEnvironmentMap,
+  envMapIntensity: 0.8
+ });
+
+ const rubberFootGeometry = new THREE.CylinderGeometry(
+  5.0,5.2,1.2,28
+ );
+
+ const rubberFootCollarGeometry = new THREE.CylinderGeometry(
+  5.55,5.55,0.25,28
+ );
+
+ for(const fx of [-H+18,-18]){
+  for(const fz of [-D/2+18,D/2-18]){
 
    const footGroup = new THREE.Group();
 
-   footGroup.position.set(x, -4.7, z);
+   footGroup.position.set(fx,-4.7,fz);
 
    const collar = new THREE.Mesh(
     rubberFootCollarGeometry,
@@ -568,13 +788,9 @@ function createBaseBody(){
    foot.receiveShadow = true;
 
    footGroup.add(foot);
-
    body.add(footGroup);
   }
  }
-
- body.castShadow = true;
- body.receiveShadow = true;
 
  laptopGroup.add(body);
 
