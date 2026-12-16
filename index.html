@@ -323,20 +323,25 @@ const accentMat=new THREE.MeshStandardMaterial({
  envMapIntensity:1.20
 });
 
+// Pure white LED core.
 const lightStripMat=new THREE.MeshStandardMaterial({
- color:0x62caff,
- emissive:0x087dff,
- emissiveIntensity:2.6,
- metalness:.35,
- roughness:.2
+ color:0xffffff,
+ emissive:0xffffff,
+ emissiveIntensity:3.2,
+ metalness:0,
+ roughness:.22,
+ side:THREE.DoubleSide
 });
 
+// Soft white light halo.
 const lightGlowMat=new THREE.MeshBasicMaterial({
- color:0x168cff,
+ color:0xffffff,
  transparent:true,
- opacity:.22,
+ opacity:.20,
  depthWrite:false,
- side:THREE.DoubleSide
+ side:THREE.DoubleSide,
+ blending:THREE.AdditiveBlending,
+ toneMapped:false
 });
 
 // Display dimensions in millimetres.
@@ -782,9 +787,55 @@ let backing=null;
 let frame=null;
 let webcam=null;
 
+let backImageMesh=null;
+let backImageTexture=null;
+
+const backImageMaterial = new THREE.MeshBasicMaterial({
+ color:0xffffff,
+ transparent:true,
+ opacity:1,
+ alphaTest:0.001,
+ side:THREE.BackSide,
+ depthWrite:false,
+ toneMapped:false
+});
+
 let activeCurve=null;
 let activeCurveLength=0;
 let activeTheta=0;
+
+// Load an optional transparent PNG for the exterior
+// backside of the continuous foldable display.
+const backImageLoader = new THREE.TextureLoader();
+
+const BACK_IMAGE_URL =
+ new URL("./assets/display-back.png",document.baseURI).href
+ + "?v=" + Date.now();
+
+backImageLoader.load(
+ BACK_IMAGE_URL,
+ texture=>{
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=Math.min(
+   8,
+   renderer.capabilities.getMaxAnisotropy()
+  );
+
+  backImageTexture=texture;
+  backImageMaterial.map=texture;
+  backImageMaterial.needsUpdate=true;
+
+  // Rebuild the surface after the image is ready.
+  update();
+ },
+ undefined,
+ error=>{
+  console.info(
+   "Optional display-back.png could not be loaded.",
+   error
+  );
+ }
+);
 
 // Create a waterdrop-like fold profile.
 // Unlike a simple circular arc, the end position is
@@ -1025,9 +1076,103 @@ function dispose(obj){
 
 function makeEdgeTrim(theta){
 
- // Intentionally empty.
- // No antenna-like rails, glowing tubes or external bars.
- return new THREE.Group();
+ const group = new THREE.Group();
+
+ const totalPathLength =
+  H + activeCurveLength + H;
+
+ // Keep the LED ends away from rounded display corners.
+ const cornerMargin = 8;
+
+ const uStart = cornerMargin/totalPathLength;
+ const uEnd = 1-uStart;
+
+ const SEGMENTS = Math.max(STEPS,320);
+
+ function makeRibbon(sign,width,offset,material){
+
+  const positions = [];
+  const indices = [];
+
+  const centerZ =
+   sign*(D/2-2.5);
+
+  const zA = centerZ-width/2;
+  const zB = centerZ+width/2;
+
+  for(let i=0;i<=SEGMENTS;i++){
+
+   const t=i/SEGMENTS;
+   const u=uStart+(uEnd-uStart)*t;
+
+   const p=pathAt(u,theta);
+
+   const nx=-p.ty;
+   const ny=p.tx;
+
+   positions.push(
+    p.x+nx*offset,
+    p.y+ny*offset,
+    zA
+   );
+
+   positions.push(
+    p.x+nx*offset,
+    p.y+ny*offset,
+    zB
+   );
+  }
+
+  for(let i=0;i<SEGMENTS;i++){
+
+   const a=i*2;
+   const b=a+1;
+   const c=a+2;
+   const d=a+3;
+
+   indices.push(a,b,c);
+   indices.push(b,d,c);
+  }
+
+  const geometry=new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+   "position",
+   new THREE.Float32BufferAttribute(positions,3)
+  );
+
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  return new THREE.Mesh(geometry,material);
+ }
+
+ // Two independent edge strips:
+ // left edge and right edge.
+ for(const sign of [-1,1]){
+
+  // Soft halo beneath the bright LED.
+  group.add(
+   makeRibbon(
+    sign,
+    3.2,
+    0.98,
+    lightGlowMat
+   )
+  );
+
+  // Thin white LED core.
+  group.add(
+   makeRibbon(
+    sign,
+    0.85,
+    1.08,
+    lightStripMat
+   )
+  );
+ }
+
+ return group;
 }
 
 
@@ -1037,12 +1182,14 @@ function update(){
  const theta=foldDeg*Math.PI/180;
  activeTheta=theta;
 
- // Disable decorative point lights when fully closed.
+ // Lights and side illumination switch off
+ // only when the display is fully closed.
  const isClosed = foldDeg >= 179.5;
+
  rim.visible = !isClosed;
  edgeLight.visible = !isClosed;
 
- // Rebuild the fold profile only once per update.
+ // Rebuild the fold profile.
  activeCurve=null;
  activeCurveLength=0;
 
@@ -1051,29 +1198,46 @@ function update(){
   activeCurveLength=activeCurve.getLength();
  }
 
+ // Dispose old surfaces and edge parts.
  dispose(display);
  dispose(backing);
+ dispose(backImageMesh);
+ dispose(frame);
 
- if(frame){
-  laptopGroup.remove(frame);
-  frame.traverse(o=>{
-   if(o.geometry)o.geometry.dispose();
-  });
- }
+ display=null;
+ backing=null;
+ backImageMesh=null;
+ frame=null;
 
- // One continuous OLED surface.
+ // Main continuous OLED surface.
  display=buildSurface(glassMat,.8);
  laptopGroup.add(display);
 
- // Minimal backing surface.
+ // Original metallic backing surface.
  backing=buildSurface(oledMat,-1.1);
  laptopGroup.add(backing);
 
+ // Optional transparent image on the BACK SIDE only.
+ if(backImageTexture){
 
- // Camera housing removed for a completely clean OLED edge.
-webcam = null;
+  backImageMesh=buildSurface(
+   backImageMaterial,
+   -1.25
+  );
 
+  laptopGroup.add(backImageMesh);
+ }
+
+ // Camera housing remains removed.
+ webcam=null;
+
+ // Rebuild both white edge lights.
  frame=makeEdgeTrim(theta);
+
+ // Fully closed = both strips OFF.
+ frame.visible=!isClosed;
+
+ laptopGroup.add(frame);
 
  document.getElementById("angleValue").textContent=
   Math.round(180-foldDeg)+"°";
