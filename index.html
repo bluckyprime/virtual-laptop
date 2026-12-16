@@ -894,15 +894,32 @@ function buildSurface(material,offset=0){
  const uv = [];
  const idx = [];
 
- // Higher resolution prevents rounded corners looking clipped.
+ // High resolution for smooth corner geometry.
  const SURFACE_STEPS = Math.max(STEPS,900);
  const WIDTH_STEPS = 64;
 
- // Match the 8 mm rounded corners of the laptop chassis.
+ // Match the laptop chassis corner radius.
  const DISPLAY_CORNER_RADIUS = 8;
 
  const totalPathLength =
   H + activeCurveLength + H;
+
+ // Correct quarter-circle corner profile.
+ // At the outer endpoint: inset = radius.
+ // At the straight edge: inset = zero.
+ function cornerInset(distance){
+
+  const R = DISPLAY_CORNER_RADIUS;
+
+  const d = Math.max(0,Math.min(R,distance));
+
+  return R - Math.sqrt(
+   Math.max(
+    0,
+    R*R - (R-d)*(R-d)
+   )
+  );
+ }
 
  for(let i=0;i<=SURFACE_STEPS;i++){
 
@@ -920,38 +937,22 @@ function buildSurface(material,offset=0){
 
   let edgeInset = 0;
 
-  // Smooth first pair of outer corners.
+  // First pair of outer corners.
   if(distanceFromStart < DISPLAY_CORNER_RADIUS){
 
-   const d = distanceFromStart;
-
-   const inset =
-    DISPLAY_CORNER_RADIUS -
-    Math.sqrt(
-     Math.max(
-      0,
-      DISPLAY_CORNER_RADIUS*DISPLAY_CORNER_RADIUS-d*d
-     )
-    );
-
-   edgeInset = Math.max(edgeInset,inset);
+   edgeInset = Math.max(
+    edgeInset,
+    cornerInset(distanceFromStart)
+   );
   }
 
-  // Smooth second pair of outer corners.
+  // Second pair of outer corners.
   if(distanceFromEnd < DISPLAY_CORNER_RADIUS){
 
-   const d = distanceFromEnd;
-
-   const inset =
-    DISPLAY_CORNER_RADIUS -
-    Math.sqrt(
-     Math.max(
-      0,
-      DISPLAY_CORNER_RADIUS*DISPLAY_CORNER_RADIUS-d*d
-     )
-    );
-
-   edgeInset = Math.max(edgeInset,inset);
+   edgeInset = Math.max(
+    edgeInset,
+    cornerInset(distanceFromEnd)
+   );
   }
 
   const halfWidth =
