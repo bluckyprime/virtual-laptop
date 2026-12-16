@@ -268,20 +268,7 @@ function createWallpaperTexture(){
   ctx.fill();
  }
 
- // Subtle central typography.
- ctx.textAlign="center";
-
- ctx.font="700 66px Arial";
- ctx.fillStyle="rgba(225,245,255,.90)";
- ctx.shadowBlur=24;
- ctx.shadowColor="#4bbaff";
- ctx.fillText("BLUCKY PRIME",800,485);
-
- ctx.shadowBlur=0;
-
- ctx.font="20px Arial";
- ctx.fillStyle="rgba(165,210,245,.75)";
- ctx.fillText("BEYOND THE ORDINARY",800,530);
+ // Clean wallpaper: no large branding text.
 
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
@@ -923,13 +910,14 @@ function pathAt(u,theta){
 }
 
 
+
 function buildSurface(material,offset=0){
 
  const pos = [];
  const uv = [];
  const idx = [];
 
- const WIDTH_STEPS = 24;
+ const WIDTH_STEPS = 32;
  const DISPLAY_CORNER_RADIUS = 8;
 
  const totalPathLength =
@@ -943,45 +931,50 @@ function buildSurface(material,offset=0){
   const nx = -p.ty;
   const ny = p.tx;
 
-  // Rounded outer corners at both ends of the OLED.
-  const distanceFromStart = u * totalPathLength;
-  const distanceFromEnd = (1-u) * totalPathLength;
+  const distanceFromStart =
+   u * totalPathLength;
+
+  const distanceFromEnd =
+   (1-u) * totalPathLength;
 
   let edgeInset = 0;
 
+  // Rounded corner at the first outer end.
   if(distanceFromStart < DISPLAY_CORNER_RADIUS){
 
-   const d = DISPLAY_CORNER_RADIUS-distanceFromStart;
+   const d = distanceFromStart;
 
-   edgeInset = Math.max(
-    edgeInset,
+   const inset =
     DISPLAY_CORNER_RADIUS -
     Math.sqrt(
      Math.max(
       0,
       DISPLAY_CORNER_RADIUS*DISPLAY_CORNER_RADIUS-d*d
      )
-    )
-   );
+    );
+
+   edgeInset = Math.max(edgeInset,inset);
   }
 
+  // Rounded corner at the second outer end.
   if(distanceFromEnd < DISPLAY_CORNER_RADIUS){
 
-   const d = DISPLAY_CORNER_RADIUS-distanceFromEnd;
+   const d = distanceFromEnd;
 
-   edgeInset = Math.max(
-    edgeInset,
+   const inset =
     DISPLAY_CORNER_RADIUS -
     Math.sqrt(
      Math.max(
       0,
       DISPLAY_CORNER_RADIUS*DISPLAY_CORNER_RADIUS-d*d
      )
-    )
-   );
+    );
+
+   edgeInset = Math.max(edgeInset,inset);
   }
 
-  const halfWidth = D/2-edgeInset;
+  const halfWidth =
+   D/2-edgeInset;
 
   for(let j=0;j<=WIDTH_STEPS;j++){
 
@@ -1031,6 +1024,7 @@ function buildSurface(material,offset=0){
 }
 
 
+
 function dispose(obj){
 
  if(!obj)return;
@@ -1045,37 +1039,14 @@ function dispose(obj){
 }
 
 
+
 function makeEdgeTrim(theta){
 
- const group = new THREE.Group();
-
- // Clean display ends only.
- // No long side rails, no glowing antenna-like tubes.
-
- for(const u of [0,1]){
-
-  const p = pathAt(u,theta);
-
-  const bar = new THREE.Mesh(
-   new THREE.BoxGeometry(1.15,1.15,D-12),
-   accentMat
-  );
-
-  bar.position.set(
-   p.x,
-   p.y,
-   0
-  );
-
-  bar.rotation.z = Math.atan2(p.ty,p.tx);
-
-  group.add(bar);
- }
-
- laptopGroup.add(group);
-
- return group;
+ // Intentionally empty.
+ // No antenna-like rails, glowing tubes or external bars.
+ return new THREE.Group();
 }
+
 
 
 function update(){
@@ -1116,108 +1087,8 @@ function update(){
  laptopGroup.add(backing);
 
 
- // Rebuild the refined integrated webcam.
- if (webcam) {
-
-  laptopGroup.remove(webcam);
-
-  webcam.traverse(o => {
-
-   if (o.geometry) {
-    o.geometry.dispose();
-   }
-
-   if (o.material) {
-
-    if (Array.isArray(o.material)) {
-     o.material.forEach(m => m.dispose());
-    } else {
-     o.material.dispose();
-    }
-   }
-  });
- }
-
- webcam = new THREE.Group();
-
- const totalDisplayPath = H + activeCurveLength + H;
-
- const webcamU = Math.max(
-  0.55,
-  Math.min(0.996, 1 - (3.2 / totalDisplayPath))
- );
-
- const webcamPath = pathAt(webcamU, theta);
-
- const webcamNormal = new THREE.Vector3(
-  -webcamPath.ty,
-  webcamPath.tx,
-  0
- ).normalize();
-
- webcam.position.set(
-  webcamPath.x + webcamNormal.x * 0.86,
-  webcamPath.y + webcamNormal.y * 0.86,
-  0
- );
-
- webcam.quaternion.setFromUnitVectors(
-  new THREE.Vector3(0, 1, 0),
-  webcamNormal
- );
-
- const webcamBezelMaterial =
-  new THREE.MeshStandardMaterial({
-   color: 0x1b2b40,
-   metalness: 0.72,
-   roughness: 0.32
-  });
-
- const webcamHousingMaterial =
-  new THREE.MeshStandardMaterial({
-   color: 0x090d14,
-   metalness: 0.55,
-   roughness: 0.38
-  });
-
- const webcamLensMaterial =
-  new THREE.MeshPhysicalMaterial({
-   color: 0x1a5ca8,
-   emissive: 0x0b2a52,
-   emissiveIntensity: 0.35,
-   metalness: 0.25,
-   roughness: 0.12,
-   clearcoat: 1.0,
-   clearcoatRoughness: 0.08
-  });
-
- const webcamBezel = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.38, 1.44, 0.14, 24),
-  webcamBezelMaterial
- );
-
- webcamBezel.position.y = 0.03;
- webcam.add(webcamBezel);
-
- const webcamHousing = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.08, 1.08, 0.22, 24),
-  webcamHousingMaterial
- );
-
- webcamHousing.position.y = 0.06;
- webcam.add(webcamHousing);
-
- const webcamLens = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.62, 0.62, 0.08, 24),
-  webcamLensMaterial
- );
-
- webcamLens.position.y = 0.16;
- webcam.add(webcamLens);
-
- webcam.visible = foldDeg < 179.5;
-
- laptopGroup.add(webcam);
+ // Camera housing removed for a completely clean OLED edge.
+webcam = null;
 
  frame=makeEdgeTrim(theta);
 
