@@ -279,15 +279,16 @@ function createWallpaperTexture(){
 
 const wallpaperTexture=createWallpaperTexture();
 
-const oledMat=new THREE.MeshPhysicalMaterial({
- color:0xAEB9C4,
- metalness:.72,
- roughness:.34,
- clearcoat:.48,
- clearcoatRoughness:.26,
- envMap:bodyEnvironmentMap,
- envMapIntensity:1.15,
- side:THREE.DoubleSide
+const oledMat = new THREE.MeshPhysicalMaterial({
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
 });
 
 const glassMat=new THREE.MeshPhysicalMaterial({
@@ -307,20 +308,28 @@ const glassMat=new THREE.MeshPhysicalMaterial({
  depthWrite:false
 });
 
-const frameMat=new THREE.MeshStandardMaterial({
- color:0x8997A5,
- metalness:.78,
- roughness:.30,
- envMap:bodyEnvironmentMap,
- envMapIntensity:1.25
+const frameMat = new THREE.MeshPhysicalMaterial({
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
 });
 
-const accentMat=new THREE.MeshStandardMaterial({
- color:0xC6D0DA,
- metalness:.80,
- roughness:.27,
- envMap:bodyEnvironmentMap,
- envMapIntensity:1.20
+const accentMat = new THREE.MeshPhysicalMaterial({
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
 });
 
 // Restored premium rounded TubeGeometry lighting.
@@ -429,16 +438,16 @@ function createBaseBody(){
  bodyGeometry.computeVertexNormals();
 
  const bodyMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0xC8C9C7,
-  metalness: 0.92,
-  roughness: 0.20,
-  clearcoat: 0.88,
-  clearcoatRoughness: 0.16,
-  envMap: bodyEnvironmentMap,
-  envMapIntensity: 1.35,
-  reflectivity: 0.95,
-  side: THREE.DoubleSide
- });
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
+});
 
  const body = new THREE.Mesh(
   bodyGeometry,
@@ -473,16 +482,16 @@ function createBaseBody(){
  panelGeometry.computeVertexNormals();
 
  const panelMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0xC8C9C7,
-  metalness: 0.92,
-  roughness: 0.20,
-  clearcoat: 0.88,
-  clearcoatRoughness: 0.16,
-  envMap: bodyEnvironmentMap,
-  envMapIntensity: 1.35,
-  reflectivity: 0.95,
-  side: THREE.DoubleSide
- });
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
+});
 
  const servicePanel = new THREE.Mesh(
   panelGeometry,
@@ -498,13 +507,17 @@ function createBaseBody(){
  // PRECISION SCREWS
  // ----------------------------------------------------------
 
- const screwMaterial = new THREE.MeshStandardMaterial({
-  color: 0x657585,
-  metalness: 0.82,
-  roughness: 0.32,
-  envMap: bodyEnvironmentMap,
-  envMapIntensity: 0.9
- });
+ const screwMaterial = new THREE.MeshPhysicalMaterial({
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
+});
 
  const screwGeometry = new THREE.CylinderGeometry(
   1.15,1.15,0.24,20
@@ -672,13 +685,17 @@ function createBaseBody(){
   roughness: 0.92
  });
 
- const rubberFootCollarMaterial = new THREE.MeshStandardMaterial({
-  color: 0x657587,
-  metalness: 0.72,
-  roughness: 0.34,
-  envMap: bodyEnvironmentMap,
-  envMapIntensity: 0.8
- });
+ const rubberFootCollarMaterial = new THREE.MeshPhysicalMaterial({
+ color: 0xE3E3E0,
+ metalness: 1.0,
+ roughness: 0.075,
+ clearcoat: 1.0,
+ clearcoatRoughness: 0.045,
+ envMap: bodyEnvironmentMap,
+ envMapIntensity: 2.0,
+ reflectivity: 1.0,
+ side: THREE.DoubleSide
+});
 
  const rubberFootGeometry = new THREE.CylinderGeometry(
   5.0,5.2,1.2,28
