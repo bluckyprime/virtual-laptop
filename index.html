@@ -498,53 +498,7 @@ function createBaseBody(){
  servicePanel.position.y = -(BASE_THICKNESS + 0.07);
  body.add(servicePanel);
 
- // ----------------------------------------------------------
- // BRAND PLATE
- // ----------------------------------------------------------
 
- const logoCanvas = document.createElement("canvas");
- logoCanvas.width = 768;
- logoCanvas.height = 192;
-
- const logoCtx = logoCanvas.getContext("2d");
-
- logoCtx.fillStyle = "#0D1E31";
- logoCtx.fillRect(0,0,768,192);
-
- logoCtx.strokeStyle = "#64BEFF";
- logoCtx.lineWidth = 4;
- logoCtx.strokeRect(8,8,752,176);
-
- logoCtx.textAlign = "center";
- logoCtx.fillStyle = "#E5F2FF";
- logoCtx.font = "bold 58px Arial";
- logoCtx.fillText("BLUCKY PRIME",384,91);
-
- logoCtx.fillStyle = "#83BFEF";
- logoCtx.font = "22px Arial";
- logoCtx.fillText("FOLDABLE OLED CONCEPT",384,139);
-
- const logoTexture = new THREE.CanvasTexture(logoCanvas);
- logoTexture.colorSpace = THREE.SRGBColorSpace;
-
- const logoMaterial = new THREE.MeshBasicMaterial({
-  map: logoTexture,
-  side: THREE.DoubleSide
- });
-
- const logoPlate = new THREE.Mesh(
-  new THREE.PlaneGeometry(78,19.5),
-  logoMaterial
- );
-
- logoPlate.rotation.x = Math.PI/2;
- logoPlate.position.set(
-  -96,
-  -(BASE_THICKNESS + 0.34),
-  0
- );
-
- body.add(logoPlate);
 
  // ----------------------------------------------------------
  // PRECISION SCREWS
@@ -968,60 +922,114 @@ function pathAt(u,theta){
  };
 }
 
+
 function buildSurface(material,offset=0){
 
- const pos=[];
- const uv=[];
- const idx=[];
+ const pos = [];
+ const uv = [];
+ const idx = [];
+
+ const WIDTH_STEPS = 24;
+ const DISPLAY_CORNER_RADIUS = 8;
+
+ const totalPathLength =
+  H + activeCurveLength + H;
 
  for(let i=0;i<=STEPS;i++){
 
-  const p=pathAt(i/STEPS,activeTheta);
+  const u = i/STEPS;
+  const p = pathAt(u,activeTheta);
 
-  // Surface normal in the fold plane.
-  const nx=-p.ty;
-  const ny=p.tx;
+  const nx = -p.ty;
+  const ny = p.tx;
 
-  for(let j=0;j<=1;j++){
+  // Rounded outer corners at both ends of the OLED.
+  const distanceFromStart = u * totalPathLength;
+  const distanceFromEnd = (1-u) * totalPathLength;
 
-   const z=(j-.5)*D;
+  let edgeInset = 0;
+
+  if(distanceFromStart < DISPLAY_CORNER_RADIUS){
+
+   const d = DISPLAY_CORNER_RADIUS-distanceFromStart;
+
+   edgeInset = Math.max(
+    edgeInset,
+    DISPLAY_CORNER_RADIUS -
+    Math.sqrt(
+     Math.max(
+      0,
+      DISPLAY_CORNER_RADIUS*DISPLAY_CORNER_RADIUS-d*d
+     )
+    )
+   );
+  }
+
+  if(distanceFromEnd < DISPLAY_CORNER_RADIUS){
+
+   const d = DISPLAY_CORNER_RADIUS-distanceFromEnd;
+
+   edgeInset = Math.max(
+    edgeInset,
+    DISPLAY_CORNER_RADIUS -
+    Math.sqrt(
+     Math.max(
+      0,
+      DISPLAY_CORNER_RADIUS*DISPLAY_CORNER_RADIUS-d*d
+     )
+    )
+   );
+  }
+
+  const halfWidth = D/2-edgeInset;
+
+  for(let j=0;j<=WIDTH_STEPS;j++){
+
+   const v = j/WIDTH_STEPS;
+   const z = (v*2-1)*halfWidth;
 
    pos.push(
-    p.x+nx*offset,
-    p.y+ny*offset,
+    p.x + nx*offset,
+    p.y + ny*offset,
     z
    );
 
-   uv.push(i/STEPS,j);
+   uv.push(u,v);
   }
  }
 
  for(let i=0;i<STEPS;i++){
-  const a=i*2;
-  const b=a+1;
-  const c=a+2;
-  const d=a+3;
 
-  idx.push(a,b,c,b,d,c);
+  for(let j=0;j<WIDTH_STEPS;j++){
+
+   const a = i*(WIDTH_STEPS+1)+j;
+   const b = a+1;
+   const c = a+(WIDTH_STEPS+1);
+   const d = c+1;
+
+   idx.push(a,b,c);
+   idx.push(b,d,c);
+  }
  }
 
- const g=new THREE.BufferGeometry();
+ const geometry = new THREE.BufferGeometry();
 
- g.setAttribute(
+ geometry.setAttribute(
   "position",
   new THREE.Float32BufferAttribute(pos,3)
  );
 
- g.setAttribute(
+ geometry.setAttribute(
   "uv",
   new THREE.Float32BufferAttribute(uv,2)
  );
 
- g.setIndex(idx);
- g.computeVertexNormals();
+ geometry.setIndex(idx);
+ geometry.computeVertexNormals();
 
- return new THREE.Mesh(g,material);
+ return new THREE.Mesh(geometry,material);
 }
+
 
 function dispose(obj){
 
@@ -1036,70 +1044,39 @@ function dispose(obj){
  if(obj.geometry)obj.geometry.dispose();
 }
 
+
 function makeEdgeTrim(theta){
 
- const group=new THREE.Group();
+ const group = new THREE.Group();
 
- // Two thin side rails following the complete folded edge.
- for(const side of [-1,1]){
+ // Clean display ends only.
+ // No long side rails, no glowing antenna-like tubes.
 
-  const points=[];
-
-  for(let i=0;i<=STEPS;i+=2){
-
-   const p=pathAt(i/STEPS,theta);
-
-   points.push(new THREE.Vector3(
-    p.x-p.ty*1.1,
-    p.y+p.tx*1.1,
-    side*(D/2+1.1)
-   ));
-  }
-
-  const curve=new THREE.CatmullRomCurve3(points);
-
-  const glowRail=new THREE.Mesh(
-   new THREE.TubeGeometry(
-    curve,Math.max(100,STEPS/2),1.45,8,false
-   ),
-   lightGlowMat
-  );
-
-  const rail=new THREE.Mesh(
-   new THREE.TubeGeometry(
-    curve,Math.max(100,STEPS/2),.48,8,false
-   ),
-   lightStripMat
-  );
-
-  const decorativeVisible = foldDeg < 179.5;
-
-  glowRail.visible = decorativeVisible;
-  rail.visible = decorativeVisible;
-
-  group.add(glowRail);
-  group.add(rail);
- }
-
- // End edges.
  for(const u of [0,1]){
 
-  const p=pathAt(u,theta);
+  const p = pathAt(u,theta);
 
-  const bar=new THREE.Mesh(
-   new THREE.BoxGeometry(1.8,1.8,D+2),
+  const bar = new THREE.Mesh(
+   new THREE.BoxGeometry(1.15,1.15,D-12),
    accentMat
   );
 
-  bar.position.set(p.x,p.y,0);
-  bar.rotation.z=Math.atan2(p.ty,p.tx);
+  bar.position.set(
+   p.x,
+   p.y,
+   0
+  );
+
+  bar.rotation.z = Math.atan2(p.ty,p.tx);
 
   group.add(bar);
  }
 
  laptopGroup.add(group);
+
  return group;
 }
+
 
 function update(){
 
