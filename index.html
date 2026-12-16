@@ -1079,27 +1079,98 @@ function makeEdgeTrim(theta){
 
  const group=new THREE.Group();
 
- const SEGMENTS=Math.max(160,STEPS);
+ const SEGMENTS=Math.max(220,STEPS);
+
+ const totalPathLength=
+  H+activeCurveLength+H;
+
+ const R=8.0;
+
+ // Rounded corners at the upper end only.
+ const cornerU=1-R/totalPathLength;
+
+ // Convert a surface coordinate into a 3D point.
+ function edgePoint(u,z,side){
+
+  const p=pathAt(u,theta);
+
+  const nx=-p.ty;
+  const ny=p.tx;
+
+  return new THREE.Vector3(
+   p.x+nx*TUBE_OFFSET,
+   p.y+ny*TUBE_OFFSET,
+   z+side*TUBE_OFFSET
+  );
+ }
+
+ // Create a premium rounded tube from a curve.
+ function makeTube(curve,radius,material,segments){
+
+  const mesh=new THREE.Mesh(
+   new THREE.TubeGeometry(
+    curve,
+    segments,
+    radius,
+    12,
+    false
+   ),
+   material
+  );
+
+  mesh.frustumCulled=false;
+
+  return mesh;
+ }
 
  // ----------------------------------------------------------
- // 1. TWO LONG SIDE TUBES
- // Follow the complete folded display edges.
+ // 1. TWO LONG SIDE LIGHTS
+ // Each side smoothly curves around its upper corner.
  // ----------------------------------------------------------
 
  for(const side of [-1,1]){
 
   const points=[];
 
+  // Straight longitudinal section.
   for(let i=0;i<=SEGMENTS;i++){
 
-   const p=pathAt(i/SEGMENTS,theta);
+   const u=cornerU*i/SEGMENTS;
 
    points.push(
-    new THREE.Vector3(
-     p.x-p.ty*1.1,
-     p.y+p.tx*1.1,
-     side*(D/2+1.1)
+    edgePoint(
+     u,
+     side*D/2,
+     side
     )
+   );
+  }
+
+  // Rounded upper corner.
+  // Quarter-circle transition into the top light.
+  const ARC_STEPS=32;
+
+  for(let i=1;i<=ARC_STEPS;i++){
+
+   const t=i/ARC_STEPS;
+
+   let angle;
+
+   if(side===1){
+    angle=Math.PI/2-(Math.PI/2)*t;
+   }else{
+    angle=-Math.PI/2+(Math.PI/2)*t;
+   }
+
+   const centerU=cornerU;
+   const centerZ=side*(D/2-R);
+
+   const u=centerU+(R*Math.cos(angle))/totalPathLength;
+
+   const z=centerZ+R*Math.sin(angle);
+
+   points.push(
+    edgePoint(u,z,side)
    );
   }
 
@@ -1109,96 +1180,107 @@ function makeEdgeTrim(theta){
    "centripetal"
   );
 
-  // Soft outer white glow.
-  const glowRail=new THREE.Mesh(
-   new THREE.TubeGeometry(
+  curve.curveType="centripetal";
+
+  group.add(
+   makeTube(
     curve,
-    Math.max(160,SEGMENTS),
-    1.45,
-    10,
-    false
+    GLOW_RADIUS,
+    lightGlowMat,
+    SEGMENTS+ARC_STEPS
+   )
+  );
+
+  group.add(
+   makeTube(
+    curve,
+    CORE_RADIUS,
+    lightStripMat,
+    SEGMENTS+ARC_STEPS
+   )
+  );
+
+  // Rounded lower termination.
+  // No lower horizontal light strip.
+  const bottomPoint=edgePoint(
+   0,
+   side*D/2,
+   side
+  );
+
+  const bottomGlow=new THREE.Mesh(
+   new THREE.SphereGeometry(
+    GLOW_RADIUS,
+    16,
+    12
    ),
    lightGlowMat
   );
 
-  // Fine bright white inner core.
-  const rail=new THREE.Mesh(
-   new THREE.TubeGeometry(
-    curve,
-    Math.max(160,SEGMENTS),
-    .48,
-    10,
-    false
+  const bottomCore=new THREE.Mesh(
+   new THREE.SphereGeometry(
+    CORE_RADIUS,
+    16,
+    12
    ),
    lightStripMat
   );
 
-  glowRail.frustumCulled=false;
-  rail.frustumCulled=false;
+  bottomGlow.position.copy(bottomPoint);
+  bottomCore.position.copy(bottomPoint);
 
-  group.add(glowRail);
-  group.add(rail);
+  group.add(bottomGlow);
+  group.add(bottomCore);
  }
 
  // ----------------------------------------------------------
- // 2. TWO TRANSVERSE END TUBES
- // One at each outer end of the display.
+ // 2. ONE TOP TRANSVERSE LIGHT
+ // Rounded corners connect both side tubes to this tube.
  // ----------------------------------------------------------
 
- for(const u of [0,1]){
+ const topPoint=pathAt(1,theta);
 
-  const p=pathAt(u,theta);
+ const topNX=-topPoint.ty;
+ const topNY=topPoint.tx;
 
-  const nx=-p.ty;
-  const ny=p.tx;
+ const topStart=new THREE.Vector3(
+  topPoint.x+topNX*TUBE_OFFSET,
+  topPoint.y+topNY*TUBE_OFFSET,
+  -(D/2-R+TUBE_OFFSET)
+ );
 
-  const start=new THREE.Vector3(
-   p.x+nx*1.1,
-   p.y+ny*1.1,
-   -D/2-1.1
-  );
+ const topFinish=new THREE.Vector3(
+  topPoint.x+topNX*TUBE_OFFSET,
+  topPoint.y+topNY*TUBE_OFFSET,
+  D/2-R+TUBE_OFFSET
+ );
 
-  const finish=new THREE.Vector3(
-   p.x+nx*1.1,
-   p.y+ny*1.1,
-   D/2+1.1
-  );
+ const topCurve=new THREE.LineCurve3(
+  topStart,
+  topFinish
+ );
 
-  const endCurve=new THREE.LineCurve3(
-   start,
-   finish
-  );
+ group.add(
+  makeTube(
+   topCurve,
+   GLOW_RADIUS,
+   lightGlowMat,
+   96
+  )
+ );
 
-  // Same historical soft glow.
-  const endGlow=new THREE.Mesh(
-   new THREE.TubeGeometry(
-    endCurve,
-    48,
-    1.45,
-    10,
-    false
-   ),
-   lightGlowMat
-  );
+ group.add(
+  makeTube(
+   topCurve,
+   CORE_RADIUS,
+   lightStripMat,
+   96
+  )
+ );
 
-  // Same white LED core.
-  const endCore=new THREE.Mesh(
-   new THREE.TubeGeometry(
-    endCurve,
-    48,
-    .48,
-    10,
-    false
-   ),
-   lightStripMat
-  );
-
-  endGlow.frustumCulled=false;
-  endCore.frustumCulled=false;
-
-  group.add(endGlow);
-  group.add(endCore);
- }
+ // IMPORTANT:
+ // No transverse light is created at u=0.
+ // The lower horizontal light strip is removed.
 
  return group;
 }
