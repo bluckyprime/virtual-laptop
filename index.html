@@ -209,6 +209,64 @@ button:active{background:#2879bd88}
  }
 }
 
+
+
+/* =========================================================
+   MATERIAL STUDIO — COPY SETTINGS
+   ========================================================= */
+
+.ms-copy-group{
+ margin-top:15px;
+ padding-top:13px;
+ border-top:1px solid #ffffff18;
+}
+
+.ms-copy-title{
+ color:#c6d8ec;
+ font-size:10px;
+ font-weight:800;
+ letter-spacing:.8px;
+ margin-bottom:8px;
+}
+
+#msCopyOutput{
+ display:block;
+ width:100%;
+ min-height:150px;
+ resize:vertical;
+ padding:11px;
+ border:1px solid #ffffff24;
+ border-radius:9px;
+ background:rgba(0,0,0,.32);
+ color:#a9d8ff;
+ font-family:monospace;
+ font-size:10px;
+ line-height:1.55;
+ white-space:pre;
+ overflow:auto;
+ outline:none;
+}
+
+#msCopySettings{
+ width:100%;
+ margin-top:8px;
+ padding:12px;
+ background:#15558a;
+ border:1px solid #65baff88;
+ color:#fff;
+ font-size:10px;
+ font-weight:900;
+ letter-spacing:1px;
+}
+
+#msCopyStatus{
+ margin-top:7px;
+ color:#80acd2;
+ font-size:9px;
+ line-height:1.5;
+}
+
+
 </style>
 </head>
 
@@ -328,7 +386,34 @@ button:active{background:#2879bd88}
   <button type="button" id="msSave">SAVE LOOK</button>
  </div>
 
- <div class="ms-status" id="msStatus">
+ 
+ <div class="ms-copy-group">
+
+  <div class="ms-copy-title">
+   SELECTED MATERIAL SETTINGS
+  </div>
+
+  <textarea
+   id="msCopyOutput"
+   readonly
+   spellcheck="false"
+   aria-label="Selected material settings JSON"
+  ></textarea>
+
+  <button
+   type="button"
+   id="msCopySettings"
+  >
+   COPY SETTINGS
+  </button>
+
+  <div id="msCopyStatus">
+   Your selected values will appear here automatically.
+  </div>
+
+ </div>
+
+<div class="ms-status" id="msStatus">
   Changes are applied live to the metallic exterior.
  </div>
 
@@ -1723,6 +1808,25 @@ function msRead(){
  };
 }
 
+
+function msUpdateCopyPreview(s){
+
+ const output=ms("msCopyOutput");
+
+ if(!output) return;
+
+ const settings={
+  color:s.color.toUpperCase(),
+  metalness:s.metal,
+  roughness:s.rough,
+  clearcoat:s.coat,
+  clearcoatRoughness:s.coatRough,
+  environmentReflection:s.env
+ };
+
+ output.value=JSON.stringify(settings,null,2);
+}
+
 function msDisplay(s){
  ms("msHex").textContent=s.color.toUpperCase();
  ms("msMetalValue").textContent=s.metal.toFixed(2);
@@ -1753,6 +1857,7 @@ function msApply(s){
  }
 
  msDisplay(s);
+ msUpdateCopyPreview(s);
 }
 
 function msApplyInputs(){
@@ -1834,6 +1939,56 @@ try{
 }catch(error){
  msApply(msDefaults);
 }
+
+
+
+
+// ============================================================
+// COPY CURRENT MATERIAL SETTINGS
+// ============================================================
+
+ms("msCopySettings").addEventListener("click",async()=>{
+
+ const output=ms("msCopyOutput");
+ const status=ms("msCopyStatus");
+ const text=output.value;
+
+ try{
+
+  if(navigator.clipboard && window.isSecureContext){
+
+   await navigator.clipboard.writeText(text);
+
+  }else{
+
+   output.focus();
+   output.select();
+   output.setSelectionRange(0,output.value.length);
+
+   const copied=document.execCommand("copy");
+
+   if(!copied){
+    throw new Error("Clipboard copy unavailable.");
+   }
+
+   output.setSelectionRange(0,0);
+  }
+
+  status.textContent=
+   "Copied! Material settings are now on your clipboard.";
+
+ }catch(error){
+
+  output.focus();
+  output.select();
+  output.setSelectionRange(0,output.value.length);
+
+  status.textContent=
+   "Automatic copy unavailable. Long-press the selected text and choose Copy.";
+
+ }
+
+});
 
 
 addEventListener("resize",()=>{
