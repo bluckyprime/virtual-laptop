@@ -940,7 +940,7 @@ function pathAt(u,theta){
 
 
 
-function buildSurface(material,offset=0,uStart=0,uEnd=1){
+function buildSurface(material,offset=0,uStart=0,uEnd=1,surfaceScale=1){
 
  const pos = [];
  const uv = [];
@@ -975,7 +975,9 @@ function buildSurface(material,offset=0,uStart=0,uEnd=1){
 
  for(let i=0;i<=SURFACE_STEPS;i++){
 
-  const u = uStart + (uEnd-uStart)*(i/SURFACE_STEPS);
+  const scaledUStart = uStart + (uEnd-uStart)*(1-surfaceScale)/2;
+  const scaledUEnd = uEnd - (uEnd-uStart)*(1-surfaceScale)/2;
+  const u = scaledUStart + (scaledUEnd-scaledUStart)*(i/SURFACE_STEPS);
   const p = pathAt(u,activeTheta);
 
   const nx = -p.ty;
@@ -1008,7 +1010,7 @@ function buildSurface(material,offset=0,uStart=0,uEnd=1){
   }
 
   const halfWidth =
-   D/2-edgeInset;
+   (D/2-edgeInset)*surfaceScale;
 
   for(let j=0;j<=WIDTH_STEPS;j++){
 
@@ -1021,7 +1023,7 @@ function buildSurface(material,offset=0,uStart=0,uEnd=1){
     z
    );
 
-   uv.push((u-uStart)/(uEnd-uStart),v);
+   uv.push((u-scaledUStart)/(scaledUEnd-scaledUStart),v);
   }
  }
 
@@ -1330,7 +1332,8 @@ function update(){
    backImageMaterial,
    -1.25,
    0.5,
-   1.0
+   1.0,
+   0.985
   );
 
   laptopGroup.add(backImageMesh);
