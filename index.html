@@ -654,32 +654,8 @@ function createBaseBody(){
  }
 
  // ----------------------------------------------------------
- // MACHINED EDGE DETAILS
- // ----------------------------------------------------------
+ // Side seam bars removed. Clean continuous chassis edge.
 
- const seamMaterial = new THREE.MeshStandardMaterial({
-  color: 0x8493A2,
-  metalness: 0.78,
-  roughness: 0.30,
-  envMap: bodyEnvironmentMap,
-  envMapIntensity: 1.0
- });
-
- for(const side of [-1,1]){
-
-  const seam = new THREE.Mesh(
-   new THREE.BoxGeometry(W-16,0.22,0.55),
-   seamMaterial
-  );
-
-  seam.position.set(
-   -H/2,-4.05,side*(D/2-0.12)
-  );
-
-  body.add(seam);
- }
-
- // ----------------------------------------------------------
  // RUBBER FEET + METALLIC COLLARS
  // ----------------------------------------------------------
 
@@ -911,21 +887,26 @@ function pathAt(u,theta){
 
 
 
+
 function buildSurface(material,offset=0){
 
  const pos = [];
  const uv = [];
  const idx = [];
 
- const WIDTH_STEPS = 32;
+ // Higher resolution prevents rounded corners looking clipped.
+ const SURFACE_STEPS = Math.max(STEPS,900);
+ const WIDTH_STEPS = 64;
+
+ // Match the 8 mm rounded corners of the laptop chassis.
  const DISPLAY_CORNER_RADIUS = 8;
 
  const totalPathLength =
   H + activeCurveLength + H;
 
- for(let i=0;i<=STEPS;i++){
+ for(let i=0;i<=SURFACE_STEPS;i++){
 
-  const u = i/STEPS;
+  const u = i/SURFACE_STEPS;
   const p = pathAt(u,activeTheta);
 
   const nx = -p.ty;
@@ -939,7 +920,7 @@ function buildSurface(material,offset=0){
 
   let edgeInset = 0;
 
-  // Rounded corner at the first outer end.
+  // Smooth first pair of outer corners.
   if(distanceFromStart < DISPLAY_CORNER_RADIUS){
 
    const d = distanceFromStart;
@@ -956,7 +937,7 @@ function buildSurface(material,offset=0){
    edgeInset = Math.max(edgeInset,inset);
   }
 
-  // Rounded corner at the second outer end.
+  // Smooth second pair of outer corners.
   if(distanceFromEnd < DISPLAY_CORNER_RADIUS){
 
    const d = distanceFromEnd;
@@ -991,7 +972,7 @@ function buildSurface(material,offset=0){
   }
  }
 
- for(let i=0;i<STEPS;i++){
+ for(let i=0;i<SURFACE_STEPS;i++){
 
   for(let j=0;j<WIDTH_STEPS;j++){
 
@@ -1022,6 +1003,7 @@ function buildSurface(material,offset=0){
 
  return new THREE.Mesh(geometry,material);
 }
+
 
 
 
