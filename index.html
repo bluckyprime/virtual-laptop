@@ -59,6 +59,156 @@ button:active{background:#2879bd88}
  #panel{left:10px;bottom:10px;width:calc(100vw - 20px)}
  #note{display:none}
 }
+
+/* =========================================================
+   BLUCKY MATERIAL STUDIO
+   ========================================================= */
+
+#materialToggle{
+ position:absolute;
+ top:76px;
+ right:16px;
+ z-index:30;
+ width:auto;
+ padding:12px 16px;
+ background:rgba(15,35,58,.94);
+ border:1px solid rgba(130,190,255,.45);
+ color:#eaf4ff;
+ border-radius:12px;
+ font-size:11px;
+ letter-spacing:1px;
+ font-weight:800;
+ box-shadow:0 8px 28px #0006;
+}
+
+#materialStudio{
+ position:absolute;
+ top:124px;
+ right:16px;
+ z-index:29;
+ width:min(310px,calc(100vw - 32px));
+ max-height:calc(100vh - 145px);
+ overflow-y:auto;
+ padding:16px;
+ border:1px solid rgba(125,185,255,.30);
+ border-radius:16px;
+ background:rgba(5,14,27,.94);
+ backdrop-filter:blur(18px);
+ box-shadow:0 18px 55px #0009;
+ display:none;
+ scrollbar-width:thin;
+}
+
+#materialStudio.open{
+ display:block;
+}
+
+.ms-heading{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ margin-bottom:5px;
+}
+
+.ms-title{
+ font-size:13px;
+ font-weight:900;
+ letter-spacing:1.4px;
+}
+
+.ms-sub{
+ color:#8da9c8;
+ font-size:10px;
+ line-height:1.5;
+ margin-bottom:15px;
+}
+
+.ms-group{
+ margin-top:15px;
+ padding-top:12px;
+ border-top:1px solid #ffffff18;
+}
+
+.ms-label{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ color:#c6d8ec;
+ font-size:10px;
+ margin-bottom:7px;
+}
+
+.ms-value{
+ color:#75c5ff;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
+
+.ms-range{
+ width:100%;
+ margin:0;
+ accent-color:#62baff;
+ height:20px;
+}
+
+#msColor{
+ width:100%;
+ height:39px;
+ border:1px solid #ffffff35;
+ border-radius:9px;
+ background:transparent;
+ padding:3px;
+}
+
+.ms-presets{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:6px;
+ margin-top:12px;
+}
+
+.ms-presets button{
+ padding:10px 3px;
+ font-size:9px;
+}
+
+.ms-actions{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:7px;
+ margin-top:13px;
+}
+
+.ms-actions button{
+ padding:11px 5px;
+}
+
+#msSave{
+ background:#1d5d91;
+ border-color:#65baff88;
+}
+
+.ms-status{
+ font-size:9px;
+ color:#7fa8cc;
+ margin-top:10px;
+ line-height:1.5;
+}
+
+@media(max-width:650px){
+ #materialToggle{
+  top:62px;
+  right:10px;
+  padding:10px 12px;
+ }
+ #materialStudio{
+  top:108px;
+  right:10px;
+  width:min(310px,calc(100vw - 20px));
+  max-height:calc(100dvh - 120px);
+ }
+}
+
 </style>
 </head>
 
@@ -92,6 +242,96 @@ button:active{background:#2879bd88}
   <button id="laptopBtn">LAPTOP 90°</button>
   <button id="closedBtn">CLOSED</button>
  </div>
+</div>
+
+
+<button id="materialToggle" type="button">
+ MATERIAL STUDIO
+</button>
+
+<div id="materialStudio">
+
+ <div class="ms-heading">
+  <div class="ms-title">MATERIAL STUDIO</div>
+  <span style="font-size:9px;color:#71c2ff">LIVE</span>
+ </div>
+
+ <div class="ms-sub">
+  Adjust the laptop's metallic exterior in real time.
+  Rotate the model while tuning the finish.
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label">
+   <span>METAL COLOUR</span>
+   <span id="msHex" class="ms-value">#C8C9C7</span>
+  </div>
+  <input id="msColor" type="color" value="#c8c9c7">
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label">
+   <span>METALNESS</span>
+   <span id="msMetalValue" class="ms-value">1.00</span>
+  </div>
+  <input class="ms-range" id="msMetal" type="range"
+   min="0" max="1" step="0.01" value="1">
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label">
+   <span>ROUGHNESS / MIRROR</span>
+   <span id="msRoughValue" class="ms-value">0.075</span>
+  </div>
+  <input class="ms-range" id="msRough" type="range"
+   min="0.025" max="0.8" step="0.005" value="0.075">
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label">
+   <span>CLEARCOAT</span>
+   <span id="msCoatValue" class="ms-value">1.00</span>
+  </div>
+  <input class="ms-range" id="msCoat" type="range"
+   min="0" max="1" step="0.01" value="1">
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label">
+   <span>COAT SMOOTHNESS</span>
+   <span id="msCoatRoughValue" class="ms-value">0.045</span>
+  </div>
+  <input class="ms-range" id="msCoatRough" type="range"
+   min="0.01" max="0.6" step="0.005" value="0.045">
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label">
+   <span>ENVIRONMENT REFLECTION</span>
+   <span id="msEnvValue" class="ms-value">2.00</span>
+  </div>
+  <input class="ms-range" id="msEnv" type="range"
+   min="0" max="4" step="0.05" value="2">
+ </div>
+
+ <div class="ms-group">
+  <div class="ms-label"><span>QUICK FINISHES</span></div>
+  <div class="ms-presets">
+   <button type="button" id="msMirror">MIRROR</button>
+   <button type="button" id="msBrush">BRUSHED</button>
+   <button type="button" id="msSatin">SATIN</button>
+  </div>
+ </div>
+
+ <div class="ms-actions">
+  <button type="button" id="msReset">RESET</button>
+  <button type="button" id="msSave">SAVE LOOK</button>
+ </div>
+
+ <div class="ms-status" id="msStatus">
+  Changes are applied live to the metallic exterior.
+ </div>
+
 </div>
 
 <div id="note">
@@ -332,6 +572,10 @@ const accentMat = new THREE.MeshPhysicalMaterial({
  side: THREE.DoubleSide
 });
 
+// Materials controlled by BLUCKY Material Studio.
+const exteriorMaterials = [oledMat, frameMat, accentMat];
+
+
 // Restored premium rounded TubeGeometry lighting.
 // Original historical tube radii: glow 1.45 / core 0.48.
 // Recolored to clean white.
@@ -380,6 +624,8 @@ scene.add(laptopGroup);
 const BASE_THICKNESS=4.5;
 const BASE_CORNER_RADIUS=6;
 
+
+let bodyMaterial, panelMaterial;
 
 function createBaseBody(){
 
@@ -437,7 +683,7 @@ function createBaseBody(){
  bodyGeometry.rotateX(Math.PI/2);
  bodyGeometry.computeVertexNormals();
 
- const bodyMaterial = new THREE.MeshPhysicalMaterial({
+ bodyMaterial = new THREE.MeshPhysicalMaterial({
  color: 0xE3E3E0,
  metalness: 1.0,
  roughness: 0.075,
@@ -481,7 +727,7 @@ function createBaseBody(){
  panelGeometry.rotateX(Math.PI/2);
  panelGeometry.computeVertexNormals();
 
- const panelMaterial = new THREE.MeshPhysicalMaterial({
+ panelMaterial = new THREE.MeshPhysicalMaterial({
  color: 0xE3E3E0,
  metalness: 1.0,
  roughness: 0.075,
@@ -518,6 +764,7 @@ function createBaseBody(){
  reflectivity: 1.0,
  side: THREE.DoubleSide
 });
+ exteriorMaterials.push(screwMaterial);
 
  const screwGeometry = new THREE.CylinderGeometry(
   1.15,1.15,0.24,20
@@ -526,6 +773,8 @@ function createBaseBody(){
  const screwSlotMaterial = new THREE.MeshBasicMaterial({
   color: 0x253545
  });
+ exteriorMaterials.push(panelMaterial);
+ exteriorMaterials.push(bodyMaterial);
 
  for(const sx of [-150,-42]){
   for(const sz of [-83,83]){
@@ -696,6 +945,7 @@ function createBaseBody(){
  reflectivity: 1.0,
  side: THREE.DoubleSide
 });
+ exteriorMaterials.push(rubberFootCollarMaterial);
 
  const rubberFootGeometry = new THREE.CylinderGeometry(
   5.0,5.2,1.2,28
@@ -1409,6 +1659,182 @@ function animate(){
 }
 
 animate();
+
+
+// ============================================================
+// BLUCKY PRIME — LIVE MATERIAL STUDIO
+// ============================================================
+
+const ms = id => document.getElementById(id);
+
+const msInputs = {
+ color: ms("msColor"),
+ metal: ms("msMetal"),
+ rough: ms("msRough"),
+ coat: ms("msCoat"),
+ coatRough: ms("msCoatRough"),
+ env: ms("msEnv")
+};
+
+const msDefaults = {
+ color: "#c8c9c7",
+ metal: 1.0,
+ rough: 0.075,
+ coat: 1.0,
+ coatRough: 0.045,
+ env: 2.0
+};
+
+const msPresets = {
+ mirror: {
+  color:"#c8c9c7",
+  metal:1,
+  rough:0.025,
+  coat:1,
+  coatRough:0.025,
+  env:3.0
+ },
+ brushed: {
+  color:"#c8c9c7",
+  metal:1,
+  rough:0.28,
+  coat:0.45,
+  coatRough:0.22,
+  env:1.5
+ },
+ satin: {
+  color:"#c8c9c7",
+  metal:0.92,
+  rough:0.38,
+  coat:0.65,
+  coatRough:0.25,
+  env:1.4
+ }
+};
+
+function msRead(){
+ return {
+  color:msInputs.color.value,
+  metal:Number(msInputs.metal.value),
+  rough:Number(msInputs.rough.value),
+  coat:Number(msInputs.coat.value),
+  coatRough:Number(msInputs.coatRough.value),
+  env:Number(msInputs.env.value)
+ };
+}
+
+function msDisplay(s){
+ ms("msHex").textContent=s.color.toUpperCase();
+ ms("msMetalValue").textContent=s.metal.toFixed(2);
+ ms("msRoughValue").textContent=s.rough.toFixed(3);
+ ms("msCoatValue").textContent=s.coat.toFixed(2);
+ ms("msCoatRoughValue").textContent=s.coatRough.toFixed(3);
+ ms("msEnvValue").textContent=s.env.toFixed(2);
+}
+
+function msApply(s){
+ msInputs.color.value=s.color;
+ msInputs.metal.value=s.metal;
+ msInputs.rough.value=s.rough;
+ msInputs.coat.value=s.coat;
+ msInputs.coatRough.value=s.coatRough;
+ msInputs.env.value=s.env;
+
+ const color=new THREE.Color(s.color);
+
+ for(const material of exteriorMaterials){
+  material.color.copy(color);
+  material.metalness=s.metal;
+  material.roughness=s.rough;
+  material.clearcoat=s.coat;
+  material.clearcoatRoughness=s.coatRough;
+  material.envMapIntensity=s.env;
+  material.needsUpdate=true;
+ }
+
+ msDisplay(s);
+}
+
+function msApplyInputs(){
+ msApply(msRead());
+ ms("msStatus").textContent=
+  "Live preview updated. Adjust the sliders to refine the finish.";
+}
+
+// All controls update the real laptop materials immediately.
+Object.values(msInputs).forEach(input=>{
+ input.addEventListener("input",msApplyInputs);
+});
+
+// Open and close studio.
+ms("materialToggle").addEventListener("click",()=>{
+ ms("materialStudio").classList.toggle("open");
+});
+
+// Presets.
+ms("msMirror").addEventListener("click",()=>{
+ msApply(msPresets.mirror);
+});
+
+ms("msBrush").addEventListener("click",()=>{
+ msApply(msPresets.brushed);
+});
+
+ms("msSatin").addEventListener("click",()=>{
+ msApply(msPresets.satin);
+});
+
+// Reset to current default polished nickel.
+ms("msReset").addEventListener("click",()=>{
+ msApply(msDefaults);
+ ms("msStatus").textContent="Default finish restored.";
+});
+
+// Save the current look in this browser.
+ms("msSave").addEventListener("click",()=>{
+ const settings=msRead();
+
+ try{
+  localStorage.setItem(
+   "bluckyMaterialStudio",
+   JSON.stringify(settings)
+  );
+
+  ms("msStatus").textContent=
+   "Look saved on this device/browser.";
+ }catch(error){
+  ms("msStatus").textContent=
+   "Browser storage unavailable. Current preview remains active.";
+ }
+});
+
+// Restore saved settings when the page opens.
+try{
+ const saved=localStorage.getItem("bluckyMaterialStudio");
+
+ if(saved){
+  const settings=JSON.parse(saved);
+
+  if(
+   settings &&
+   typeof settings.color==="string" &&
+   /^#[0-9a-fA-F]{6}$/.test(settings.color) &&
+   Number.isFinite(settings.rough) &&
+   Number.isFinite(settings.metal)
+  ){
+   msApply({...msDefaults,...settings});
+   ms("msStatus").textContent=
+    "Your previously saved look has been restored.";
+  }else{
+   msApply(msDefaults);
+  }
+ }else{
+  msApply(msDefaults);
+ }
+}catch(error){
+ msApply(msDefaults);
+}
+
 
 addEventListener("resize",()=>{
 
