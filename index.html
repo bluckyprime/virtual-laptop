@@ -940,7 +940,7 @@ function pathAt(u,theta){
 
 
 
-function buildSurface(material,offset=0){
+function buildSurface(material,offset=0,uStart=0,uEnd=1){
 
  const pos = [];
  const uv = [];
@@ -975,7 +975,7 @@ function buildSurface(material,offset=0){
 
  for(let i=0;i<=SURFACE_STEPS;i++){
 
-  const u = i/SURFACE_STEPS;
+  const u = uStart + (uEnd-uStart)*(i/SURFACE_STEPS);
   const p = pathAt(u,activeTheta);
 
   const nx = -p.ty;
@@ -1021,7 +1021,7 @@ function buildSurface(material,offset=0){
     z
    );
 
-   uv.push(u,v);
+   uv.push((u-uStart)/(uEnd-uStart),v);
   }
  }
 
@@ -1248,7 +1248,9 @@ function update(){
 
   backImageMesh=buildSurface(
    backImageMaterial,
-   -1.25
+   -1.25,
+   0.5,
+   1.0
   );
 
   laptopGroup.add(backImageMesh);
