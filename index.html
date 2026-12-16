@@ -323,21 +323,22 @@ const accentMat=new THREE.MeshStandardMaterial({
  envMapIntensity:1.20
 });
 
-// Pure white LED core.
+// Restored premium rounded TubeGeometry lighting.
+// Original historical tube radii: glow 1.45 / core 0.48.
+// Recolored to clean white.
+
 const lightStripMat=new THREE.MeshStandardMaterial({
  color:0xffffff,
  emissive:0xffffff,
- emissiveIntensity:3.2,
- metalness:0,
- roughness:.22,
- side:THREE.DoubleSide
+ emissiveIntensity:2.6,
+ metalness:.35,
+ roughness:.2
 });
 
-// Soft white light halo.
 const lightGlowMat=new THREE.MeshBasicMaterial({
  color:0xffffff,
  transparent:true,
- opacity:.20,
+ opacity:.22,
  depthWrite:false,
  side:THREE.DoubleSide,
  blending:THREE.AdditiveBlending,
@@ -1076,106 +1077,131 @@ function dispose(obj){
 
 function makeEdgeTrim(theta){
 
- const group = new THREE.Group();
+ const group=new THREE.Group();
 
- const totalPathLength =
-  H + activeCurveLength + H;
+ const SEGMENTS=Math.max(160,STEPS);
 
- // Keep the LED ends away from rounded display corners.
- const cornerMargin = 8;
+ // ----------------------------------------------------------
+ // 1. TWO LONG SIDE TUBES
+ // Follow the complete folded display edges.
+ // ----------------------------------------------------------
 
- const uStart = cornerMargin/totalPathLength;
- const uEnd = 1-uStart;
+ for(const side of [-1,1]){
 
- const SEGMENTS = Math.max(STEPS,320);
-
- function makeRibbon(sign,width,offset,material){
-
-  const positions = [];
-  const indices = [];
-
-  const centerZ =
-   sign*(D/2-2.5);
-
-  const zA = centerZ-width/2;
-  const zB = centerZ+width/2;
+  const points=[];
 
   for(let i=0;i<=SEGMENTS;i++){
 
-   const t=i/SEGMENTS;
-   const u=uStart+(uEnd-uStart)*t;
+   const p=pathAt(i/SEGMENTS,theta);
 
-   const p=pathAt(u,theta);
-
-   const nx=-p.ty;
-   const ny=p.tx;
-
-   positions.push(
-    p.x+nx*offset,
-    p.y+ny*offset,
-    zA
-   );
-
-   positions.push(
-    p.x+nx*offset,
-    p.y+ny*offset,
-    zB
+   points.push(
+    new THREE.Vector3(
+     p.x-p.ty*1.1,
+     p.y+p.tx*1.1,
+     side*(D/2+1.1)
+    )
    );
   }
 
-  for(let i=0;i<SEGMENTS;i++){
-
-   const a=i*2;
-   const b=a+1;
-   const c=a+2;
-   const d=a+3;
-
-   indices.push(a,b,c);
-   indices.push(b,d,c);
-  }
-
-  const geometry=new THREE.BufferGeometry();
-
-  geometry.setAttribute(
-   "position",
-   new THREE.Float32BufferAttribute(positions,3)
+  const curve=new THREE.CatmullRomCurve3(
+   points,
+   false,
+   "centripetal"
   );
 
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
+  // Soft outer white glow.
+  const glowRail=new THREE.Mesh(
+   new THREE.TubeGeometry(
+    curve,
+    Math.max(160,SEGMENTS),
+    1.45,
+    10,
+    false
+   ),
+   lightGlowMat
+  );
 
-  return new THREE.Mesh(geometry,material);
+  // Fine bright white inner core.
+  const rail=new THREE.Mesh(
+   new THREE.TubeGeometry(
+    curve,
+    Math.max(160,SEGMENTS),
+    .48,
+    10,
+    false
+   ),
+   lightStripMat
+  );
+
+  glowRail.frustumCulled=false;
+  rail.frustumCulled=false;
+
+  group.add(glowRail);
+  group.add(rail);
  }
 
- // Two independent edge strips:
- // left edge and right edge.
- for(const sign of [-1,1]){
+ // ----------------------------------------------------------
+ // 2. TWO TRANSVERSE END TUBES
+ // One at each outer end of the display.
+ // ----------------------------------------------------------
 
-  // Soft halo beneath the bright LED.
-  group.add(
-   makeRibbon(
-    sign,
-    3.2,
-    0.98,
-    lightGlowMat
-   )
+ for(const u of [0,1]){
+
+  const p=pathAt(u,theta);
+
+  const nx=-p.ty;
+  const ny=p.tx;
+
+  const start=new THREE.Vector3(
+   p.x+nx*1.1,
+   p.y+ny*1.1,
+   -D/2-1.1
   );
 
-  // Thin white LED core.
-  group.add(
-   makeRibbon(
-    sign,
-    0.85,
-    1.08,
-    lightStripMat
-   )
+  const finish=new THREE.Vector3(
+   p.x+nx*1.1,
+   p.y+ny*1.1,
+   D/2+1.1
   );
+
+  const endCurve=new THREE.LineCurve3(
+   start,
+   finish
+  );
+
+  // Same historical soft glow.
+  const endGlow=new THREE.Mesh(
+   new THREE.TubeGeometry(
+    endCurve,
+    48,
+    1.45,
+    10,
+    false
+   ),
+   lightGlowMat
+  );
+
+  // Same white LED core.
+  const endCore=new THREE.Mesh(
+   new THREE.TubeGeometry(
+    endCurve,
+    48,
+    .48,
+    10,
+    false
+   ),
+   lightStripMat
+  );
+
+  endGlow.frustumCulled=false;
+  endCore.frustumCulled=false;
+
+  group.add(endGlow);
+  group.add(endCore);
  }
 
  return group;
 }
-
-
 
 function update(){
 
