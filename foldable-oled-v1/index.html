@@ -588,119 +588,25 @@ try {
 
     function getProfile(s, angleDeg) {
 
-        const R = FOLD_RADIUS;
+        // STAGE 1: SIMPLE SYMMETRIC V-FOLD
+        // No waterdrop curve.
+        // No center displacement.
+        // Both display halves rise equally.
+
+        const sign = Math.sign(s) || 1;
+        const t = Math.abs(s);
 
         const angle = THREE.MathUtils.degToRad(
             THREE.MathUtils.clamp(angleDeg, 0, 135)
         );
 
-        const halfAngle = angle * 0.5;
+        const halfAngle = angle / 2;
 
-        const sinHalf = Math.sin(halfAngle);
-        const cosHalf = Math.cos(halfAngle);
+        // Both outer edges rise in the same vertical direction.
+        const y = t * Math.sin(halfAngle);
 
-        // ----------------------------------------------------
-        // WATERDROP FOLD ENDPOINTS
-        // ----------------------------------------------------
-
-        // Left and right endpoints of the central OLED curve.
-        // Their separation changes naturally with fold angle.
-
-        const P0 = {
-            y: -R * cosHalf,
-            z: -R
-        };
-
-        const P3 = {
-            y: R * cosHalf,
-            z: -R
-        };
-
-        // Tangent direction of each OLED half.
-        // These directions produce the required opening angle.
-
-        const leftTangent = {
-            y: sinHalf,
-            z: cosHalf
-        };
-
-        const rightTangent = {
-            y: sinHalf,
-            z: -cosHalf
-        };
-
-        // ----------------------------------------------------
-        // OUTER LEFT DISPLAY HALF
-        // ----------------------------------------------------
-
-        if (s < -R) {
-
-            const distance = s + R;
-
-            return {
-                y: P0.y + distance * leftTangent.y,
-                z: P0.z + distance * leftTangent.z
-            };
-        }
-
-        // ----------------------------------------------------
-        // OUTER RIGHT DISPLAY HALF
-        // ----------------------------------------------------
-
-        if (s > R) {
-
-            const distance = s - R;
-
-            return {
-                y: P3.y + distance * rightTangent.y,
-                z: P3.z + distance * rightTangent.z
-            };
-        }
-
-        // ----------------------------------------------------
-        // CENTRAL WATERDROP CURVE
-        // One continuous OLED surface.
-        // No hinge object, plate or mechanical component.
-        // ----------------------------------------------------
-
-        const q = THREE.MathUtils.clamp(
-            (s + R) / (2 * R),
-            0,
-            1
-        );
-
-        const handle = R * 1.3;
-
-        const P1 = {
-            y: P0.y + leftTangent.y * handle,
-            z: P0.z + leftTangent.z * handle
-        };
-
-        const P2 = {
-            y: P3.y - rightTangent.y * handle,
-            z: P3.z - rightTangent.z * handle
-        };
-
-        const oneMinusQ = 1 - q;
-
-        // Cubic Bezier curve.
-
-        const b0 = oneMinusQ * oneMinusQ * oneMinusQ;
-        const b1 = 3 * oneMinusQ * oneMinusQ * q;
-        const b2 = 3 * oneMinusQ * q * q;
-        const b3 = q * q * q;
-
-        const y =
-            b0 * P0.y +
-            b1 * P1.y +
-            b2 * P2.y +
-            b3 * P3.y;
-
-        const z =
-            b0 * P0.z +
-            b1 * P1.z +
-            b2 * P2.z +
-            b3 * P3.z;
+        // The two halves extend in opposite horizontal directions.
+        const z = -sign * t * Math.cos(halfAngle);
 
         return { y, z };
     }
