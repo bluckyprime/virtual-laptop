@@ -302,6 +302,52 @@ button.primary {
     text-decoration: underline;
 }
 
+
+
+/* BLUCKY OLED V1 — SESSION TOKEN + CROP */
+
+#bpSSToken {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px solid #45698788;
+    border-radius: 8px;
+    outline: none;
+    background: #07111e;
+    color: #eaf4ff;
+    font-size: 12px;
+}
+
+#bpSSToken:focus {
+    border-color: #55baff;
+}
+
+#bpSSTokenSave,
+#bpSSForget {
+    width: 100%;
+    min-height: 38px;
+    margin-top: 7px;
+    border: 1px solid #45698788;
+    border-radius: 8px;
+    background: #102b45;
+    color: #dcecff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .7px;
+}
+
+#bpSSButton {
+    margin-top: 8px;
+}
+
+#bpSSTokenSave:disabled,
+#bpSSButton:disabled,
+#bpSSForget:disabled {
+    opacity: .55;
+}
+
 </style>
 
 <!-- Import map: required by OrbitControls -->
@@ -366,6 +412,7 @@ button.primary {
 
 <!-- BLUCKY OLED V1 SS INSPECTION -->
 
+
 <div id="bpSSPanel">
 
     <div class="bpSSHeader">
@@ -374,24 +421,42 @@ button.primary {
     </div>
 
     <div class="bpSSDescription">
-        Capture the current 3D OLED view and its technical
-        inspection report.
+        Capture the visible webpage, select any area, and
+        upload the cropped image to GitHub.
     </div>
 
+    <input
+        id="bpSSToken"
+        type="password"
+        placeholder="GitHub token — enter once"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+    >
+
+    <button id="bpSSTokenSave" type="button">
+        SAVE TOKEN FOR THIS SESSION
+    </button>
+
     <button id="bpSSButton" type="button">
-        SS — CAPTURE & DOWNLOAD
+        TAKE PAGE SCREENSHOT
+    </button>
+
+    <button id="bpSSForget" type="button">
+        FORGET TOKEN
     </button>
 
     <div id="bpSSStatus">
-        Ready. Capture the current display view.
+        Enter your GitHub token once to begin.
     </div>
 
     <div class="bpSSNote">
-        No GitHub token required. Files are downloaded directly
-        to your device.
+        Token stays in page memory only. Refreshing the page
+        clears it. Only your selected crop is uploaded.
     </div>
 
 </div>
+
 
         <div class="info">
             <span>ONE-PIECE FLEXIBLE OLED</span>
@@ -402,6 +467,7 @@ button.primary {
 
 </section>
 
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script type="module">
 
 import * as THREE from "three";
@@ -959,7 +1025,7 @@ function bpSSCreateReport(id, imageInfo) {
             id: id,
             timestamp: new Date().toISOString(),
             screenshot: imageInfo,
-            scope: "Three.js viewport canvas only"
+            scope: "Full visible webpage screenshot with manually selected crop"
         },
 
         browser: {
@@ -1055,97 +1121,667 @@ function bpSSCreateReport(id, imageInfo) {
 }
 
 // ------------------------------------------------------------
-// CAPTURE
+
+// ------------------------------------------------------------
+// FULL PAGE SCREENSHOT + MANUAL CROP + GITHUB
 // ------------------------------------------------------------
 
-async function bpSSCapture() {
+const bpSSTokenInput = document.getElementById("bpSSToken");
+const bpSSTokenSave = document.getElementById("bpSSTokenSave");
+const bpSSForget = document.getElementById("bpSSForget");
 
-    if (bpSSButton.disabled) return;
+let bpSSCachedToken = "";
+let bpSSBusy = false;
 
-    bpSSButton.disabled = true;
-    bpSSStatus.textContent = "Rendering current 3D view...";
+function bpSSSetStatus(message) {
+    bpSSStatus.textContent = message;
+}
 
-    const id = "bp-oled-" + bpSSTimestamp();
+function bpSSHeaders(token) {
+    return {
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28"
+    };
+}
+
+// ------------------------------------------------------------
+// TOKEN — VALIDATE ONCE, KEEP IN PAGE MEMORY
+// ------------------------------------------------------------
+
+async function bpSSSaveToken() {
+
+    const token = bpSSTokenInput.value.trim();
+
+    if (!token) {
+        bpSSSetStatus("Please enter your GitHub token.");
+        bpSSTokenInput.focus();
+        return;
+    }
+
+    bpSSTokenSave.disabled = true;
+    bpSSSetStatus("Checking GitHub token...");
 
     try {
 
-        // Update camera damping and render current view.
+        const response = await fetch(
+            "https://api.github.com/repos/bluckyprime/virtual-laptop",
+            {
+                method: "GET",
+                headers: bpSSHeaders(token)
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "GitHub token validation failed."
+            );
+        }
+
+        bpSSCachedToken = token;
+        bpSSTokenInput.value = "";
+
+        bpSSSetStatus(
+            "TOKEN READY — You can upload multiple crops "
+            + "without entering the token again."
+        );
+
+    } catch (error) {
+
+        bpSSSetStatus(
+            "Token error: " + String(error.message || error)
+        );
+
+    } finally {
+
+        bpSSTokenSave.disabled = false;
+    }
+}
+
+bpSSTokenSave.addEventListener("click", bpSSSaveToken);
+
+bpSSForget.addEventListener("click", () => {
+    bpSSCachedToken = "";
+    bpSSTokenInput.value = "";
+    bpSSSetStatus("Token cleared from page memory.");
+});
+
+// ------------------------------------------------------------
+// BLOB -> BASE64
+// ------------------------------------------------------------
+
+function bpSSBlobToBase64(blob) {
+
+    return new Promise((resolve, reject) => {
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            resolve(String(reader.result).split(",")[1]);
+        };
+
+        reader.onerror = () => {
+            reject(new Error("Could not read image data."));
+        };
+
+        reader.readAsDataURL(blob);
+    });
+}
+
+// ------------------------------------------------------------
+// FULL VISIBLE WEBPAGE CAPTURE
+// ------------------------------------------------------------
+
+async function bpSSTakeScreenshot() {
+
+    if (!bpSSCachedToken) {
+        bpSSSetStatus("Save your GitHub token first.");
+        bpSSTokenInput.focus();
+        return;
+    }
+
+    if (bpSSBusy) return;
+
+    bpSSBusy = true;
+    bpSSButton.disabled = true;
+
+    let pageCanvas = null;
+
+    try {
+
+        if (typeof window.html2canvas !== "function") {
+            throw new Error(
+                "Screenshot library did not load. Refresh the page."
+            );
+        }
+
+        bpSSSetStatus("Capturing the visible webpage...");
+
+        // Render the latest Three.js view.
         controls.update();
         renderer.render(scene, camera);
 
-        // Screenshot contains only the Three.js canvas.
-        // HTML controls and page UI are excluded.
-        const canvas = renderer.domElement;
+        // Capture the actual webpage viewport:
+        // 3D canvas + brand + hint + controls + page UI.
+        pageCanvas = await html2canvas(
+            document.documentElement,
+            {
+                backgroundColor: null,
+                scale: Math.min(
+                    window.devicePixelRatio || 1,
+                    2
+                ),
+                useCORS: true,
+                allowTaint: false,
+                logging: false,
+                width: window.innerWidth,
+                height: window.innerHeight,
+                windowWidth: window.innerWidth,
+                windowHeight: window.innerHeight,
+                scrollX: 0,
+                scrollY: 0
+            }
+        );
 
-        const pngBlob = await new Promise((resolve, reject) => {
+        if (!pageCanvas.width || !pageCanvas.height) {
+            throw new Error("Screenshot is empty.");
+        }
 
-            canvas.toBlob(blob => {
+        bpSSSetStatus(
+            "Screenshot ready. Select the part you want."
+        );
 
-                if (!blob) {
-                    reject(new Error(
-                        "PNG creation failed. WebGL canvas unavailable."
-                    ));
-                    return;
-                }
+        const cropBlob = await bpSSOpenCropper(pageCanvas);
 
-                resolve(blob);
+        if (!cropBlob) {
+            bpSSSetStatus("Crop cancelled. Nothing uploaded.");
+            return;
+        }
 
-            }, "image/png");
-        });
+        bpSSSetStatus("Preparing cropped image...");
+
+        const id = "bp-oled-" + bpSSTimestamp();
+
+        const imagePath =
+            "inspection/crops/" + id + ".png";
+
+        const reportPath =
+            "inspection/reports/" + id + "-report.json";
+
+        const imageBase64 = await bpSSBlobToBase64(cropBlob);
 
         const imageInfo = {
             filename: id + ".png",
             format: "image/png",
-            width: canvas.width,
-            height: canvas.height,
-            bytes: pngBlob.size,
-            viewportOnly: true
+            width: cropBlob.width || null,
+            height: cropBlob.height || null,
+            bytes: cropBlob.size,
+            scope: "User-selected crop from full visible webpage"
         };
 
         const report = bpSSCreateReport(id, imageInfo);
+
+        report.capture.pageScreenshot = {
+            width: pageCanvas.width,
+            height: pageCanvas.height
+        };
+
+        report.capture.crop = bpSSLastCropInfo;
 
         const reportBlob = new Blob(
             [JSON.stringify(report, null, 2)],
             { type: "application/json" }
         );
 
-        // Trigger both downloads.
-        bpSSStatus.textContent = "Downloading screenshot...";
+        bpSSSetStatus("Uploading cropped screenshot...");
 
-        bpSSDownload(
-            pngBlob,
-            id + ".png"
+        const imageResult = await bpSSUpload(
+            bpSSCachedToken,
+            imagePath,
+            imageBase64,
+            "Add OLED V1 cropped inspection image"
         );
 
-        // Small delay helps mobile browsers handle two downloads.
-        await new Promise(resolve => setTimeout(resolve, 500));
+        bpSSSetStatus("Image uploaded. Uploading technical report...");
 
-        bpSSStatus.textContent = "Downloading technical report...";
+        const reportBase64 = await bpSSBlobToBase64(reportBlob);
 
-        bpSSDownload(
-            reportBlob,
-            id + "-report.json"
+        const reportResult = await bpSSUpload(
+            bpSSCachedToken,
+            reportPath,
+            reportBase64,
+            "Add OLED V1 inspection report"
         );
 
-        bpSSStatus.textContent =
-            "SUCCESS — Screenshot and JSON report downloaded. " +
-            "Capture ID: " + id;
+        bpSSSetStatus("");
+
+        const success = document.createElement("div");
+        success.textContent = "SUCCESS — Image and report uploaded.";
+        success.style.color = "#80d7a8";
+        success.style.marginTop = "7px";
+
+        const imageLink = document.createElement("a");
+        imageLink.href = imageResult.url;
+        imageLink.target = "_blank";
+        imageLink.rel = "noopener noreferrer";
+        imageLink.textContent = "Open cropped screenshot";
+        imageLink.style.display = "block";
+
+        const reportLink = document.createElement("a");
+        reportLink.href = reportResult.url;
+        reportLink.target = "_blank";
+        reportLink.rel = "noopener noreferrer";
+        reportLink.textContent = "Open technical report";
+        reportLink.style.display = "block";
+
+        const links = document.createElement("div");
+        links.className = "bpSSLinks";
+        links.appendChild(imageLink);
+        links.appendChild(reportLink);
+
+        bpSSStatus.appendChild(success);
+        bpSSStatus.appendChild(links);
+
+        // Keep token cached for the next screenshot.
 
     } catch (error) {
 
-        bpSSStatus.textContent =
-            "Capture failed: " +
-            String(error?.message || error).slice(0, 500);
+        bpSSSetStatus(
+            "Capture/upload failed: "
+            + String(error?.message || error).slice(0, 500)
+        );
 
-        console.error("BLUCKY SS capture error:", error);
+        console.error("OLED V1 screenshot error:", error);
 
     } finally {
 
+        if (pageCanvas) {
+            pageCanvas.width = 1;
+            pageCanvas.height = 1;
+        }
+
+        bpSSBusy = false;
         bpSSButton.disabled = false;
     }
 }
 
-bpSSButton.addEventListener("click", bpSSCapture);
+// ------------------------------------------------------------
+// MANUAL CROP TOOL
+// ------------------------------------------------------------
+
+let bpSSLastCropInfo = null;
+
+function bpSSOpenCropper(sourceCanvas) {
+
+    return new Promise(resolve => {
+
+        const overlay = document.createElement("div");
+
+        overlay.style.cssText = `
+            position:fixed;
+            inset:0;
+            z-index:999999;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            justify-content:center;
+            padding:12px;
+            background:rgba(3,8,16,.97);
+            color:white;
+            font-family:Arial,sans-serif;
+        `;
+
+        const title = document.createElement("div");
+        title.textContent = "SELECT YOUR CROP AREA";
+        title.style.cssText = `
+            font-size:13px;
+            font-weight:900;
+            letter-spacing:1.5px;
+            color:#8bd0ff;
+            margin-bottom:7px;
+        `;
+
+        const subtitle = document.createElement("div");
+        subtitle.textContent =
+            "Drag over the screenshot to select any part.";
+        subtitle.style.cssText = `
+            color:#9bb3cc;
+            font-size:11px;
+            margin-bottom:12px;
+            text-align:center;
+        `;
+
+        const stage = document.createElement("div");
+        stage.style.cssText = `
+            position:relative;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            max-width:96vw;
+            max-height:72vh;
+            overflow:hidden;
+            touch-action:none;
+        `;
+
+        const preview = document.createElement("canvas");
+
+        const fit = Math.min(
+            (window.innerWidth * 0.94) / sourceCanvas.width,
+            (window.innerHeight * 0.68) / sourceCanvas.height,
+            1
+        );
+
+        preview.width = sourceCanvas.width;
+        preview.height = sourceCanvas.height;
+
+        preview.style.cssText = `
+            display:block;
+            width:${sourceCanvas.width * fit}px;
+            height:${sourceCanvas.height * fit}px;
+            max-width:94vw;
+            max-height:70vh;
+            touch-action:none;
+            cursor:crosshair;
+        `;
+
+        preview.getContext("2d").drawImage(
+            sourceCanvas,
+            0,
+            0
+        );
+
+        const selection = document.createElement("div");
+
+        selection.style.cssText = `
+            position:absolute;
+            display:none;
+            border:2px solid #65c4ff;
+            background:rgba(65,170,255,.16);
+            box-shadow:0 0 0 9999px rgba(0,0,0,.48);
+            pointer-events:none;
+        `;
+
+        stage.appendChild(preview);
+        stage.appendChild(selection);
+
+        const buttons = document.createElement("div");
+
+        buttons.style.cssText = `
+            display:flex;
+            gap:8px;
+            width:100%;
+            max-width:520px;
+            margin-top:13px;
+        `;
+
+        function makeButton(text, borderColor) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = text;
+            b.style.cssText = `
+                flex:1;
+                min-height:43px;
+                border:1px solid ${borderColor};
+                border-radius:9px;
+                background:#102b45;
+                color:white;
+                font-size:10px;
+                font-weight:900;
+                letter-spacing:.5px;
+            `;
+            return b;
+        }
+
+        const useButton = makeButton(
+            "USE CROP & UPLOAD",
+            "#65bdff"
+        );
+
+        const cancelButton = makeButton(
+            "CANCEL",
+            "#64758a"
+        );
+
+        buttons.appendChild(useButton);
+        buttons.appendChild(cancelButton);
+
+        const hint = document.createElement("div");
+        hint.textContent = "Drag to select. Adjust the selection before uploading.";
+        hint.style.cssText = `
+            color:#7f9bb8;
+            font-size:10px;
+            margin-top:9px;
+            text-align:center;
+        `;
+
+        overlay.appendChild(title);
+        overlay.appendChild(subtitle);
+        overlay.appendChild(stage);
+        overlay.appendChild(buttons);
+        overlay.appendChild(hint);
+
+        document.body.appendChild(overlay);
+
+        let dragging = false;
+        let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        let selected = false;
+        let finished = false;
+
+        function point(event) {
+            const rect = preview.getBoundingClientRect();
+
+            return {
+                x: Math.max(
+                    0,
+                    Math.min(rect.width, event.clientX - rect.left)
+                ),
+                y: Math.max(
+                    0,
+                    Math.min(rect.height, event.clientY - rect.top)
+                )
+            };
+        }
+
+        function drawSelection() {
+            const left = Math.min(x1, x2);
+            const top = Math.min(y1, y2);
+            const width = Math.abs(x2 - x1);
+            const height = Math.abs(y2 - y1);
+
+            selection.style.display = "block";
+            selection.style.left = left + "px";
+            selection.style.top = top + "px";
+            selection.style.width = width + "px";
+            selection.style.height = height + "px";
+        }
+
+        preview.addEventListener("pointerdown", event => {
+            event.preventDefault();
+
+            const p = point(event);
+
+            dragging = true;
+            selected = false;
+
+            x1 = x2 = p.x;
+            y1 = y2 = p.y;
+
+            preview.setPointerCapture(event.pointerId);
+            drawSelection();
+        });
+
+        preview.addEventListener("pointermove", event => {
+            if (!dragging) return;
+
+            const p = point(event);
+
+            x2 = p.x;
+            y2 = p.y;
+
+            drawSelection();
+        });
+
+        preview.addEventListener("pointerup", event => {
+            if (!dragging) return;
+
+            const p = point(event);
+
+            x2 = p.x;
+            y2 = p.y;
+
+            dragging = false;
+            selected = true;
+
+            drawSelection();
+        });
+
+        preview.addEventListener("pointercancel", () => {
+            dragging = false;
+        });
+
+        function close(result) {
+            if (finished) return;
+            finished = true;
+            overlay.remove();
+            resolve(result);
+        }
+
+        cancelButton.addEventListener("click", () => {
+            close(null);
+        });
+
+        useButton.addEventListener("click", () => {
+
+            if (!selected) {
+                hint.textContent = "Drag to select an area first.";
+                hint.style.color = "#ffad75";
+                return;
+            }
+
+            const rect = preview.getBoundingClientRect();
+
+            const scaleX = sourceCanvas.width / rect.width;
+            const scaleY = sourceCanvas.height / rect.height;
+
+            const left = Math.min(x1, x2);
+            const top = Math.min(y1, y2);
+
+            const sx = Math.round(left * scaleX);
+            const sy = Math.round(top * scaleY);
+
+            const sw = Math.round(
+                Math.abs(x2 - x1) * scaleX
+            );
+
+            const sh = Math.round(
+                Math.abs(y2 - y1) * scaleY
+            );
+
+            if (sw < 5 || sh < 5) {
+                hint.textContent = "Select a larger crop area.";
+                return;
+            }
+
+            const output = document.createElement("canvas");
+
+            output.width = Math.min(
+                sw,
+                sourceCanvas.width - sx
+            );
+
+            output.height = Math.min(
+                sh,
+                sourceCanvas.height - sy
+            );
+
+            const ctx = output.getContext("2d");
+
+            ctx.drawImage(
+                sourceCanvas,
+                sx, sy, output.width, output.height,
+                0, 0, output.width, output.height
+            );
+
+            bpSSLastCropInfo = {
+                x: sx,
+                y: sy,
+                width: output.width,
+                height: output.height,
+                sourceWidth: sourceCanvas.width,
+                sourceHeight: sourceCanvas.height
+            };
+
+            output.toBlob(blob => {
+
+                if (!blob) {
+                    hint.textContent = "Could not create cropped PNG.";
+                    return;
+                }
+
+                close(blob);
+
+                output.width = 1;
+                output.height = 1;
+
+            }, "image/png");
+        });
+
+    });
+}
+
+// ------------------------------------------------------------
+// GITHUB CONTENT UPLOAD
+// ------------------------------------------------------------
+
+async function bpSSUpload(token, path, content, message) {
+
+    const encodedPath = path
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/");
+
+    const url =
+        "https://api.github.com/repos/"
+        + "bluckyprime/virtual-laptop/contents/"
+        + encodedPath;
+
+    const response = await fetch(url, {
+        method: "PUT",
+        headers: bpSSHeaders(token),
+        body: JSON.stringify({
+            message: message,
+            content: content,
+            branch: "main"
+        })
+    });
+
+    let data = {};
+
+    try {
+        data = await response.json();
+    } catch {}
+
+    if (!response.ok) {
+        throw new Error(
+            data.message || ("GitHub HTTP " + response.status)
+        );
+    }
+
+    return {
+        path: data.content?.path || path,
+        url: data.content?.html_url || null,
+        commit: data.commit?.sha || null
+    };
+}
+
+bpSSButton.addEventListener(
+    "click",
+    bpSSTakeScreenshot
+);
+
 
 
 
