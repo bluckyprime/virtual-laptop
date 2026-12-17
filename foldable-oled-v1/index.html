@@ -217,6 +217,91 @@ button.primary {
         margin-top: 6px;
     }
 }
+
+
+/* =========================================================
+   BLUCKY OLED V1 SS INSPECTION
+   ========================================================= */
+
+#bpSSPanel {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid rgba(95,174,255,.30);
+    border-radius: 10px;
+    background: linear-gradient(145deg,#10243a,#091522);
+    box-shadow: 0 8px 24px #0004;
+}
+
+.bpSSHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+
+.bpSSTitle {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    color: #eaf5ff;
+}
+
+.bpSSTag {
+    color: #72c5ff;
+    font-size: 9px;
+    letter-spacing: 1px;
+}
+
+.bpSSDescription {
+    color: #91a9c5;
+    font-size: 10px;
+    line-height: 1.6;
+    margin-bottom: 10px;
+}
+
+#bpSSButton {
+    width: 100%;
+    min-height: 40px;
+    padding: 11px;
+    border: 1px solid #65bdff88;
+    border-radius: 8px;
+    background: linear-gradient(110deg,#14558b,#167fc1);
+    color: white;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+}
+
+#bpSSButton:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+
+#bpSSStatus {
+    margin-top: 9px;
+    min-height: 14px;
+    color: #91b8d9;
+    font-size: 10px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.bpSSNote {
+    margin-top: 7px;
+    color: #718ca8;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+.bpSSLinks a {
+    color: #72c5ff;
+    display: inline-block;
+    margin-top: 5px;
+    text-decoration: underline;
+}
+
 </style>
 
 <!-- Import map: required by OrbitControls -->
@@ -277,6 +362,37 @@ button.primary {
             <button id="resetBtn">RESET VIEW</button>
         </div>
 
+
+
+<!-- BLUCKY OLED V1 SS INSPECTION -->
+
+<div id="bpSSPanel">
+
+    <div class="bpSSHeader">
+        <span class="bpSSTitle">VISUAL INSPECTION</span>
+        <span class="bpSSTag">BLUCKY / OLED V1</span>
+    </div>
+
+    <div class="bpSSDescription">
+        Capture the current 3D OLED view and its technical
+        inspection report.
+    </div>
+
+    <button id="bpSSButton" type="button">
+        SS — CAPTURE & DOWNLOAD
+    </button>
+
+    <div id="bpSSStatus">
+        Ready. Capture the current display view.
+    </div>
+
+    <div class="bpSSNote">
+        No GitHub token required. Files are downloaded directly
+        to your device.
+    </div>
+
+</div>
+
         <div class="info">
             <span>ONE-PIECE FLEXIBLE OLED</span>
             <span>360 × 450 mm</span>
@@ -323,6 +439,7 @@ try {
     const renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: false,
+        preserveDrawingBuffer: true,
         powerPreference: "high-performance"
     });
 
@@ -723,7 +840,316 @@ try {
         });
 
     // --------------------------------------------------------
-    // RESPONSIVE RENDERER
+    
+
+// ============================================================
+// BLUCKY OLED V1 SS INSPECTION
+// ============================================================
+
+const bpSSButton = document.getElementById("bpSSButton");
+const bpSSStatus = document.getElementById("bpSSStatus");
+
+const bpSSErrors = [];
+const bpSSStartedAt = new Date().toISOString();
+
+// Collect browser errors from installation onward.
+window.addEventListener("error", event => {
+    bpSSErrors.push({
+        type: "window.error",
+        time: new Date().toISOString(),
+        message: String(event.message || "Unknown error").slice(0, 1000)
+    });
+
+    if (bpSSErrors.length > 50) bpSSErrors.shift();
+});
+
+window.addEventListener("unhandledrejection", event => {
+    bpSSErrors.push({
+        type: "unhandledrejection",
+        time: new Date().toISOString(),
+        message: String(
+            event.reason?.stack ||
+            event.reason?.message ||
+            event.reason ||
+            "Unknown rejection"
+        ).slice(0, 1000)
+    });
+
+    if (bpSSErrors.length > 50) bpSSErrors.shift();
+});
+
+// ------------------------------------------------------------
+// HELPERS
+// ------------------------------------------------------------
+
+function bpSSVector(v) {
+    if (!v) return null;
+
+    return {
+        x: Number(v.x.toFixed(5)),
+        y: Number(v.y.toFixed(5)),
+        z: Number(v.z.toFixed(5))
+    };
+}
+
+function bpSSMaterial(material) {
+    if (!material) return null;
+
+    return {
+        type: material.type,
+        name: material.name,
+        color: material.color?.getHexString
+            ? "#" + material.color.getHexString()
+            : null,
+        emissive: material.emissive?.getHexString
+            ? "#" + material.emissive.getHexString()
+            : null,
+        metalness: material.metalness ?? null,
+        roughness: material.roughness ?? null,
+        clearcoat: material.clearcoat ?? null,
+        opacity: material.opacity ?? null,
+        transparent: material.transparent ?? null,
+        side: material.side ?? null
+    };
+}
+
+function bpSSDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+    link.style.display = "none";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function bpSSTimestamp() {
+    return new Date()
+        .toISOString()
+        .replace(/[:.]/g, "-");
+}
+
+// ------------------------------------------------------------
+// TECHNICAL REPORT
+// ------------------------------------------------------------
+
+function bpSSCreateReport(id, imageInfo) {
+
+    const positionAttribute =
+        geometry.attributes.position;
+
+    const report = {
+
+        schemaVersion: "1.0",
+
+        project: {
+            name: "BLUCKY PRIME Foldable OLED V1",
+            repository: "bluckyprime/virtual-laptop",
+            source: "foldable-oled-v1/index.html",
+            website: location.href,
+            pageTitle: document.title
+        },
+
+        capture: {
+            id: id,
+            timestamp: new Date().toISOString(),
+            screenshot: imageInfo,
+            scope: "Three.js viewport canvas only"
+        },
+
+        browser: {
+            userAgent: navigator.userAgent,
+            language: navigator.language,
+            viewportWidth: window.innerWidth,
+            viewportHeight: window.innerHeight,
+            devicePixelRatio: window.devicePixelRatio
+        },
+
+        display: {
+            requestedWidthMM: 360,
+            requestedFullLengthMM: 450,
+            halfLengthMM: 225,
+            maximumOpeningAngleDeg: 135,
+            currentOpeningAngleDeg: currentAngle
+        },
+
+        geometry: {
+            type: geometry.type,
+            vertexCount: positionAttribute.count,
+            indexCount: geometry.index
+                ? geometry.index.count
+                : null,
+            triangleCount: geometry.index
+                ? geometry.index.count / 3
+                : null,
+            boundingBox: geometry.boundingBox
+                ? {
+                    min: bpSSVector(geometry.boundingBox.min),
+                    max: bpSSVector(geometry.boundingBox.max)
+                }
+                : null,
+            boundingSphere: geometry.boundingSphere
+                ? {
+                    center: bpSSVector(geometry.boundingSphere.center),
+                    radius: geometry.boundingSphere.radius
+                }
+                : null
+        },
+
+        mesh: {
+            name: oledMesh.name,
+            visible: oledMesh.visible,
+            position: bpSSVector(oledMesh.position),
+            rotation: bpSSVector(oledMesh.rotation),
+            scale: bpSSVector(oledMesh.scale),
+            material: bpSSMaterial(oledMesh.material)
+        },
+
+        camera: {
+            position: bpSSVector(camera.position),
+            rotation: bpSSVector(camera.rotation),
+            quaternion: {
+                x: camera.quaternion.x,
+                y: camera.quaternion.y,
+                z: camera.quaternion.z,
+                w: camera.quaternion.w
+            },
+            target: bpSSVector(controls.target),
+            distance: camera.position.distanceTo(controls.target),
+            fov: camera.fov,
+            zoom: camera.zoom,
+            aspect: camera.aspect,
+            near: camera.near,
+            far: camera.far
+        },
+
+        renderer: {
+            canvasWidth: renderer.domElement.width,
+            canvasHeight: renderer.domElement.height,
+            pixelRatio: renderer.getPixelRatio(),
+            outputColorSpace: renderer.outputColorSpace,
+            toneMapping: renderer.toneMapping,
+            toneMappingExposure: renderer.toneMappingExposure
+        },
+
+        scene: {
+            background: scene.background?.getHexString
+                ? "#" + scene.background.getHexString()
+                : null,
+            childCount: scene.children.length
+        },
+
+        errors: {
+            collectionStartedAt: bpSSStartedAt,
+            count: bpSSErrors.length,
+            items: bpSSErrors.slice()
+        }
+    };
+
+    return report;
+}
+
+// ------------------------------------------------------------
+// CAPTURE
+// ------------------------------------------------------------
+
+async function bpSSCapture() {
+
+    if (bpSSButton.disabled) return;
+
+    bpSSButton.disabled = true;
+    bpSSStatus.textContent = "Rendering current 3D view...";
+
+    const id = "bp-oled-" + bpSSTimestamp();
+
+    try {
+
+        // Update camera damping and render current view.
+        controls.update();
+        renderer.render(scene, camera);
+
+        // Screenshot contains only the Three.js canvas.
+        // HTML controls and page UI are excluded.
+        const canvas = renderer.domElement;
+
+        const pngBlob = await new Promise((resolve, reject) => {
+
+            canvas.toBlob(blob => {
+
+                if (!blob) {
+                    reject(new Error(
+                        "PNG creation failed. WebGL canvas unavailable."
+                    ));
+                    return;
+                }
+
+                resolve(blob);
+
+            }, "image/png");
+        });
+
+        const imageInfo = {
+            filename: id + ".png",
+            format: "image/png",
+            width: canvas.width,
+            height: canvas.height,
+            bytes: pngBlob.size,
+            viewportOnly: true
+        };
+
+        const report = bpSSCreateReport(id, imageInfo);
+
+        const reportBlob = new Blob(
+            [JSON.stringify(report, null, 2)],
+            { type: "application/json" }
+        );
+
+        // Trigger both downloads.
+        bpSSStatus.textContent = "Downloading screenshot...";
+
+        bpSSDownload(
+            pngBlob,
+            id + ".png"
+        );
+
+        // Small delay helps mobile browsers handle two downloads.
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        bpSSStatus.textContent = "Downloading technical report...";
+
+        bpSSDownload(
+            reportBlob,
+            id + "-report.json"
+        );
+
+        bpSSStatus.textContent =
+            "SUCCESS — Screenshot and JSON report downloaded. " +
+            "Capture ID: " + id;
+
+    } catch (error) {
+
+        bpSSStatus.textContent =
+            "Capture failed: " +
+            String(error?.message || error).slice(0, 500);
+
+        console.error("BLUCKY SS capture error:", error);
+
+    } finally {
+
+        bpSSButton.disabled = false;
+    }
+}
+
+bpSSButton.addEventListener("click", bpSSCapture);
+
+
+
+// RESPONSIVE RENDERER
     // --------------------------------------------------------
 
     function resizeRenderer() {
