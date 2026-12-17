@@ -3,888 +3,845 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport"
-      content="width=device-width, initial-scale=1.0">
+ content="width=device-width, initial-scale=1, maximum-scale=1">
 
-<title>BLUCKY PRIME | Fixed-base V-joint OLED</title>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
-  }
-}
-</script>
+<title>BLUCKY PRIME | Flexible OLED Lab</title>
 
 <style>
 :root {
-    color-scheme: dark;
-    --bg: #050b15;
-    --panel: #0b1728;
-    --blue: #58baff;
-    --text: #eaf4ff;
-    --muted: #8297b3;
+  color-scheme: dark;
+  --bg:#050b15;
+  --panel:#0c192a;
+  --blue:#55baff;
+  --text:#eaf4ff;
+  --muted:#8ba4c0;
 }
 
-* {
-    box-sizing: border-box;
+* { box-sizing:border-box; }
+
+html,body {
+  margin:0;
+  width:100%;
+  min-height:100%;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,Helvetica,sans-serif;
 }
 
-html, body {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
-    background: var(--bg);
-    color: var(--text);
-    font-family: Arial, Helvetica, sans-serif;
+body { overflow-x:hidden; }
+
+#app {
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
 }
 
-#appLayout {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
-    overflow: hidden;
+header {
+  padding:16px 18px;
+  border-bottom:1px solid #ffffff18;
+  background:#081321;
 }
 
-#viewport {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background:
-        radial-gradient(
-            ellipse at 50% 55%,
-            #142b49 0%,
-            #091525 48%,
-            #050b15 100%
-        );
+header strong {
+  letter-spacing:3px;
+  font-size:13px;
 }
 
-#viewport canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-    touch-action: none;
+header small {
+  display:block;
+  margin-top:5px;
+  color:#79a6d1;
+  letter-spacing:2px;
+  font-size:9px;
 }
 
-.brand {
-    position: absolute;
-    top: 17px;
-    left: 20px;
-    z-index: 2;
-    pointer-events: none;
+#stage {
+  position:relative;
+  height:48vh;
+  min-height:290px;
+  background:
+    radial-gradient(ellipse at center,#183451,#081321 70%);
+  overflow:hidden;
 }
 
-.brand strong {
-    display: block;
-    font-size: 13px;
-    letter-spacing: 4px;
+#sheetCanvas {
+  width:100%;
+  height:100%;
+  display:block;
+  touch-action:none;
 }
 
-.brand span {
-    display: block;
-    margin-top: 5px;
-    color: #7595b9;
-    font-size: 9px;
-    letter-spacing: 2px;
+#stageLabel {
+  position:absolute;
+  top:13px;
+  left:14px;
+  color:#9bcfff;
+  font-size:10px;
+  letter-spacing:1.5px;
+  pointer-events:none;
 }
 
-.hint {
-    position: absolute;
-    bottom: 13px;
-    left: 50%;
-    transform: translateX(-50%);
-    color: #8ba5c2;
-    font-size: 10px;
-    white-space: nowrap;
-    pointer-events: none;
+#stageHint {
+  position:absolute;
+  bottom:10px;
+  left:0;
+  width:100%;
+  text-align:center;
+  color:#829db9;
+  font-size:10px;
+  pointer-events:none;
 }
 
 #controls {
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: #101923;
-    border-top: 1px solid #ffffff22;
+  padding:14px;
+  display:grid;
+  gap:12px;
+  max-width:850px;
+  width:100%;
+  margin:auto;
 }
 
-#foldPanel {
-    padding: 12px;
-    border: 1px solid rgba(100,175,255,.22);
-    border-radius: 10px;
-    background: linear-gradient(145deg,#10243a,#091522);
+.panel {
+  border:1px solid #65baff30;
+  border-radius:12px;
+  background:linear-gradient(145deg,#10243a,#091522);
+  padding:13px;
 }
 
-.panel-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+.panel h3 {
+  margin:0 0 13px;
+  font-size:11px;
+  letter-spacing:1.5px;
 }
 
-.panel-heading strong {
-    font-size: 12px;
-    letter-spacing: 1.5px;
+.control {
+  margin:13px 0;
 }
 
-#angleValue {
-    font-size: 25px;
-    font-weight: 900;
-    color: #65bdff;
+.controlHead {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  color:#a9c1da;
+  font-size:11px;
+  margin-bottom:7px;
 }
 
-#angleSlider {
-    width: 100%;
-    margin-top: 10px;
-    accent-color: #55b7ff;
+.controlHead output {
+  color:#65c5ff;
+  font-weight:bold;
 }
 
-.range-labels {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    color: #829bb8;
-    font-size: 9px;
+input[type=range] {
+  width:100%;
+  accent-color:#55baff;
 }
 
 .buttons {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 7px;
-    margin-top: 13px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
 }
 
 button {
-    border: 1px solid rgba(100,175,255,.3);
-    background: rgba(45,112,180,.16);
-    color: #e2f1ff;
-    border-radius: 9px;
-    padding: 10px 5px;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: .5px;
+  flex:1;
+  min-width:90px;
+  padding:11px 8px;
+  border-radius:8px;
+  border:1px solid #5bb8ff55;
+  background:#123454;
+  color:white;
+  font-size:10px;
+  font-weight:bold;
+  letter-spacing:.5px;
 }
 
-button:active {
-    background: rgba(60,145,240,.42);
+button:active { background:#1768a0; }
+
+#metrics {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+
+.metric {
+  padding:10px 6px;
+  border-radius:8px;
+  background:#071321;
+  text-align:center;
+}
+
+.metric small {
+  display:block;
+  color:#829bb6;
+  font-size:9px;
+}
+
+.metric strong {
+  display:block;
+  margin-top:6px;
+  color:#69c5ff;
+  font-size:14px;
 }
 
 #bpSSPanel {
-    margin-top: 0;
-}
-
-@media(max-width:650px) {
-    #controls {
-        padding: 8px 9px calc(10px + env(safe-area-inset-bottom));
-        gap: 8px;
-    }
-
-    #foldPanel {
-        padding: 10px;
-    }
-
-    .brand {
-        top: 13px;
-        left: 14px;
-    }
-}
-
-/* Existing SS styles are preserved below. */
-
-#bpSSPanel {
-    margin-top: 12px;
-    padding: 12px;
-    border: 1px solid rgba(95,174,255,.30);
-    border-radius: 10px;
-    background: linear-gradient(145deg,#10243a,#091522);
-    box-shadow: 0 8px 24px #0004;
+  margin-top:0;
+  padding:12px;
+  border:1px solid rgba(95,174,255,.30);
+  border-radius:10px;
+  background:linear-gradient(145deg,#10243a,#091522);
+  box-shadow:0 8px 24px #0004;
 }
 
 .bpSSHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 7px;
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:7px;
 }
 
 .bpSSTitle {
-    font-size: 11px;
-    font-weight: 900;
-    letter-spacing: 1.5px;
-    color: #eaf5ff;
+  font-size:11px;
+  font-weight:900;
+  letter-spacing:1.5px;
 }
 
 .bpSSTag {
-    color: #72c5ff;
-    font-size: 9px;
-    letter-spacing: 1px;
+  color:#72c5ff;
+  font-size:9px;
 }
 
-.bpSSDescription {
-    color: #91a9c5;
-    font-size: 10px;
-    line-height: 1.6;
-    margin-bottom: 10px;
+.bpSSDescription,.bpSSNote {
+  color:#91a9c5;
+  font-size:10px;
+  line-height:1.6;
+  margin-bottom:10px;
+}
+
+#bpSSToken {
+  display:block;
+  width:100%;
+  padding:12px;
+  margin-top:8px;
+  border:1px solid #45698788;
+  border-radius:8px;
+  background:#07111e;
+  color:white;
+}
+
+#bpSSTokenSave,#bpSSForget,#bpSSButton {
+  width:100%;
+  min-height:40px;
+  margin-top:8px;
 }
 
 #bpSSButton {
-    width: 100%;
-    min-height: 40px;
-    padding: 11px;
-    border: 1px solid #65bdff88;
-    border-radius: 8px;
-    background: linear-gradient(110deg,#14558b,#167fc1);
-    color: white;
-    font-size: 10px;
-    font-weight: 900;
-    letter-spacing: 1.2px;
-    cursor: pointer;
-}
-
-#bpSSButton:disabled {
-    opacity: .55;
-    cursor: wait;
+  background:linear-gradient(110deg,#14558b,#167fc1);
 }
 
 #bpSSStatus {
-    margin-top: 9px;
-    min-height: 14px;
-    color: #91b8d9;
-    font-size: 10px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-}
-
-.bpSSNote {
-    margin-top: 7px;
-    color: #718ca8;
-    font-size: 9px;
-    line-height: 1.5;
+  margin-top:9px;
+  min-height:14px;
+  color:#91b8d9;
+  font-size:10px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
 }
 
 .bpSSLinks a {
-    color: #72c5ff;
-    display: inline-block;
-    margin-top: 5px;
-    text-decoration: underline;
+  display:block;
+  margin-top:5px;
+  color:#72c5ff;
 }
 
-
-
-/* BLUCKY OLED V1 — SESSION TOKEN + CROP */
-
-#bpSSToken {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    margin-top: 8px;
-    padding: 12px;
-    border: 1px solid #45698788;
-    border-radius: 8px;
-    outline: none;
-    background: #07111e;
-    color: #eaf4ff;
-    font-size: 12px;
+@media(min-width:700px) {
+  #stage { height:55vh; }
+  #controls {
+    grid-template-columns:1fr 1fr;
+    align-items:start;
+  }
+  #bpSSPanel { grid-column:1/-1; }
 }
-
-#bpSSToken:focus {
-    border-color: #55baff;
-}
-
-#bpSSTokenSave,
-#bpSSForget {
-    width: 100%;
-    min-height: 38px;
-    margin-top: 7px;
-    border: 1px solid #45698788;
-    border-radius: 8px;
-    background: #102b45;
-    color: #dcecff;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: .7px;
-}
-
-#bpSSButton {
-    margin-top: 8px;
-}
-
-#bpSSTokenSave:disabled,
-#bpSSButton:disabled,
-#bpSSForget:disabled {
-    opacity: .55;
-}
-
-
-
 </style>
 </head>
 
 <body>
+<div id="app">
 
-<div id="appLayout">
+<header>
+  <strong>BLUCKY PRIME</strong>
+  <small>FLEXIBLE OLED LAB · 2D MATERIAL TESTING</small>
+</header>
 
-    <section id="viewport">
-        <div class="brand">
-            <strong>BLUCKY PRIME</strong>
-            <span>FIXED-BASE V-JOINT OLED DISPLAY</span>
-        </div>
+<section id="stage">
+  <div id="stageLabel">CONTINUOUS OLED SHEET · SIDE VIEW</div>
+  <canvas id="sheetCanvas"></canvas>
+  <div id="stageHint">
+    TOUCH / DRAG THE SHEET TO DEFORM IT
+  </div>
+</section>
 
-        <div class="hint">
-            DRAG TO ROTATE · PINCH / SCROLL TO ZOOM
-        </div>
-    </section>
+<main id="controls">
 
-    <section id="controls">
+<section class="panel">
+  <h3>SHEET DIMENSIONS</h3>
 
-        <div id="foldPanel">
-
-            <div class="panel-heading">
-                <strong>DISPLAY FOLD ANGLE</strong>
-                <span id="angleValue">90°</span>
-            </div>
-
-            <input
-                id="angleSlider"
-                type="range"
-                min="0"
-                max="135"
-                step="1"
-                value="90"
-            >
-
-            <div class="range-labels">
-                <span>CLOSED · 0°</span>
-                <span>LAPTOP · 90°</span>
-                <span>MAX · 135°</span>
-            </div>
-
-            <div class="buttons">
-                <button id="closeBtn" type="button">
-                    CLOSE
-                </button>
-
-                <button id="laptopBtn" type="button">
-                    LAPTOP 90°
-                </button>
-
-                <button id="openBtn" type="button">
-                    OPEN 135°
-                </button>
-            </div>
-
-            <button
-                id="resetViewBtn"
-                type="button"
-                style="width:100%;margin-top:7px"
-            >
-                RESET CAMERA VIEW
-            </button>
-
-        </div>
-
-        <div id="bpSSPanel">
-
-    <div class="bpSSHeader">
-        <span class="bpSSTitle">VISUAL INSPECTION</span>
-        <span class="bpSSTag">BLUCKY / OLED V1</span>
+  <div class="control">
+    <div class="controlHead">
+      <label>Sheet length</label>
+      <output id="lengthOut"></output>
     </div>
+    <input id="length" type="range"
+      min="100" max="500" step="5" value="300">
+  </div>
 
-    <div class="bpSSDescription">
-        Capture the visible webpage, select any area, and
-        upload the cropped image to GitHub.
+  <div class="control">
+    <div class="controlHead">
+      <label>Sheet thickness</label>
+      <output id="thicknessOut"></output>
     </div>
+    <input id="thickness" type="range"
+      min="0.1" max="5" step="0.1" value="1">
+  </div>
 
-    <input
-        id="bpSSToken"
-        type="password"
-        placeholder="GitHub token — enter once"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-    >
-
-    <button id="bpSSTokenSave" type="button">
-        SAVE TOKEN FOR THIS SESSION
-    </button>
-
-    <button id="bpSSButton" type="button">
-        TAKE PAGE SCREENSHOT
-    </button>
-
-    <button id="bpSSForget" type="button">
-        FORGET TOKEN
-    </button>
-
-    <div id="bpSSStatus">
-        Enter your GitHub token once to begin.
+  <div class="control">
+    <div class="controlHead">
+      <label>Material stiffness</label>
+      <output id="stiffnessOut"></output>
     </div>
+    <input id="stiffness" type="range"
+      min="0.1" max="10" step="0.1" value="2">
+  </div>
 
-    <div class="bpSSNote">
-        Token stays in page memory only. Refreshing the page
-        clears it. Only your selected crop is uploaded.
+  <div class="control">
+    <div class="controlHead">
+      <label>Maximum strain limit</label>
+      <output id="strainLimitOut"></output>
     </div>
+    <input id="strainLimit" type="range"
+      min="0.1" max="10" step="0.1" value="2">
+  </div>
+</section>
 
-</div>
+<section class="panel">
+  <h3>FOLD TEST</h3>
 
-    </section>
+  <div class="control">
+    <div class="controlHead">
+      <label>Target fold angle</label>
+      <output id="angleOut"></output>
+    </div>
+    <input id="angle" type="range"
+      min="0" max="135" step="1" value="0">
+  </div>
+
+  <div class="control">
+    <div class="controlHead">
+      <label>Applied bending stiffness</label>
+      <output id="bendOut"></output>
+    </div>
+    <input id="bend" type="range"
+      min="0.1" max="10" step="0.1" value="2">
+  </div>
+
+  <div class="buttons">
+    <button id="reset">RESET SHEET</button>
+    <button id="straight">STRAIGHT</button>
+    <button id="pause">PAUSE</button>
+  </div>
+</section>
+
+<section class="panel">
+  <h3>LIVE MEASUREMENTS</h3>
+  <div id="metrics">
+    <div class="metric">
+      <small>MAX STRAIN</small>
+      <strong id="maxStrain">0.00%</strong>
+    </div>
+    <div class="metric">
+      <small>MIN RADIUS</small>
+      <strong id="minRadius">—</strong>
+    </div>
+    <div class="metric">
+      <small>STATUS</small>
+      <strong id="status">READY</strong>
+    </div>
+  </div>
+</section>
+
+<section id="bpSSPanel">
+  <div class="bpSSHeader">
+    <span class="bpSSTitle">VISUAL INSPECTION</span>
+    <span class="bpSSTag">FLEXIBLE OLED LAB</span>
+  </div>
+
+  <div class="bpSSDescription">
+    Capture the webpage, crop any area, and upload the image
+    together with the current sheet conditions.
+  </div>
+
+  <input id="bpSSToken" type="password"
+    placeholder="GitHub token — enter once"
+    autocomplete="off">
+
+  <button id="bpSSTokenSave" type="button">
+    SAVE TOKEN FOR THIS SESSION
+  </button>
+
+  <button id="bpSSButton" type="button">
+    TAKE PAGE SCREENSHOT
+  </button>
+
+  <button id="bpSSForget" type="button">
+    FORGET TOKEN
+  </button>
+
+  <div id="bpSSStatus">
+    Enter GitHub token to begin.
+  </div>
+
+  <div class="bpSSNote">
+    Token stays in page memory only. Refreshing clears it.
+    Only the selected crop and matching report are uploaded.
+  </div>
+</section>
+
+</main>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
-<script type="module">
-
-import * as THREE from "three";
-
-import { OrbitControls } from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
-
-try {
-
-    // ========================================================
-    // SCENE
-    // ========================================================
-
-    const viewport = document.getElementById("viewport");
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07101d);
-
-    const camera = new THREE.PerspectiveCamera(
-        36,
-        viewport.clientWidth / viewport.clientHeight,
-        0.1,
-        2500
-    );
-
-    camera.position.set(560, 430, 690);
-
-    const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        preserveDrawingBuffer: true
-    });
-
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-
-    renderer.setSize(
-        viewport.clientWidth,
-        viewport.clientHeight
-    );
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-
-    viewport.appendChild(renderer.domElement);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.065;
-    controls.target.set(0, 0, 0);
-    controls.update();
-
-    // ========================================================
-    // DISPLAY DIMENSIONS — EXACT 16:20
-    // ========================================================
-
-    const DISPLAY_WIDTH = 360;
-    const DISPLAY_LENGTH = 450;
-
-    const HALF_LENGTH = DISPLAY_LENGTH / 2;
-
-    const WIDTH_SEGMENTS = 64;
-    const LENGTH_SEGMENTS = 360;
-
-    // Small V-shaped flexible connector.
-    const JOINT_HALF_WIDTH = 8;
-    const V_DEPTH = 8;
-
-    // ========================================================
-    // FIXED BASE + MOVING MAIN DISPLAY PROFILE
-    // ========================================================
-
-    function getProfile(s, angleDeg) {
-
-        const angle = THREE.MathUtils.degToRad(
-            THREE.MathUtils.clamp(
-                Number(angleDeg),
-                0,
-                135
-            )
-        );
-
-        // 90° = upright main display.
-        // 135° = maximum opening.
-        // 0° = folded closed.
-        const rotation = Math.PI - angle;
-
-        const sinR = Math.sin(rotation);
-        const cosR = Math.cos(rotation);
-
-        // BASE DISPLAY — ALWAYS FLAT AND STATIONARY.
-        const baseEnd = {
-            y: 0,
-            z: -JOINT_HALF_WIDTH
-        };
-
-        if (s <= -JOINT_HALF_WIDTH) {
-            return {
-                y: 0,
-                z: s + JOINT_HALF_WIDTH
-            };
-        }
-
-        // MAIN DISPLAY — ROTATES AROUND THE V-JOINT.
-        const mainStart = {
-            y: JOINT_HALF_WIDTH * sinR,
-            z: JOINT_HALF_WIDTH * cosR
-        };
-
-        if (s >= JOINT_HALF_WIDTH) {
-
-            const t = s - JOINT_HALF_WIDTH;
-
-            return {
-                y: mainStart.y + t * sinR,
-                z: mainStart.z + t * cosR
-            };
-        }
-
-        // ====================================================
-        // SHARP V-SHAPED JOINT
-        // ====================================================
-
-        const dy = mainStart.y - baseEnd.y;
-        const dz = mainStart.z - baseEnd.z;
-
-        const length = Math.sqrt(
-            dy * dy + dz * dz
-        );
-
-        let apex;
-
-        if (length < 0.0001) {
-
-            apex = {
-                y: -V_DEPTH,
-                z: baseEnd.z
-            };
-
-        } else {
-
-            const normalY = -dz / length;
-            const normalZ = dy / length;
-
-            apex = {
-                y: (baseEnd.y + mainStart.y) / 2
-                    + normalY * V_DEPTH,
-
-                z: (baseEnd.z + mainStart.z) / 2
-                    + normalZ * V_DEPTH
-            };
-        }
-
-        const t =
-            (s + JOINT_HALF_WIDTH) /
-            (JOINT_HALF_WIDTH * 2);
-
-        // Two straight sections create a real V profile.
-        if (t <= 0.5) {
-
-            const q = t * 2;
-
-            return {
-                y: baseEnd.y + (apex.y - baseEnd.y) * q,
-                z: baseEnd.z + (apex.z - baseEnd.z) * q
-            };
-        }
-
-        const q = (t - 0.5) * 2;
-
-        return {
-            y: apex.y + (mainStart.y - apex.y) * q,
-            z: apex.z + (mainStart.z - apex.z) * q
-        };
-    }
-
-    // ========================================================
-    // ONE CONTINUOUS OLED DISPLAY MESH
-    // ========================================================
-
-    const geometry = new THREE.BufferGeometry();
-
-    const vertexCount =
-        (WIDTH_SEGMENTS + 1) *
-        (LENGTH_SEGMENTS + 1);
-
-    const positions = new Float32Array(vertexCount * 3);
-    const uvs = new Float32Array(vertexCount * 2);
-    const indices = [];
-
-    for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
-
-        const v = j / LENGTH_SEGMENTS;
-
-        const s =
-            (v * 2 - 1) * HALF_LENGTH;
-
-        for (let i = 0; i <= WIDTH_SEGMENTS; i++) {
-
-            const u = i / WIDTH_SEGMENTS;
-
-            const index =
-                j * (WIDTH_SEGMENTS + 1) + i;
-
-            positions[index * 3] = 0;
-            positions[index * 3 + 1] = 0;
-            positions[index * 3 + 2] = 0;
-
-            uvs[index * 2] = u;
-            uvs[index * 2 + 1] = v;
-        }
-    }
-
-    for (let j = 0; j < LENGTH_SEGMENTS; j++) {
-
-        for (let i = 0; i < WIDTH_SEGMENTS; i++) {
-
-            const a =
-                j * (WIDTH_SEGMENTS + 1) + i;
-
-            const b = a + 1;
-
-            const c =
-                (j + 1) * (WIDTH_SEGMENTS + 1) + i;
-
-            const d = c + 1;
-
-            indices.push(a, c, b);
-            indices.push(b, c, d);
-        }
-    }
-
-    geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(positions, 3)
-    );
-
-    geometry.setAttribute(
-        "uv",
-        new THREE.BufferAttribute(uvs, 2)
-    );
-
-    geometry.setIndex(indices);
-
-    const oledMaterial = new THREE.MeshStandardMaterial({
-        color: 0x10243b,
-        metalness: 0.12,
-        roughness: 0.34,
-        side: THREE.DoubleSide
-    });
-
-    const oledMesh = new THREE.Mesh(
-        geometry,
-        oledMaterial
-    );
-
-    oledMesh.name = "BLUCKY_FIXED_BASE_V_JOINT_OLED_DISPLAY";
-
-    scene.add(oledMesh);
-
-    // ========================================================
-    // DISPLAY EDGE LINES
-    // ========================================================
-
-    const edgeLines = new THREE.Group();
-    scene.add(edgeLines);
-
-    let currentAngle = 90;
-
-    function createEdgeLine(side) {
-
-        const points = [];
-
-        for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
-
-            const v = j / LENGTH_SEGMENTS;
-
-            const s =
-                (v * 2 - 1) * HALF_LENGTH;
-
-            const p = getProfile(s, currentAngle);
-
-            points.push(
-                new THREE.Vector3(
-                    side * DISPLAY_WIDTH / 2,
-                    p.y,
-                    p.z
-                )
-            );
-        }
-
-        const lineGeometry =
-            new THREE.BufferGeometry().setFromPoints(points);
-
-        return new THREE.Line(
-            lineGeometry,
-            new THREE.LineBasicMaterial({
-                color: 0x559bd5,
-                transparent: true,
-                opacity: 0.62
-            })
-        );
-    }
-
-    function rebuildEdges() {
-
-        while (edgeLines.children.length) {
-
-            const child = edgeLines.children[0];
-
-            edgeLines.remove(child);
-
-            child.geometry?.dispose();
-            child.material?.dispose();
-        }
-
-        edgeLines.add(createEdgeLine(-1));
-        edgeLines.add(createEdgeLine(1));
-    }
-
-    // ========================================================
-    // UPDATE DISPLAY GEOMETRY
-    // ========================================================
-
-    function updateDisplay(angleDeg) {
-
-        const angle = THREE.MathUtils.clamp(
-            Number(angleDeg),
-            0,
-            135
-        );
-
-        const pos = geometry.attributes.position.array;
-
-        for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
-
-            const v = j / LENGTH_SEGMENTS;
-
-            const s =
-                (v * 2 - 1) * HALF_LENGTH;
-
-            const profile = getProfile(s, angle);
-
-            for (let i = 0; i <= WIDTH_SEGMENTS; i++) {
-
-                const u = i / WIDTH_SEGMENTS;
-
-                const x =
-                    (u - 0.5) * DISPLAY_WIDTH;
-
-                const index =
-                    j * (WIDTH_SEGMENTS + 1) + i;
-
-                pos[index * 3] = x;
-                pos[index * 3 + 1] = profile.y;
-                pos[index * 3 + 2] = profile.z;
-            }
-        }
-
-        geometry.attributes.position.needsUpdate = true;
-
-        geometry.computeVertexNormals();
-        geometry.computeBoundingBox();
-        geometry.computeBoundingSphere();
-
-        document.getElementById("angleValue").textContent =
-            Math.round(angle) + "°";
-    }
-
-    // ========================================================
-    // ANGLE CONTROL
-    // ========================================================
-
-    const angleSlider =
-        document.getElementById("angleSlider");
-
-    function setAngle(value) {
-
-        currentAngle = THREE.MathUtils.clamp(
-            Number(value),
-            0,
-            135
-        );
-
-        updateDisplay(currentAngle);
-        rebuildEdges();
-
-        angleSlider.value = currentAngle;
-    }
-
-    angleSlider.addEventListener("input", () => {
-        setAngle(angleSlider.value);
-    });
-
-    document.getElementById("closeBtn")
-        .addEventListener("click", () => setAngle(0));
-
-    document.getElementById("laptopBtn")
-        .addEventListener("click", () => setAngle(90));
-
-    document.getElementById("openBtn")
-        .addEventListener("click", () => setAngle(135));
-
-    document.getElementById("resetViewBtn")
-        .addEventListener("click", () => {
-
-            camera.position.set(560, 430, 690);
-            controls.target.set(0, 0, 0);
-            controls.update();
-        });
-
-    // Start in normal laptop position.
-    setAngle(90);
-
-    // ========================================================
-    // SIMPLE DISPLAY LIGHTING
-    // ========================================================
-
-    scene.add(
-        new THREE.HemisphereLight(
-            0xc5e4ff,
-            0x17263a,
-            2.0
-        )
-    );
-
-    const keyLight = new THREE.DirectionalLight(
-        0xffffff,
-        3.2
-    );
-
-    keyLight.position.set(280, 420, 360);
-    scene.add(keyLight);
-
-    const blueLight = new THREE.DirectionalLight(
-        0x4d9fff,
-        1.5
-    );
-
-    blueLight.position.set(-350, 180, -250);
-    scene.add(blueLight);
-
-    // ========================================================
-    // PRESERVED SS CAPTURE / CROP / GITHUB UPLOAD SYSTEM
-    // ========================================================
+<script>
+"use strict";
 
 // ============================================================
+// 1. SHEET MODEL — DISCRETE MASS-SPRING CHAIN
+// ============================================================
+
+const canvas = document.getElementById("sheetCanvas");
+const ctx = canvas.getContext("2d");
+
+const N = 100;
+
+let points = [];
+let previous = [];
+let restLength = 3;
+let paused = false;
+let selected = -1;
+let pointerDown = false;
+
+const ids = [
+  "length","thickness","stiffness",
+  "strainLimit","angle","bend"
+];
+
+const values = {};
+
+ids.forEach(id => {
+  values[id] = document.getElementById(id);
+});
+
+function readSettings() {
+  return {
+    length: Number(values.length.value),
+    thickness: Number(values.thickness.value),
+    stiffness: Number(values.stiffness.value),
+    strainLimit: Number(values.strainLimit.value),
+    angle: Number(values.angle.value),
+    bend: Number(values.bend.value)
+  };
+}
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+  if (points.length === 0) resetSheet();
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+function resetSheet() {
+  const s = readSettings();
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+
+  restLength = s.length / (N - 1);
+
+  const displayScale = Math.min(
+    (width * 0.78) / s.length,
+    1
+  );
+
+  const visibleLength = s.length * displayScale;
+  const startX = (width - visibleLength) / 2;
+  const y = height * 0.55;
+
+  points = [];
+  previous = [];
+
+  for (let i=0;i<N;i++) {
+    const p = {
+      x: startX + i * restLength * displayScale,
+      y: y
+    };
+    points.push({...p});
+    previous.push({...p});
+  }
+}
+
+function constrainDistance(a,b,target,weight=1) {
+  const dx = b.x-a.x;
+  const dy = b.y-a.y;
+  const d = Math.hypot(dx,dy) || 0.00001;
+
+  const error = (d-target)/d;
+  const correction = error * weight;
+
+  const cx = dx * correction * 0.5;
+  const cy = dy * correction * 0.5;
+
+  a.x += cx;
+  a.y += cy;
+  b.x -= cx;
+  b.y -= cy;
+}
+
+// Apply bending resistance by discouraging changes
+// in the angle between neighboring segments.
+function solveBending() {
+  const s = readSettings();
+
+  const amount = Math.min(
+    0.95,
+    s.bend * s.stiffness * 0.008
+  );
+
+  for (let i=1;i<N-1;i++) {
+    const averageX = (points[i-1].x+points[i+1].x)/2;
+    const averageY = (points[i-1].y+points[i+1].y)/2;
+
+    points[i].x += (averageX-points[i].x)*amount;
+    points[i].y += (averageY-points[i].y)*amount;
+  }
+}
+
+function simulate() {
+  if (paused) return;
+
+  const s = readSettings();
+
+  // Verlet integration
+  for (let i=0;i<N;i++) {
+    if (i===0 || i===N-1 || i===selected) continue;
+
+    const p = points[i];
+    const old = previous[i];
+
+    const vx = (p.x-old.x)*0.985;
+    const vy = (p.y-old.y)*0.985;
+
+    previous[i] = {...p};
+
+    p.x += vx;
+    p.y += vy;
+  }
+
+  // Length constraints
+  for (let iteration=0;iteration<8;iteration++) {
+    for (let i=0;i<N-1;i++) {
+      if (i===0 && selected!==0) {
+        constrainDistance(points[i],points[i+1],
+          restLength,1);
+      } else {
+        constrainDistance(points[i],points[i+1],
+          restLength,1);
+      }
+    }
+
+    solveBending();
+  }
+
+  // Restore first anchor.
+  if (points.length) {
+    points[0].x = previous[0].x;
+    points[0].y = previous[0].y;
+  }
+}
+
+// ============================================================
+// 2. MEASUREMENTS
+// ============================================================
+
+function measureSheet() {
+  const s = readSettings();
+  let maxStrain = 0;
+  let minRadius = Infinity;
+
+  for (let i=0;i<N-1;i++) {
+    const dx = points[i+1].x-points[i].x;
+    const dy = points[i+1].y-points[i].y;
+
+    const current = Math.hypot(dx,dy);
+    const strain = Math.abs(current/restLength-1);
+
+    maxStrain = Math.max(maxStrain,strain);
+  }
+
+  for (let i=1;i<N-1;i++) {
+    const a = points[i-1];
+    const b = points[i];
+    const c = points[i+1];
+
+    const ab = Math.hypot(b.x-a.x,b.y-a.y);
+    const bc = Math.hypot(c.x-b.x,c.y-b.y);
+    const ac = Math.hypot(c.x-a.x,c.y-a.y);
+
+    const area2 = Math.abs(
+      (b.x-a.x)*(c.y-a.y) -
+      (b.y-a.y)*(c.x-a.x)
+    );
+
+    if (area2 > 0.0001) {
+      const radius = ab*bc*ac/(2*area2);
+      minRadius = Math.min(minRadius,radius);
+    }
+  }
+
+  const strainPercent = maxStrain*100;
+
+  document.getElementById("maxStrain").textContent =
+    strainPercent.toFixed(2)+"%";
+
+  document.getElementById("minRadius").textContent =
+    Number.isFinite(minRadius)
+      ? minRadius.toFixed(1)
+      : "—";
+
+  const status = document.getElementById("status");
+
+  // This is a user-defined test threshold, not a
+  // verified failure threshold for a real OLED material.
+  if (strainPercent > s.strainLimit) {
+    status.textContent = "LIMIT";
+    status.style.color = "#ff9b83";
+  } else {
+    status.textContent = "READY";
+    status.style.color = "#69c5ff";
+  }
+}
+
+// ============================================================
+// 3. DRAW
+// ============================================================
+
+function drawSheet() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+
+  ctx.clearRect(0,0,w,h);
+
+  // Background grid
+  ctx.strokeStyle = "rgba(110,170,220,0.09)";
+  ctx.lineWidth = 1;
+
+  for (let x=0;x<w;x+=25) {
+    ctx.beginPath();
+    ctx.moveTo(x,0);
+    ctx.lineTo(x,h);
+    ctx.stroke();
+  }
+
+  for (let y=0;y<h;y+=25) {
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.lineTo(w,y);
+    ctx.stroke();
+  }
+
+  if (points.length<2) return;
+
+  const s = readSettings();
+
+  // Sheet outline / surface
+  ctx.beginPath();
+  ctx.moveTo(points[0].x,points[0].y);
+
+  for (let i=1;i<N;i++) {
+    ctx.lineTo(points[i].x,points[i].y);
+  }
+
+  ctx.strokeStyle = "#54c9ff";
+  ctx.lineWidth = Math.max(2,s.thickness*1.2);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "#219dff";
+  ctx.shadowBlur = 12;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Interactive nodes
+  for (let i=0;i<N;i+=5) {
+    ctx.beginPath();
+    ctx.arc(points[i].x,points[i].y,2.2,0,Math.PI*2);
+    ctx.fillStyle = "#b9eaff";
+    ctx.fill();
+  }
+
+  measureSheet();
+}
+
+function frame() {
+  simulate();
+  drawSheet();
+  requestAnimationFrame(frame);
+}
+
+// ============================================================
+// 4. TOUCH / MOUSE DRAG
+// ============================================================
+
+function pointerPosition(event) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x:event.clientX-r.left,
+    y:event.clientY-r.top
+  };
+}
+
+canvas.addEventListener("pointerdown",event => {
+  const p = pointerPosition(event);
+
+  let nearest = -1;
+  let distance = 30;
+
+  points.forEach((point,i) => {
+    const d = Math.hypot(point.x-p.x,point.y-p.y);
+    if (d<distance) {
+      distance=d;
+      nearest=i;
+    }
+  });
+
+  if (nearest>=0) {
+    selected=nearest;
+    pointerDown=true;
+    canvas.setPointerCapture(event.pointerId);
+  }
+});
+
+canvas.addEventListener("pointermove",event => {
+  if (!pointerDown || selected<0) return;
+
+  const p=pointerPosition(event);
+
+  points[selected].x=p.x;
+  points[selected].y=p.y;
+  previous[selected]={...p};
+});
+
+function releasePointer() {
+  pointerDown=false;
+  selected=-1;
+}
+
+canvas.addEventListener("pointerup",releasePointer);
+canvas.addEventListener("pointercancel",releasePointer);
+
+// ============================================================
+// 5. CONTROL BINDINGS
+// ============================================================
+
+function updateLabels() {
+  const s=readSettings();
+
+  document.getElementById("lengthOut").textContent =
+    s.length+" mm";
+
+  document.getElementById("thicknessOut").textContent =
+    s.thickness.toFixed(1)+" mm";
+
+  document.getElementById("stiffnessOut").textContent =
+    s.stiffness.toFixed(1);
+
+  document.getElementById("strainLimitOut").textContent =
+    s.strainLimit.toFixed(1)+"%";
+
+  document.getElementById("angleOut").textContent =
+    s.angle+"°";
+
+  document.getElementById("bendOut").textContent =
+    s.bend.toFixed(1);
+}
+
+ids.forEach(id => {
+  values[id].addEventListener("input",()=>{
+    updateLabels();
+
+    if (id==="length") resetSheet();
+  });
+});
+
+document.getElementById("reset").onclick=resetSheet;
+
+document.getElementById("straight").onclick=()=>{
+  resetSheet();
+};
+
+document.getElementById("pause").onclick=event=>{
+  paused=!paused;
+  event.target.textContent=paused?"RESUME":"PAUSE";
+};
+
+// ============================================================
+// 6. REPORT DATA FOR SCREENSHOT WORKFLOW
+// ============================================================
+
+window.getSheetState = function() {
+  const s=readSettings();
+
+  const nodes=points.map(p=>({
+    x:Number(p.x.toFixed(3)),
+    y:Number(p.y.toFixed(3))
+  }));
+
+  return {
+    settings:s,
+    nodeCount:N,
+    restSegmentLength:restLength,
+    measured:{
+      maximumStrainPercent:
+        Number(document.getElementById("maxStrain")
+          .textContent.replace("%","")),
+      minimumRadius:
+        document.getElementById("minRadius").textContent,
+      status:document.getElementById("status").textContent
+    },
+    nodeCoordinates:nodes,
+    paused:paused
+  };
+};
+
+window.renderSheetNow = function() {
+  drawSheet();
+};
+
+// ============================================================
+// START
+// ============================================================
+
+updateLabels();
+resizeCanvas();
+frame();
+
+</script>
+
+<script>
 // BLUCKY OLED V1 SS INSPECTION
 // ============================================================
 
@@ -980,17 +937,16 @@ function bpSSTimestamp() {
 // TECHNICAL REPORT
 // ------------------------------------------------------------
 
+
 function bpSSCreateReport(id, imageInfo) {
 
-    const positionAttribute =
-        geometry.attributes.position;
+    const state = window.getSheetState();
 
-    const report = {
-
-        schemaVersion: "1.0",
+    return {
+        schemaVersion: "2.0",
 
         project: {
-            name: "BLUCKY PRIME Fixed-base V-joint OLED Display",
+            name: "BLUCKY PRIME Flexible OLED Lab",
             repository: "bluckyprime/virtual-laptop",
             source: "foldable-oled-v1/index.html",
             website: location.href,
@@ -1001,114 +957,34 @@ function bpSSCreateReport(id, imageInfo) {
             id: id,
             timestamp: new Date().toISOString(),
             screenshot: imageInfo,
-            scope: "Full visible webpage screenshot with manually selected crop"
+            scope: "User-selected crop from full webpage"
         },
 
         browser: {
             userAgent: navigator.userAgent,
             language: navigator.language,
-            viewportWidth: window.innerWidth,
-            viewportHeight: window.innerHeight,
-            devicePixelRatio: window.devicePixelRatio
+            viewportWidth: innerWidth,
+            viewportHeight: innerHeight,
+            devicePixelRatio: devicePixelRatio
         },
 
-        display: {
-            requestedWidthMM: 360,
-            requestedFullLengthMM: 450,
-            halfLengthMM: 225,
-            maximumOpeningAngleDeg: 135,
-            currentOpeningAngleDeg: currentAngle,
-
-            jointControl: {
-                type: "Fixed-base V-joint",
-                vJointHalfWidthMM: 8,
-                vJointDepthMM: 8,
-                baseScreenRemainsFlat: true,
-                mainScreenRotatesAroundJoint: true,
-                maximumOpeningAngleDeg: 135,
-                defaultOpeningAngleDeg: 90
-            }
+        simulator: {
+            version: "2D Elastic Sheet Playground V1",
+            model: "Discrete mass-spring chain",
+            solver: "Position-based constraint iterations",
+            physicsNote:
+                "Reduced 2D model; not a validated OLED material simulation."
         },
 
-        geometry: {
-            type: geometry.type,
-            vertexCount: positionAttribute.count,
-            indexCount: geometry.index
-                ? geometry.index.count
-                : null,
-            triangleCount: geometry.index
-                ? geometry.index.count / 3
-                : null,
-            boundingBox: geometry.boundingBox
-                ? {
-                    min: bpSSVector(geometry.boundingBox.min),
-                    max: bpSSVector(geometry.boundingBox.max)
-                }
-                : null,
-            boundingSphere: geometry.boundingSphere
-                ? {
-                    center: bpSSVector(geometry.boundingSphere.center),
-                    radius: geometry.boundingSphere.radius
-                }
-                : null
-        },
-
-        mesh: {
-            name: oledMesh.name,
-            visible: oledMesh.visible,
-            position: bpSSVector(oledMesh.position),
-            rotation: bpSSVector(oledMesh.rotation),
-            scale: bpSSVector(oledMesh.scale),
-            material: bpSSMaterial(oledMesh.material)
-        },
-
-        camera: {
-            position: bpSSVector(camera.position),
-            rotation: bpSSVector(camera.rotation),
-            quaternion: {
-                x: camera.quaternion.x,
-                y: camera.quaternion.y,
-                z: camera.quaternion.z,
-                w: camera.quaternion.w
-            },
-            target: bpSSVector(controls.target),
-            distance: camera.position.distanceTo(controls.target),
-            fov: camera.fov,
-            zoom: camera.zoom,
-            aspect: camera.aspect,
-            near: camera.near,
-            far: camera.far
-        },
-
-        renderer: {
-            canvasWidth: renderer.domElement.width,
-            canvasHeight: renderer.domElement.height,
-            pixelRatio: renderer.getPixelRatio(),
-            outputColorSpace: renderer.outputColorSpace,
-            toneMapping: renderer.toneMapping,
-            toneMappingExposure: renderer.toneMappingExposure
-        },
-
-        scene: {
-            background: scene.background?.getHexString
-                ? "#" + scene.background.getHexString()
-                : null,
-            childCount: scene.children.length
-        },
+        sheet: state,
 
         errors: {
-            collectionStartedAt: bpSSStartedAt,
             count: bpSSErrors.length,
             items: bpSSErrors.slice()
         }
     };
-
-    return report;
 }
 
-// ------------------------------------------------------------
-
-// ------------------------------------------------------------
 // FULL PAGE SCREENSHOT + MANUAL CROP + GITHUB
 // ------------------------------------------------------------
 
@@ -1247,8 +1123,7 @@ async function bpSSTakeScreenshot() {
         bpSSSetStatus("Capturing the visible webpage...");
 
         // Render the latest Three.js view.
-        controls.update();
-        renderer.render(scene, camera);
+        window.renderSheetNow?.();
 
         // Capture the actual webpage viewport:
         // 3D canvas + brand + hint + controls + page UI.
@@ -1328,7 +1203,7 @@ async function bpSSTakeScreenshot() {
             bpSSCachedToken,
             imagePath,
             imageBase64,
-            "Add OLED V1 cropped inspection image"
+            "Add Flexible OLED Lab cropped inspection image"
         );
 
         bpSSSetStatus("Image uploaded. Uploading technical report...");
@@ -1339,7 +1214,7 @@ async function bpSSTakeScreenshot() {
             bpSSCachedToken,
             reportPath,
             reportBase64,
-            "Add OLED V1 inspection report"
+            "Add Flexible OLED Lab inspection report"
         );
 
         bpSSSetStatus("");
@@ -1774,70 +1649,8 @@ bpSSButton.addEventListener(
 
 
     // ========================================================
-    // RESPONSIVE RENDERER
-    // ========================================================
-
-    function resizeRenderer() {
-
-        const width = viewport.clientWidth;
-        const height = viewport.clientHeight;
-
-        if (!width || !height) return;
-
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-
-        renderer.setSize(width, height, false);
-    }
-
-    const resizeObserver = new ResizeObserver(
-        resizeRenderer
-    );
-
-    resizeObserver.observe(viewport);
-
-    resizeRenderer();
-
-    // ========================================================
-    // ANIMATION LOOP
-    // ========================================================
-
-    function animate() {
-
-        requestAnimationFrame(animate);
-
-        controls.update();
-        renderer.render(scene, camera);
-    }
-
-    animate();
-
-} catch (error) {
-
-    console.error("BLUCKY OLED error:", error);
-
-    const box = document.createElement("div");
-
-    box.style.cssText = `
-        position:fixed;
-        left:10px;
-        right:10px;
-        bottom:10px;
-        padding:12px;
-        z-index:9999;
-        color:#ffd5d5;
-        background:#451a25;
-        border:1px solid #a64b5d;
-        border-radius:8px;
-        font-size:12px;
-        white-space:pre-wrap;
-    `;
-
-    box.textContent = String(error?.stack || error);
-
-    document.body.appendChild(box);
-}
-
+    
 </script>
+
 </body>
 </html>
