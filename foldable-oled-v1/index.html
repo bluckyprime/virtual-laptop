@@ -737,9 +737,9 @@ try {
 
     displayGroup.name = "BLUCKY_OLED_COMPLETE_MODEL";
 
-    // +90 degrees around world Y:
-    // clockwise when viewed from above.
-    displayGroup.rotation.y = 0;
+    // Rotated +90 degrees around the vertical world Y-axis.
+    // Base remains parallel to the ground.
+    displayGroup.rotation.y = Math.PI / 2;
 
     scene.add(displayGroup);
 
