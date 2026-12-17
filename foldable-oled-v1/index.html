@@ -2,11 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
- content="width=device-width, initial-scale=1, maximum-scale=1">
-
-<title>BLUCKY PRIME | Flexible OLED Lab</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>BLUCKY PRIME | Flexible OLED Lab V2</title>
 <style>
 :root {
   color-scheme: dark;
@@ -262,6 +259,69 @@ button:active { background:#1768a0; }
   }
   #bpSSPanel { grid-column:1/-1; }
 }
+
+#stage {
+  height: 52vh;
+  min-height: 320px;
+}
+
+#sheetCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.physicsNote {
+  color: #91aac2;
+  font-size: 10px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+#metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.metric {
+  padding: 10px;
+  background: #071523;
+  border: 1px solid #4e9aca25;
+  border-radius: 8px;
+}
+
+.metric small {
+  display: block;
+  color: #8ba9c5;
+  font-size: 9px;
+  margin-bottom: 7px;
+}
+
+.metric strong {
+  font-size: 15px;
+  color: #d9efff;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.buttons button {
+  flex: 1;
+  min-width: 75px;
+  padding: 10px;
+}
+
+@media(max-width:420px) {
+  #stage {
+    height: 44vh;
+    min-height: 270px;
+  }
+}
+
 </style>
 </head>
 
@@ -270,25 +330,29 @@ button:active { background:#1768a0; }
 
 <header>
   <strong>BLUCKY PRIME</strong>
-  <small>FLEXIBLE OLED LAB · 2D MATERIAL TESTING</small>
+  <small>FLEXIBLE OLED LAB · DISCRETE ELASTICA V2</small>
 </header>
 
 <section id="stage">
-  <div id="stageLabel">CONTINUOUS OLED SHEET · SIDE VIEW</div>
+  <div id="stageLabel">
+    CONTINUOUS OLED SHEET · SIDE CROSS-SECTION
+  </div>
+
   <canvas id="sheetCanvas"></canvas>
+
   <div id="stageHint">
-    TOUCH / DRAG THE SHEET TO DEFORM IT
+    ENERGY-MINIMIZED ELASTIC BENDING · 2D REDUCED MODEL
   </div>
 </section>
 
 <main id="controls">
 
 <section class="panel">
-  <h3>SHEET DIMENSIONS</h3>
+  <h3>SHEET GEOMETRY</h3>
 
   <div class="control">
     <div class="controlHead">
-      <label>Sheet length</label>
+      <label>Total sheet length</label>
       <output id="lengthOut"></output>
     </div>
     <input id="length" type="range"
@@ -301,72 +365,98 @@ button:active { background:#1768a0; }
       <output id="thicknessOut"></output>
     </div>
     <input id="thickness" type="range"
-      min="0.1" max="5" step="0.1" value="1">
+      min="0.1" max="3" step="0.1" value="0.5">
   </div>
 
   <div class="control">
     <div class="controlHead">
-      <label>Material stiffness</label>
-      <output id="stiffnessOut"></output>
+      <label>Minimum bend radius</label>
+      <output id="radiusOut"></output>
     </div>
-    <input id="stiffness" type="range"
-      min="0.1" max="10" step="0.1" value="2">
+    <input id="radius" type="range"
+      min="1" max="30" step="0.5" value="3">
   </div>
 
   <div class="control">
     <div class="controlHead">
-      <label>Maximum strain limit</label>
+      <label>Opening angle</label>
+      <output id="angleOut"></output>
+    </div>
+    <input id="angle" type="range"
+      min="0" max="135" step="1" value="90">
+  </div>
+</section>
+
+<section class="panel">
+  <h3>MATERIAL MODEL</h3>
+
+  <div class="control">
+    <div class="controlHead">
+      <label>Rigid panel stiffness</label>
+      <output id="panelStiffnessOut"></output>
+    </div>
+    <input id="panelStiffness" type="range"
+      min="10" max="1000" step="10" value="500">
+  </div>
+
+  <div class="control">
+    <div class="controlHead">
+      <label>Flexible zone stiffness</label>
+      <output id="flexStiffnessOut"></output>
+    </div>
+    <input id="flexStiffness" type="range"
+      min="0.1" max="100" step="0.1" value="2">
+  </div>
+
+  <div class="control">
+    <div class="controlHead">
+      <label>Test strain limit</label>
       <output id="strainLimitOut"></output>
     </div>
     <input id="strainLimit" type="range"
       min="0.1" max="10" step="0.1" value="2">
   </div>
-</section>
-
-<section class="panel">
-  <h3>FOLD TEST</h3>
-
-  <div class="control">
-    <div class="controlHead">
-      <label>Target fold angle</label>
-      <output id="angleOut"></output>
-    </div>
-    <input id="angle" type="range"
-      min="0" max="135" step="1" value="0">
-  </div>
-
-  <div class="control">
-    <div class="controlHead">
-      <label>Applied bending stiffness</label>
-      <output id="bendOut"></output>
-    </div>
-    <input id="bend" type="range"
-      min="0.1" max="10" step="0.1" value="2">
-  </div>
 
   <div class="buttons">
-    <button id="reset">RESET SHEET</button>
-    <button id="straight">STRAIGHT</button>
+    <button id="reset">RESET</button>
+    <button id="flat">FLAT</button>
     <button id="pause">PAUSE</button>
   </div>
 </section>
 
 <section class="panel">
-  <h3>LIVE MEASUREMENTS</h3>
+  <h3>LIVE PHYSICS MEASUREMENTS</h3>
+
   <div id="metrics">
+
     <div class="metric">
-      <small>MAX STRAIN</small>
-      <strong id="maxStrain">0.00%</strong>
-    </div>
-    <div class="metric">
-      <small>MIN RADIUS</small>
+      <small>MINIMUM RADIUS</small>
       <strong id="minRadius">—</strong>
     </div>
+
     <div class="metric">
-      <small>STATUS</small>
+      <small>MAXIMUM ESTIMATED STRAIN</small>
+      <strong id="maxStrain">—</strong>
+    </div>
+
+    <div class="metric">
+      <small>BENDING ENERGY</small>
+      <strong id="energy">—</strong>
+    </div>
+
+    <div class="metric">
+      <small>MODEL STATUS</small>
       <strong id="status">READY</strong>
     </div>
+
   </div>
+
+  <p class="physicsNote">
+    Reduced 2D elastica model. The displayed strain is a
+    homogeneous-sheet estimate, not a validated OLED failure
+    prediction. Self-contact and multilayer material failure
+    are not yet solved.
+  </p>
 </section>
 
 <section id="bpSSPanel">
@@ -411,433 +501,728 @@ button:active { background:#1768a0; }
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
+
 <script>
 "use strict";
 
 // ============================================================
-// 1. SHEET MODEL — DISCRETE MASS-SPRING CHAIN
+// BLUCKY PRIME — DISCRETE ELASTICA V2
+//
+// Model:
+// - Continuous centerline with finite sheet thickness.
+// - Prescribed end rotation.
+// - Bending-energy-minimizing curvature distribution.
+// - High stiffness in panel regions.
+// - Low stiffness in flexible fold region.
+// - Minimum-radius curvature cap.
+// 
+// This is a reduced 2D elastica model, not full shell FEA.
 // ============================================================
 
 const canvas = document.getElementById("sheetCanvas");
 const ctx = canvas.getContext("2d");
 
-const N = 100;
-
-let points = [];
-let previous = [];
-let restLength = 3;
-let paused = false;
-let selected = -1;
-let pointerDown = false;
-
 const ids = [
-  "length","thickness","stiffness",
-  "strainLimit","angle","bend"
+  "length",
+  "thickness",
+  "radius",
+  "angle",
+  "panelStiffness",
+  "flexStiffness",
+  "strainLimit"
 ];
 
-const values = {};
+const controls = {};
 
 ids.forEach(id => {
-  values[id] = document.getElementById(id);
+  controls[id] = document.getElementById(id);
 });
 
-function readSettings() {
+const outputs = {
+  length: document.getElementById("lengthOut"),
+  thickness: document.getElementById("thicknessOut"),
+  radius: document.getElementById("radiusOut"),
+  angle: document.getElementById("angleOut"),
+  panelStiffness: document.getElementById("panelStiffnessOut"),
+  flexStiffness: document.getElementById("flexStiffnessOut"),
+  strainLimit: document.getElementById("strainLimitOut")
+};
+
+let paused = false;
+let lastModel = null;
+
+const SEGMENTS = 320;
+
+function settings() {
   return {
-    length: Number(values.length.value),
-    thickness: Number(values.thickness.value),
-    stiffness: Number(values.stiffness.value),
-    strainLimit: Number(values.strainLimit.value),
-    angle: Number(values.angle.value),
-    bend: Number(values.bend.value)
+    length: Number(controls.length.value),
+    thickness: Number(controls.thickness.value),
+    radius: Number(controls.radius.value),
+    angle: Number(controls.angle.value),
+    panelStiffness: Number(controls.panelStiffness.value),
+    flexStiffness: Number(controls.flexStiffness.value),
+    strainLimit: Number(controls.strainLimit.value)
   };
 }
 
-function resizeCanvas() {
-  const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+function updateLabels() {
+  const s = settings();
 
-  canvas.width = Math.round(rect.width * dpr);
-  canvas.height = Math.round(rect.height * dpr);
-
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-
-  if (points.length === 0) resetSheet();
+  outputs.length.textContent = s.length.toFixed(0) + " mm";
+  outputs.thickness.textContent = s.thickness.toFixed(2) + " mm";
+  outputs.radius.textContent = s.radius.toFixed(1) + " mm";
+  outputs.angle.textContent = s.angle.toFixed(0) + "°";
+  outputs.panelStiffness.textContent =
+    s.panelStiffness.toFixed(0);
+  outputs.flexStiffness.textContent =
+    s.flexStiffness.toFixed(1);
+  outputs.strainLimit.textContent =
+    s.strainLimit.toFixed(1) + "%";
 }
 
-window.addEventListener("resize", resizeCanvas);
+// ------------------------------------------------------------
+// FLEXIBLE ZONE
+// ------------------------------------------------------------
 
-function resetSheet() {
-  const s = readSettings();
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
+function bendingStiffness(position, s) {
 
-  restLength = s.length / (N - 1);
+  // Fold zone centered at 55% of the sheet length.
+  // Width = 16% of total sheet length.
 
-  const displayScale = Math.min(
-    (width * 0.78) / s.length,
-    1
+  const center = 0.55;
+  const halfWidth = 0.08;
+
+  const distance = Math.abs(position - center);
+
+  if (distance <= halfWidth) {
+    return s.flexStiffness;
+  }
+
+  // Smooth transition between flexible zone and rigid panels.
+  const transitionWidth = 0.035;
+
+  if (distance < halfWidth + transitionWidth) {
+
+    const t =
+      (distance - halfWidth) / transitionWidth;
+
+    const smooth = t * t * (3 - 2 * t);
+
+    return (
+      s.flexStiffness * (1 - smooth)
+      + s.panelStiffness * smooth
+    );
+  }
+
+  return s.panelStiffness;
+}
+
+// ------------------------------------------------------------
+// MINIMUM ENERGY CURVATURE DISTRIBUTION
+//
+// For prescribed total rotation, minimizing:
+//
+// E = 1/2 * integral(B * curvature^2 ds)
+//
+// gives curvature proportional to 1/B.
+//
+// A curvature cap enforces the requested minimum bend radius.
+// ------------------------------------------------------------
+
+function distributeCurvature(s) {
+
+  const ds = s.length / SEGMENTS;
+
+  const totalTurn =
+    (180 - s.angle) * Math.PI / 180;
+
+  const stiffness = [];
+  const curvature = new Array(SEGMENTS).fill(0);
+
+  for (let i = 0; i < SEGMENTS; i++) {
+
+    const position = (i + 0.5) / SEGMENTS;
+
+    stiffness.push(
+      bendingStiffness(position, s)
+    );
+  }
+
+  const maximumCurvature = 1 / s.radius;
+
+  let remainingTurn = totalTurn;
+
+  let active = new Set(
+    Array.from({length: SEGMENTS}, (_, i) => i)
   );
 
-  const visibleLength = s.length * displayScale;
-  const startX = (width - visibleLength) / 2;
-  const y = height * 0.55;
+  // Iterative constrained energy minimization.
+  for (let pass = 0; pass < SEGMENTS; pass++) {
 
-  points = [];
-  previous = [];
+    if (remainingTurn <= 1e-10 || active.size === 0) {
+      break;
+    }
 
-  for (let i=0;i<N;i++) {
-    const p = {
-      x: startX + i * restLength * displayScale,
-      y: y
-    };
-    points.push({...p});
-    previous.push({...p});
-  }
-}
+    let inverseSum = 0;
 
-function constrainDistance(a,b,target,weight=1) {
-  const dx = b.x-a.x;
-  const dy = b.y-a.y;
-  const d = Math.hypot(dx,dy) || 0.00001;
+    for (const i of active) {
+      inverseSum += 1 / stiffness[i];
+    }
 
-  const error = (d-target)/d;
-  const correction = error * weight;
+    if (inverseSum <= 0) break;
 
-  const cx = dx * correction * 0.5;
-  const cy = dy * correction * 0.5;
+    let saturated = [];
 
-  a.x += cx;
-  a.y += cy;
-  b.x -= cx;
-  b.y -= cy;
-}
+    for (const i of active) {
 
-// Apply bending resistance by discouraging changes
-// in the angle between neighboring segments.
-function solveBending() {
-  const s = readSettings();
+      const proposed =
+        remainingTurn *
+        (1 / stiffness[i]) / inverseSum / ds;
 
-  const amount = Math.min(
-    0.95,
-    s.bend * s.stiffness * 0.008
-  );
-
-  for (let i=1;i<N-1;i++) {
-    const averageX = (points[i-1].x+points[i+1].x)/2;
-    const averageY = (points[i-1].y+points[i+1].y)/2;
-
-    points[i].x += (averageX-points[i].x)*amount;
-    points[i].y += (averageY-points[i].y)*amount;
-  }
-}
-
-function simulate() {
-  if (paused) return;
-
-  const s = readSettings();
-
-  // Verlet integration
-  for (let i=0;i<N;i++) {
-    if (i===0 || i===N-1 || i===selected) continue;
-
-    const p = points[i];
-    const old = previous[i];
-
-    const vx = (p.x-old.x)*0.985;
-    const vy = (p.y-old.y)*0.985;
-
-    previous[i] = {...p};
-
-    p.x += vx;
-    p.y += vy;
-  }
-
-  // Length constraints
-  for (let iteration=0;iteration<8;iteration++) {
-    for (let i=0;i<N-1;i++) {
-      if (i===0 && selected!==0) {
-        constrainDistance(points[i],points[i+1],
-          restLength,1);
-      } else {
-        constrainDistance(points[i],points[i+1],
-          restLength,1);
+      if (proposed > maximumCurvature) {
+        saturated.push(i);
       }
     }
 
-    solveBending();
-  }
+    if (saturated.length === 0) {
 
-  // Restore first anchor.
-  if (points.length) {
-    points[0].x = previous[0].x;
-    points[0].y = previous[0].y;
-  }
-}
+      for (const i of active) {
 
-// ============================================================
-// 2. MEASUREMENTS
-// ============================================================
+        curvature[i] =
+          remainingTurn *
+          (1 / stiffness[i]) / inverseSum / ds;
+      }
 
-function measureSheet() {
-  const s = readSettings();
-  let maxStrain = 0;
-  let minRadius = Infinity;
+      remainingTurn = 0;
+      break;
+    }
 
-  for (let i=0;i<N-1;i++) {
-    const dx = points[i+1].x-points[i].x;
-    const dy = points[i+1].y-points[i].y;
+    for (const i of saturated) {
 
-    const current = Math.hypot(dx,dy);
-    const strain = Math.abs(current/restLength-1);
+      curvature[i] = maximumCurvature;
 
-    maxStrain = Math.max(maxStrain,strain);
-  }
+      remainingTurn -= maximumCurvature * ds;
 
-  for (let i=1;i<N-1;i++) {
-    const a = points[i-1];
-    const b = points[i];
-    const c = points[i+1];
-
-    const ab = Math.hypot(b.x-a.x,b.y-a.y);
-    const bc = Math.hypot(c.x-b.x,c.y-b.y);
-    const ac = Math.hypot(c.x-a.x,c.y-a.y);
-
-    const area2 = Math.abs(
-      (b.x-a.x)*(c.y-a.y) -
-      (b.y-a.y)*(c.x-a.x)
-    );
-
-    if (area2 > 0.0001) {
-      const radius = ab*bc*ac/(2*area2);
-      minRadius = Math.min(minRadius,radius);
+      active.delete(i);
     }
   }
 
-  const strainPercent = maxStrain*100;
+  const achievedTurn = curvature.reduce(
+    (sum, k) => sum + k * ds,
+    0
+  );
 
-  document.getElementById("maxStrain").textContent =
-    strainPercent.toFixed(2)+"%";
-
-  document.getElementById("minRadius").textContent =
-    Number.isFinite(minRadius)
-      ? minRadius.toFixed(1)
-      : "—";
-
-  const status = document.getElementById("status");
-
-  // This is a user-defined test threshold, not a
-  // verified failure threshold for a real OLED material.
-  if (strainPercent > s.strainLimit) {
-    status.textContent = "LIMIT";
-    status.style.color = "#ff9b83";
-  } else {
-    status.textContent = "READY";
-    status.style.color = "#69c5ff";
-  }
+  return {
+    curvature,
+    stiffness,
+    ds,
+    achievedTurn,
+    requestedTurn: totalTurn,
+    feasible: remainingTurn <= 1e-5
+  };
 }
 
-// ============================================================
-// 3. DRAW
-// ============================================================
+// ------------------------------------------------------------
+// INTEGRATE CENTERLINE
+// ------------------------------------------------------------
 
-function drawSheet() {
+function buildSheet(s) {
+
+  const result = distributeCurvature(s);
+
+  const points = [{
+    x: 0,
+    y: 0,
+    theta: 0,
+    curvature: 0
+  }];
+
+  let x = 0;
+  let y = 0;
+  let theta = 0;
+
+  for (let i = 0; i < SEGMENTS; i++) {
+
+    const k = result.curvature[i];
+
+    // Midpoint integration.
+    const midTheta = theta + k * result.ds * 0.5;
+
+    x += Math.cos(midTheta) * result.ds;
+    y += Math.sin(midTheta) * result.ds;
+
+    theta += k * result.ds;
+
+    points.push({
+      x,
+      y,
+      theta,
+      curvature: k
+    });
+  }
+
+  const minRadius = result.curvature.reduce(
+    (minimum, k) => {
+      if (k <= 1e-10) return minimum;
+      return Math.min(minimum, 1 / k);
+    },
+    Infinity
+  );
+
+  // Bending energy per unit width.
+  let energy = 0;
+
+  for (let i = 0; i < SEGMENTS; i++) {
+
+    energy +=
+      0.5 *
+      result.stiffness[i] *
+      result.curvature[i] *
+      result.curvature[i] *
+      result.ds;
+  }
+
+  // Homogeneous sheet approximation only.
+  const estimatedStrain =
+    Number.isFinite(minRadius)
+      ? (s.thickness / (2 * minRadius)) * 100
+      : 0;
+
+  return {
+    points,
+    curvature: result.curvature,
+    stiffness: result.stiffness,
+    ds: result.ds,
+    minRadius,
+    energy,
+    estimatedStrain,
+    feasible: result.feasible,
+    achievedTurn: result.achievedTurn,
+    requestedTurn: result.requestedTurn
+  };
+}
+
+// ------------------------------------------------------------
+// DRAW FINITE-THICKNESS SHEET
+// ------------------------------------------------------------
+
+function drawSheet(model, s) {
+
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
 
-  ctx.clearRect(0,0,w,h);
+  ctx.clearRect(0, 0, w, h);
 
-  // Background grid
-  ctx.strokeStyle = "rgba(110,170,220,0.09)";
+  // Background.
+  const bg = ctx.createRadialGradient(
+    w * 0.5, h * 0.5, 10,
+    w * 0.5, h * 0.5, Math.max(w, h) * 0.7
+  );
+
+  bg.addColorStop(0, "#183b5d");
+  bg.addColorStop(1, "#071321");
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle reference grid.
+  ctx.strokeStyle = "rgba(130,190,235,0.07)";
   ctx.lineWidth = 1;
 
-  for (let x=0;x<w;x+=25) {
+  for (let gx = 0; gx < w; gx += 30) {
     ctx.beginPath();
-    ctx.moveTo(x,0);
-    ctx.lineTo(x,h);
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, h);
     ctx.stroke();
   }
 
-  for (let y=0;y<h;y+=25) {
+  for (let gy = 0; gy < h; gy += 30) {
     ctx.beginPath();
-    ctx.moveTo(0,y);
-    ctx.lineTo(w,y);
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
     ctx.stroke();
   }
 
-  if (points.length<2) return;
+  const pts = model.points;
 
-  const s = readSettings();
+  // Fit model into viewport.
+  const xs = pts.map(p => p.x);
+  const ys = pts.map(p => p.y);
 
-  // Sheet outline / surface
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+
+  const rangeX = Math.max(maxX - minX, 1);
+  const rangeY = Math.max(maxY - minY, 1);
+
+  const scale = Math.min(
+    (w * 0.84) / rangeX,
+    (h * 0.65) / Math.max(rangeY + s.thickness, 1)
+  );
+
+  const centerX = w * 0.5;
+  const baseline = h * 0.70;
+
+  function screenPoint(p) {
+    return {
+      x: centerX + (p.x - (minX + maxX) * 0.5) * scale,
+      y: baseline - (p.y - minY) * scale
+    };
+  }
+
+  // Construct top and bottom boundaries.
+  const top = [];
+  const bottom = [];
+
+  for (const p of pts) {
+
+    const q = screenPoint(p);
+
+    const nx = -Math.sin(p.theta);
+    const ny = Math.cos(p.theta);
+
+    const half = s.thickness * scale * 0.5;
+
+    top.push({
+      x: q.x + nx * half,
+      y: q.y - ny * half
+    });
+
+    bottom.push({
+      x: q.x - nx * half,
+      y: q.y + ny * half
+    });
+  }
+
+  // Shadow.
   ctx.beginPath();
-  ctx.moveTo(points[0].x,points[0].y);
 
-  for (let i=1;i<N;i++) {
-    ctx.lineTo(points[i].x,points[i].y);
+  top.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+
+  for (let i = bottom.length - 1; i >= 0; i--) {
+    ctx.lineTo(bottom[i].x, bottom[i].y);
   }
 
-  ctx.strokeStyle = "#54c9ff";
-  ctx.lineWidth = Math.max(2,s.thickness*1.2);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.shadowColor = "#219dff";
+  ctx.closePath();
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.65)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 9;
+  ctx.fillStyle = "#07111c";
+  ctx.fill();
+  ctx.restore();
+
+  // Main OLED sheet body.
+  const sheetGradient = ctx.createLinearGradient(
+    0, baseline - 60, 0, baseline + 60
+  );
+
+  sheetGradient.addColorStop(0, "#b9e7ff");
+  sheetGradient.addColorStop(0.16, "#428fc5");
+  sheetGradient.addColorStop(0.5, "#153d62");
+  sheetGradient.addColorStop(0.84, "#28648f");
+  sheetGradient.addColorStop(1, "#071b30");
+
+  ctx.beginPath();
+
+  top.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+
+  for (let i = bottom.length - 1; i >= 0; i--) {
+    ctx.lineTo(bottom[i].x, bottom[i].y);
+  }
+
+  ctx.closePath();
+
+  ctx.fillStyle = sheetGradient;
+  ctx.fill();
+
+  // Top OLED surface.
+  ctx.beginPath();
+
+  top.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+
+  ctx.strokeStyle = "#c5edff";
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = "#59bdff";
+  ctx.shadowBlur = 7;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Bottom boundary.
+  ctx.beginPath();
+
+  bottom.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+
+  ctx.strokeStyle = "#061a2c";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Neutral-axis reference.
+  ctx.beginPath();
+
+  pts.forEach((p, i) => {
+    const q = screenPoint(p);
+
+    if (i === 0) ctx.moveTo(q.x, q.y);
+    else ctx.lineTo(q.x, q.y);
+  });
+
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = "rgba(255,255,255,0.42)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Mark flexible zone.
+  const flexStart = Math.floor(0.47 * SEGMENTS);
+  const flexEnd = Math.floor(0.63 * SEGMENTS);
+
+  ctx.beginPath();
+
+  for (let i = flexStart; i <= flexEnd; i++) {
+
+    const q = screenPoint(pts[i]);
+
+    if (i === flexStart) ctx.moveTo(q.x, q.y);
+    else ctx.lineTo(q.x, q.y);
+  }
+
+  ctx.strokeStyle = "#83dcff";
+  ctx.lineWidth = 3;
+  ctx.shadowColor = "#55baff";
   ctx.shadowBlur = 12;
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Interactive nodes
-  for (let i=0;i<N;i+=5) {
-    ctx.beginPath();
-    ctx.arc(points[i].x,points[i].y,2.2,0,Math.PI*2);
-    ctx.fillStyle = "#b9eaff";
-    ctx.fill();
+  // Fixed base reference.
+  const base = screenPoint(pts[0]);
+
+  ctx.fillStyle = "#8cb8d8";
+  ctx.beginPath();
+  ctx.arc(base.x, base.y, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Status label.
+  ctx.font = "10px Arial";
+  ctx.fillStyle = "#a7c9e6";
+  ctx.fillText(
+    "NEUTRAL AXIS",
+    14,
+    h - 28
+  );
+
+  ctx.fillStyle = "#78caff";
+  ctx.fillText(
+    "FLEXIBLE ZONE",
+    14,
+    h - 13
+  );
+}
+
+// ------------------------------------------------------------
+// METRICS
+// ------------------------------------------------------------
+
+function updateMetrics(model, s) {
+
+  document.getElementById("minRadius").textContent =
+    Number.isFinite(model.minRadius)
+      ? model.minRadius.toFixed(2) + " mm"
+      : "—";
+
+  document.getElementById("maxStrain").textContent =
+    model.estimatedStrain.toFixed(2) + "%";
+
+  document.getElementById("energy").textContent =
+    model.energy.toFixed(3);
+
+  const status = document.getElementById("status");
+
+  if (!model.feasible) {
+
+    status.textContent = "RADIUS LIMIT";
+    status.style.color = "#ff8f83";
+
+  } else if (model.estimatedStrain > s.strainLimit) {
+
+    status.textContent = "STRAIN WARNING";
+    status.style.color = "#ffb36e";
+
+  } else {
+
+    status.textContent = "MODEL FEASIBLE";
+    status.style.color = "#71d6a5";
   }
-
-  measureSheet();
 }
 
-function frame() {
-  simulate();
-  drawSheet();
-  requestAnimationFrame(frame);
-}
-
-// ============================================================
-// 4. TOUCH / MOUSE DRAG
-// ============================================================
-
-function pointerPosition(event) {
-  const r = canvas.getBoundingClientRect();
-  return {
-    x:event.clientX-r.left,
-    y:event.clientY-r.top
-  };
-}
-
-canvas.addEventListener("pointerdown",event => {
-  const p = pointerPosition(event);
-
-  let nearest = -1;
-  let distance = 30;
-
-  points.forEach((point,i) => {
-    const d = Math.hypot(point.x-p.x,point.y-p.y);
-    if (d<distance) {
-      distance=d;
-      nearest=i;
-    }
-  });
-
-  if (nearest>=0) {
-    selected=nearest;
-    pointerDown=true;
-    canvas.setPointerCapture(event.pointerId);
-  }
-});
-
-canvas.addEventListener("pointermove",event => {
-  if (!pointerDown || selected<0) return;
-
-  const p=pointerPosition(event);
-
-  points[selected].x=p.x;
-  points[selected].y=p.y;
-  previous[selected]={...p};
-});
-
-function releasePointer() {
-  pointerDown=false;
-  selected=-1;
-}
-
-canvas.addEventListener("pointerup",releasePointer);
-canvas.addEventListener("pointercancel",releasePointer);
-
-// ============================================================
-// 5. CONTROL BINDINGS
-// ============================================================
-
-function updateLabels() {
-  const s=readSettings();
-
-  document.getElementById("lengthOut").textContent =
-    s.length+" mm";
-
-  document.getElementById("thicknessOut").textContent =
-    s.thickness.toFixed(1)+" mm";
-
-  document.getElementById("stiffnessOut").textContent =
-    s.stiffness.toFixed(1);
-
-  document.getElementById("strainLimitOut").textContent =
-    s.strainLimit.toFixed(1)+"%";
-
-  document.getElementById("angleOut").textContent =
-    s.angle+"°";
-
-  document.getElementById("bendOut").textContent =
-    s.bend.toFixed(1);
-}
-
-ids.forEach(id => {
-  values[id].addEventListener("input",()=>{
-    updateLabels();
-
-    if (id==="length") resetSheet();
-  });
-});
-
-document.getElementById("reset").onclick=resetSheet;
-
-document.getElementById("straight").onclick=()=>{
-  resetSheet();
-};
-
-document.getElementById("pause").onclick=event=>{
-  paused=!paused;
-  event.target.textContent=paused?"RESUME":"PAUSE";
-};
-
-// ============================================================
-// 6. REPORT DATA FOR SCREENSHOT WORKFLOW
-// ============================================================
+// ------------------------------------------------------------
+// REPORT DATA FOR SCREENSHOT WORKFLOW
+// ------------------------------------------------------------
 
 window.getSheetState = function() {
-  const s=readSettings();
 
-  const nodes=points.map(p=>({
-    x:Number(p.x.toFixed(3)),
-    y:Number(p.y.toFixed(3))
-  }));
+  const s = settings();
+  const model = lastModel;
 
   return {
-    settings:s,
-    nodeCount:N,
-    restSegmentLength:restLength,
-    measured:{
-      maximumStrainPercent:
-        Number(document.getElementById("maxStrain")
-          .textContent.replace("%","")),
-      minimumRadius:
-        document.getElementById("minRadius").textContent,
-      status:document.getElementById("status").textContent
+    model: "Discrete elastica",
+    modelVersion: "2.0",
+    dimensionality: "2D cross-section",
+    solver:
+      "Minimum bending-energy curvature distribution " +
+      "with minimum-radius constraint",
+
+    settings: s,
+
+    geometry: {
+      segmentCount: SEGMENTS,
+      totalLengthMm: s.length,
+      flexibleZone: {
+        centerFraction: 0.55,
+        widthFraction: 0.16
+      },
+      points: model
+        ? model.points.map(p => ({
+            x: Number(p.x.toFixed(5)),
+            y: Number(p.y.toFixed(5)),
+            angleRadians: Number(p.theta.toFixed(6)),
+            curvaturePerMm: Number(p.curvature.toFixed(6))
+          }))
+        : []
     },
-    nodeCoordinates:nodes,
-    paused:paused
+
+    measurements: model ? {
+      minimumRadiusMm:
+        Number.isFinite(model.minRadius)
+          ? Number(model.minRadius.toFixed(5))
+          : null,
+
+      estimatedHomogeneousStrainPercent:
+        Number(model.estimatedStrain.toFixed(5)),
+
+      bendingEnergy: Number(model.energy.toFixed(8)),
+
+      radiusConstraintSatisfied: model.feasible,
+
+      requestedRotationRadians:
+        Number(model.requestedTurn.toFixed(6)),
+
+      achievedRotationRadians:
+        Number(model.achievedTurn.toFixed(6))
+    } : null,
+
+    limitations: [
+      "Reduced 2D model",
+      "No 3D shell FEA",
+      "No self-contact solver",
+      "No multilayer neutral-axis calculation",
+      "Strain estimate is not a validated OLED failure limit"
+    ],
+
+    timestamp: new Date().toISOString()
   };
 };
 
-window.renderSheetNow = function() {
-  drawSheet();
-};
+// ------------------------------------------------------------
+// RENDER
+// ------------------------------------------------------------
 
-// ============================================================
-// START
-// ============================================================
+function render() {
 
-updateLabels();
+  updateLabels();
+
+  const s = settings();
+
+  lastModel = buildSheet(s);
+
+  drawSheet(lastModel, s);
+
+  updateMetrics(lastModel, s);
+}
+
+function resizeCanvas() {
+
+  const rect = canvas.getBoundingClientRect();
+
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    2
+  );
+
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  render();
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+ids.forEach(id => {
+  controls[id].addEventListener("input", render);
+});
+
+document.getElementById("reset").addEventListener(
+  "click",
+  () => {
+
+    const defaults = {
+      length: 300,
+      thickness: 0.5,
+      radius: 3,
+      angle: 90,
+      panelStiffness: 500,
+      flexStiffness: 2,
+      strainLimit: 2
+    };
+
+    for (const id of ids) {
+      controls[id].value = defaults[id];
+    }
+
+    render();
+  }
+);
+
+document.getElementById("flat").addEventListener(
+  "click",
+  () => {
+    controls.angle.value = 180;
+    render();
+  }
+);
+
+document.getElementById("pause").addEventListener(
+  "click",
+  event => {
+
+    paused = !paused;
+
+    event.target.textContent =
+      paused ? "RESUME" : "PAUSE";
+  }
+);
+
+// Initial render.
 resizeCanvas();
-frame();
+
+window.renderSheetNow = render;
 
 </script>
 
@@ -969,9 +1354,9 @@ function bpSSCreateReport(id, imageInfo) {
         },
 
         simulator: {
-            version: "2D Elastic Sheet Playground V1",
-            model: "Discrete mass-spring chain",
-            solver: "Position-based constraint iterations",
+            version: "BLUCKY Discrete Elastica V2",
+            model: "Discrete elastica with finite-thickness ribbon rendering",
+            solver: "Minimum bending-energy curvature distribution",
             physicsNote:
                 "Reduced 2D model; not a validated OLED material simulation."
         },
@@ -1651,6 +2036,5 @@ bpSSButton.addEventListener(
     // ========================================================
     
 </script>
-
 </body>
 </html>
