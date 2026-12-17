@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "1.0",
+  "project": {
+    "name": "BLUCKY PRIME Basic V-Fold Display Stage 1",
+    "repository": "bluckyprime/virtual-laptop",
+    "source": "foldable-oled-v1/index.html",
+    "website": "https://bluckyprime.github.io/virtual-laptop/foldable-oled-v1/",
+    "pageTitle": "BLUCKY PRIME | Foldable OLED Concept"
+  },
+  "capture": {
+    "id": "bp-oled-2026-12-17T12-00-38-087Z",
+    "timestamp": "2026-12-17T12:00:38.099Z",
+    "screenshot": {
+      "filename": "bp-oled-2026-12-17T12-00-38-087Z.png",
+      "format": "image/png",
+      "width": null,
+      "height": null,
+      "bytes": 21165,
+      "scope": "User-selected crop from full visible webpage"
+    },
+    "scope": "Full visible webpage screenshot with manually selected crop",
+    "pageScreenshot": {
+      "width": 719,
+      "height": 1268
+    },
+    "crop": {
+      "x": 65,
+      "y": 178,
+      "width": 640,
+      "height": 357,
+      "sourceWidth": 719,
+      "sourceHeight": 1268
+    }
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
+    "language": "en-GB",
+    "viewportWidth": 423,
+    "viewportHeight": 746,
+    "devicePixelRatio": 1.7000000476837158
+  },
+  "display": {
+    "requestedWidthMM": 360,
+    "requestedFullLengthMM": 450,
+    "halfLengthMM": 225,
+    "maximumOpeningAngleDeg": 135,
+    "currentOpeningAngleDeg": 135,
+    "jointCurveControl": {
+      "type": "Cubic Bezier",
+      "handleLengthMM": 35,
+      "minimumMM": 12,
+      "maximumMM": 35,
+      "stepMM": 0.5,
+      "endpointTangentsMatched": true,
+      "baseScreenRemainsFlat": true,
+      "mainScreenRemainsFlat": true,
+      "meaning": "User-selected Bezier handle length controlling the continuous curved OLED connector between the two flat display panels"
+    }
+  },
+  "geometry": {
+    "type": "BufferGeometry",
+    "vertexCount": 60701,
+    "indexCount": 360000,
+    "triangleCount": 120000,
+    "boundingBox": {
+      "min": {
+        "x": -180,
+        "y": -9.54266,
+        "z": -190
+      },
+      "max": {
+        "x": 180,
+        "y": 136.3503,
+        "z": 253.84776
+      }
+    },
+    "boundingSphere": {
+      "center": {
+        "x": 0,
+        "y": 63.40382,
+        "z": 31.92388
+      },
+      "radius": 294.90913475284344
+    }
+  },
+  "mesh": {
+    "name": "BLUCKY_ONE_PIECE_ASYMMETRIC_WATERDROP_OLED",
+    "visible": true,
+    "position": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "scale": {
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "material": {
+      "type": "MeshStandardMaterial",
+      "name": "",
+      "color": "#26384d",
+      "emissive": "#000000",
+      "metalness": 0.05,
+      "roughness": 0.42,
+      "clearcoat": null,
+      "opacity": 1,
+      "transparent": false,
+      "side": 2
+    }
+  },
+  "camera": {
+    "position": {
+      "x": -84.91613,
+      "y": 167.41937,
+      "z": 1097.37446
+    },
+    "rotation": {
+      "x": -0.1514,
+      "y": -0.07635,
+      "z": -0.01164
+    },
+    "quaternion": {
+      "x": -0.07534802854192466,
+      "y": -0.038494140829766064,
+      "z": -0.0029109084929937394,
+      "w": 0.9964097562390529
+    },
+    "target": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "distance": 1113.3151811507762,
+    "fov": 34,
+    "zoom": 1,
+    "aspect": 0.9464285714285714,
+    "near": 0.1,
+    "far": 3000
+  },
+  "renderer": {
+    "canvasWidth": 720,
+    "canvasHeight": 761,
+    "pixelRatio": 1.7000000476837158,
+    "outputColorSpace": "srgb",
+    "toneMapping": 4,
+    "toneMappingExposure": 1.15
+  },
+  "scene": {
+    "background": "#07111f",
+    "childCount": 3
+  },
+  "errors": {
+    "collectionStartedAt": "2026-12-17T12:00:14.369Z",
+    "count": 0,
+    "items": []
+  }
+}
