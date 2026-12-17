@@ -1,0 +1,28 @@
+{
+  "project": "BLUCKY PRIME — Foldable OLED V1",
+  "inspected_url": "https://bluckyprime.github.io/virtual-laptop/foldable-oled-v1/",
+  "captured_at": "2026-12-17T05:52:37.032Z",
+  "browser": "Playwright Chromium",
+  "viewport": {
+    "width": 1280,
+    "height": 1200,
+    "deviceScaleFactor": 1.5
+  },
+  "page_title": "BLUCKY PRIME | Foldable OLED Concept",
+  "slider_found": true,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "cssWidth": 1280,
+    "cssHeight": 720
+  },
+  "screenshots": [
+    "latest-135.png",
+    "latest-90.png",
+    "latest-45.png",
+    "latest-0.png"
+  ],
+  "errors": [],
+  "failed_requests": [],
+  "load_error": null
+}
