@@ -330,7 +330,7 @@ button:active { background:#1768a0; }
 
 <header>
   <strong>BLUCKY PRIME</strong>
-  <small>FLEXIBLE OLED LAB · DISCRETE ELASTICA V2</small>
+  <small>FLEXIBLE OLED LAB · MIDPOINT PUSHER V4</small>
 </header>
 
 <section id="stage">
@@ -341,7 +341,7 @@ button:active { background:#1768a0; }
   <canvas id="sheetCanvas"></canvas>
 
   <div id="stageHint">
-    ENERGY-MINIMIZED ELASTIC BENDING · 2D REDUCED MODEL
+    FIXED UPPER PLATE · MIDPOINT ACTUATOR · 2D MODEL
   </div>
 </section>
 
@@ -385,6 +385,25 @@ button:active { background:#1768a0; }
     <input id="angle" type="range"
       min="0" max="135" step="1" value="0">
   </div>
+</section>
+
+<section class="panel">
+  <h3>MIDPOINT ACTUATOR</h3>
+
+  <div class="control">
+    <div class="controlHead">
+      <label>Upward pusher travel</label>
+      <output id="pusherOut"></output>
+    </div>
+    <input id="pusher" type="range"
+      min="0" max="100" step="1" value="100">
+  </div>
+
+  <p class="physicsNote">
+    Fixed upper plate. A midpoint actuator pushes
+    the lower plate upward. Pusher travel changes
+    the fold geometry.
+  </p>
 </section>
 
 <section class="panel">
@@ -527,6 +546,7 @@ const ids = [
   "thickness",
   "radius",
   "angle",
+  "pusher",
   "panelStiffness",
   "flexStiffness",
   "strainLimit"
@@ -543,6 +563,7 @@ const outputs = {
   thickness: document.getElementById("thicknessOut"),
   radius: document.getElementById("radiusOut"),
   angle: document.getElementById("angleOut"),
+  pusher: document.getElementById("pusherOut"),
   panelStiffness: document.getElementById("panelStiffnessOut"),
   flexStiffness: document.getElementById("flexStiffnessOut"),
   strainLimit: document.getElementById("strainLimitOut")
@@ -559,6 +580,7 @@ function settings() {
     thickness: Number(controls.thickness.value),
     radius: Number(controls.radius.value),
     angle: Number(controls.angle.value),
+    pusher: Number(controls.pusher.value),
     panelStiffness: Number(controls.panelStiffness.value),
     flexStiffness: Number(controls.flexStiffness.value),
     strainLimit: Number(controls.strainLimit.value)
@@ -572,6 +594,7 @@ function updateLabels() {
   outputs.thickness.textContent = s.thickness.toFixed(2) + " mm";
   outputs.radius.textContent = s.radius.toFixed(1) + " mm";
   outputs.angle.textContent = s.angle.toFixed(0) + "°";
+  outputs.pusher.textContent = s.pusher.toFixed(0) + "%";
   outputs.panelStiffness.textContent =
     s.panelStiffness.toFixed(0);
   outputs.flexStiffness.textContent =
@@ -724,86 +747,112 @@ function distributeCurvature(s) {
 // INTEGRATE CENTERLINE
 // ------------------------------------------------------------
 
+
 function buildSheet(s) {
 
-  const result = distributeCurvature(s);
+  // 0 degrees = 180 degree return fold.
+  const turn = (180 - s.angle) * Math.PI / 180;
 
-  const points = [{
-    x: 0,
-    y: 0,
-    theta: 0,
-    curvature: 0
-  }];
+  // Pusher displacement changes the fold radius.
+  // More travel = smaller radius = lower plate moves upward.
+  const extraRadius = (1 - s.pusher / 100) * 12.5;
+  const R = s.radius + extraRadius;
 
-  let x = 0;
-  let y = 0;
-  let theta = 0;
+  const arcLength = R * turn;
+  const remaining = s.length - arcLength;
 
-  for (let i = 0; i < SEGMENTS; i++) {
-
-    const k = result.curvature[i];
-
-    // Midpoint integration.
-    const midTheta = theta + k * result.ds * 0.5;
-
-    x += Math.cos(midTheta) * result.ds;
-    y += Math.sin(midTheta) * result.ds;
-
-    theta += k * result.ds;
-
-    points.push({
-      x,
-      y,
-      theta,
-      curvature: k
-    });
+  if (remaining <= 0) {
+    throw new Error(
+      "Sheet is too short for this fold radius."
+    );
   }
 
-  const minRadius = result.curvature.reduce(
-    (minimum, k) => {
-      if (k <= 1e-10) return minimum;
-      return Math.min(minimum, 1 / k);
-    },
-    Infinity
-  );
+  const panelLength = remaining / 2;
+  const ds = s.length / SEGMENTS;
+  const points = [];
 
-  // Bending energy per unit width.
+  // Fixed upper plate begins at (0,0).
+  // Fold bends downward in physical coordinates.
+  const endX = panelLength + R * Math.sin(turn);
+  const endY = -R * (1 - Math.cos(turn));
+
+  for (let i = 0; i <= SEGMENTS; i++) {
+
+    const distance = i * ds;
+
+    let x, y, theta, curvature;
+
+    if (distance <= panelLength) {
+
+      // FIXED UPPER PLATE.
+      x = distance;
+      y = 0;
+      theta = 0;
+      curvature = 0;
+
+    } else if (distance <= panelLength + arcLength) {
+
+      // CONTINUOUS FOLD CURVE.
+      const local = distance - panelLength;
+      const a = local / R;
+
+      x = panelLength + R * Math.sin(a);
+      y = -R * (1 - Math.cos(a));
+
+      theta = -a;
+      curvature = 1 / R;
+
+    } else {
+
+      // LOWER PLATE.
+      // Its vertical position is controlled by the pusher.
+      const local = distance - panelLength - arcLength;
+
+      x = endX - local * Math.cos(turn);
+      y = endY - local * Math.sin(turn);
+
+      theta = -turn;
+      curvature = 0;
+    }
+
+    points.push({x, y, theta, curvature});
+  }
+
+  const estimatedStrain = (s.thickness / (2 * R)) * 100;
+
   let energy = 0;
 
-  for (let i = 0; i < SEGMENTS; i++) {
-
-    energy +=
-      0.5 *
-      result.stiffness[i] *
-      result.curvature[i] *
-      result.curvature[i] *
-      result.ds;
+  for (const p of points) {
+    energy += 0.5 * s.flexStiffness *
+      p.curvature * p.curvature * ds;
   }
 
-  // Homogeneous sheet approximation only.
-  const estimatedStrain =
-    Number.isFinite(minRadius)
-      ? (s.thickness / (2 * minRadius)) * 100
-      : 0;
+  const pusherPoint = {
+    x: endX - (panelLength / 2) * Math.cos(turn),
+    y: endY - (panelLength / 2) * Math.sin(turn)
+  };
 
   return {
     points,
-    foldLength: result.foldLength,
-    curvature: result.curvature,
-    stiffness: result.stiffness,
-    ds: result.ds,
-    minRadius,
+    ds,
+    minRadius: R,
+    effectiveRadius: R,
+    panelLength,
+    foldLength: arcLength,
     energy,
     estimatedStrain,
-    feasible: result.feasible,
-    achievedTurn: result.achievedTurn,
-    requestedTurn: result.requestedTurn
+    feasible: true,
+    requestedTurn: turn,
+    achievedTurn: turn,
+    pusherPoint,
+    pusherTravelPercent: s.pusher
   };
 }
 
 // ------------------------------------------------------------
 // DRAW FINITE-THICKNESS SHEET
 // ------------------------------------------------------------
+
 
 function drawSheet(model, s) {
 
@@ -812,7 +861,6 @@ function drawSheet(model, s) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Background.
   const bg = ctx.createRadialGradient(
     w * 0.5, h * 0.5, 10,
     w * 0.5, h * 0.5, Math.max(w, h) * 0.7
@@ -824,7 +872,7 @@ function drawSheet(model, s) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle reference grid.
+  // Reference grid.
   ctx.strokeStyle = "rgba(130,190,235,0.07)";
   ctx.lineWidth = 1;
 
@@ -843,8 +891,6 @@ function drawSheet(model, s) {
   }
 
   const pts = model.points;
-
-  // Fit model into viewport.
   const xs = pts.map(p => p.x);
   const ys = pts.map(p => p.y);
 
@@ -857,31 +903,27 @@ function drawSheet(model, s) {
   const rangeY = Math.max(maxY - minY, 1);
 
   const scale = Math.min(
-    (w * 0.84) / rangeX,
-    (h * 0.65) / Math.max(rangeY + s.thickness, 1)
+    w * 0.84 / rangeX,
+    h * 0.60 / Math.max(rangeY + s.thickness + 10, 1)
   );
 
   const centerX = w * 0.5;
-  const baseline = h * 0.70;
+  const centerY = h * 0.49;
 
   function screenPoint(p) {
     return {
       x: centerX + (p.x - (minX + maxX) * 0.5) * scale,
-      y: baseline - (p.y - minY) * scale
+      y: centerY - (p.y - (minY + maxY) * 0.5) * scale
     };
   }
 
-  // Construct top and bottom boundaries.
   const top = [];
   const bottom = [];
 
   for (const p of pts) {
-
     const q = screenPoint(p);
-
     const nx = -Math.sin(p.theta);
     const ny = Math.cos(p.theta);
-
     const half = s.thickness * scale * 0.5;
 
     top.push({
@@ -895,7 +937,7 @@ function drawSheet(model, s) {
     });
   }
 
-  // Shadow.
+  // Sheet shadow.
   ctx.beginPath();
 
   top.forEach((p, i) => {
@@ -911,22 +953,22 @@ function drawSheet(model, s) {
 
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.65)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 9;
+  ctx.shadowBlur = 15;
+  ctx.shadowOffsetY = 6;
   ctx.fillStyle = "#07111c";
   ctx.fill();
   ctx.restore();
 
-  // Main OLED sheet body.
-  const sheetGradient = ctx.createLinearGradient(
-    0, baseline - 60, 0, baseline + 60
+  // OLED surface.
+  const gradient = ctx.createLinearGradient(
+    0, centerY - 70, 0, centerY + 70
   );
 
-  sheetGradient.addColorStop(0, "#b9e7ff");
-  sheetGradient.addColorStop(0.16, "#428fc5");
-  sheetGradient.addColorStop(0.5, "#153d62");
-  sheetGradient.addColorStop(0.84, "#28648f");
-  sheetGradient.addColorStop(1, "#071b30");
+  gradient.addColorStop(0, "#b9e7ff");
+  gradient.addColorStop(0.16, "#428fc5");
+  gradient.addColorStop(0.5, "#153d62");
+  gradient.addColorStop(0.84, "#28648f");
+  gradient.addColorStop(1, "#071b30");
 
   ctx.beginPath();
 
@@ -940,11 +982,10 @@ function drawSheet(model, s) {
   }
 
   ctx.closePath();
-
-  ctx.fillStyle = sheetGradient;
+  ctx.fillStyle = gradient;
   ctx.fill();
 
-  // Top OLED surface.
+  // Bright OLED edge.
   ctx.beginPath();
 
   top.forEach((p, i) => {
@@ -953,89 +994,104 @@ function drawSheet(model, s) {
   });
 
   ctx.strokeStyle = "#c5edff";
-  ctx.lineWidth = 1.8;
-  ctx.shadowColor = "#59bdff";
-  ctx.shadowBlur = 7;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = "#55baff";
+  ctx.shadowBlur = 8;
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Bottom boundary.
-  ctx.beginPath();
-
-  bottom.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  });
-
-  ctx.strokeStyle = "#061a2c";
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
-  // Neutral-axis reference.
+  // Neutral axis.
   ctx.beginPath();
 
   pts.forEach((p, i) => {
     const q = screenPoint(p);
-
     if (i === 0) ctx.moveTo(q.x, q.y);
     else ctx.lineTo(q.x, q.y);
   });
 
   ctx.setLineDash([5, 5]);
-  ctx.strokeStyle = "rgba(255,255,255,0.42)";
+  ctx.strokeStyle = "rgba(255,255,255,0.4)";
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Mark flexible zone.
-  const flexStart = Math.floor(0.42 * SEGMENTS);
-  const flexEnd = Math.floor(0.58 * SEGMENTS);
+  // ----------------------------------------------------------
+  // MIDPOINT PUSHER — CONTACTS THE LOWER PLATE FROM BELOW
+  // ----------------------------------------------------------
 
-  ctx.beginPath();
+  const actuator = screenPoint(model.pusherPoint);
 
-  for (let i = flexStart; i <= flexEnd; i++) {
+  const padWidth = Math.max(32, w * 0.075);
+  const padY = actuator.y + s.thickness * scale * 0.5 + 4;
+  const baseY = h * 0.88;
 
-    const q = screenPoint(pts[i]);
+  ctx.save();
 
-    if (i === flexStart) ctx.moveTo(q.x, q.y);
-    else ctx.lineTo(q.x, q.y);
-  }
+  ctx.shadowColor = "#35aaff";
+  ctx.shadowBlur = 9;
 
-  ctx.strokeStyle = "#83dcff";
-  ctx.lineWidth = 3;
-  ctx.shadowColor = "#55baff";
-  ctx.shadowBlur = 12;
-  ctx.stroke();
+  // Actuator shaft.
+  ctx.fillStyle = "#397da9";
+  ctx.fillRect(
+    actuator.x - 5,
+    padY + 7,
+    10,
+    Math.max(3, baseY - padY - 20)
+  );
+
+  // Contact head.
+  ctx.fillStyle = "#9bdcff";
+  ctx.fillRect(
+    actuator.x - padWidth / 2,
+    padY,
+    padWidth,
+    7
+  );
+
   ctx.shadowBlur = 0;
 
-  // Fixed base reference.
-  const base = screenPoint(pts[0]);
+  // Actuator housing.
+  ctx.fillStyle = "#102c45";
+  ctx.strokeStyle = "#56baff";
+  ctx.lineWidth = 1.5;
 
-  ctx.fillStyle = "#8cb8d8";
   ctx.beginPath();
-  ctx.arc(base.x, base.y, 3, 0, Math.PI * 2);
+  ctx.roundRect(actuator.x - 24, baseY - 12, 48, 22, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Upward force arrow.
+  ctx.strokeStyle = "#75d4ff";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.moveTo(actuator.x, baseY - 22);
+  ctx.lineTo(actuator.x, baseY - 42);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(actuator.x - 5, baseY - 36);
+  ctx.lineTo(actuator.x, baseY - 42);
+  ctx.lineTo(actuator.x + 5, baseY - 36);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Fixed upper plate marker.
+  const anchor = screenPoint({x: 0, y: 0});
+
+  ctx.fillStyle = "#9bdcff";
+  ctx.beginPath();
+  ctx.arc(anchor.x, anchor.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Status label.
   ctx.font = "10px Arial";
   ctx.fillStyle = "#a7c9e6";
-  ctx.fillText(
-    "NEUTRAL AXIS",
-    14,
-    h - 28
-  );
+  ctx.fillText("FIXED UPPER PLATE", 14, 18);
 
   ctx.fillStyle = "#78caff";
-  ctx.fillText(
-    "FLEXIBLE ZONE",
-    14,
-    h - 13
-  );
+  ctx.fillText("MIDPOINT PUSHER", 14, h - 14);
 }
-
-// ------------------------------------------------------------
-// METRICS
-// ------------------------------------------------------------
 
 function updateMetrics(model, s) {
 
@@ -1079,8 +1135,8 @@ window.getSheetState = function() {
   const model = lastModel;
 
   return {
-    model: "Localized constant-radius fold approximation",
-    modelVersion: "2.1",
+    model: "Fixed upper plate with midpoint pusher",
+    modelVersion: "3.0",
     dimensionality: "2D cross-section",
     solver:
       "Localized fold curvature using the selected minimum radius",
@@ -1089,6 +1145,13 @@ window.getSheetState = function() {
 
     geometry: {
       segmentCount: SEGMENTS,
+      actuator: model ? {
+        type: "Vertical midpoint pusher",
+        travelPercent: s.pusher,
+        effectiveRadiusMm: model.effectiveRadius,
+        fixedUpperPlate: true,
+        lowerPlateDriven: true
+      } : null,
       totalLengthMm: s.length,
       flexibleZone: {
         centerFraction: 0.50,
@@ -1185,6 +1248,7 @@ document.getElementById("reset").addEventListener(
       thickness: 0.5,
       radius: 3,
       angle: 0,
+      pusher: 100,
       panelStiffness: 500,
       flexStiffness: 2,
       strainLimit: 2
@@ -1201,7 +1265,7 @@ document.getElementById("reset").addEventListener(
 document.getElementById("flat").addEventListener(
   "click",
   () => {
-    controls.angle.value = 180;
+    controls.angle.value = 135;
     render();
   }
 );
