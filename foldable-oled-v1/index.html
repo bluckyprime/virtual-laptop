@@ -383,7 +383,7 @@ button:active { background:#1768a0; }
       <output id="angleOut"></output>
     </div>
     <input id="angle" type="range"
-      min="0" max="135" step="1" value="90">
+      min="0" max="135" step="1" value="0">
   </div>
 </section>
 
@@ -589,7 +589,7 @@ function bendingStiffness(position, s) {
   // Fold zone centered at 55% of the sheet length.
   // Width = 16% of total sheet length.
 
-  const center = 0.55;
+  const center = 0.50;
   const halfWidth = 0.08;
 
   const distance = Math.abs(position - center);
@@ -989,8 +989,8 @@ function drawSheet(model, s) {
   ctx.setLineDash([]);
 
   // Mark flexible zone.
-  const flexStart = Math.floor(0.47 * SEGMENTS);
-  const flexEnd = Math.floor(0.63 * SEGMENTS);
+  const flexStart = Math.floor(0.42 * SEGMENTS);
+  const flexEnd = Math.floor(0.58 * SEGMENTS);
 
   ctx.beginPath();
 
@@ -1093,7 +1093,7 @@ window.getSheetState = function() {
       segmentCount: SEGMENTS,
       totalLengthMm: s.length,
       flexibleZone: {
-        centerFraction: 0.55,
+        centerFraction: 0.50,
         widthFraction: 0.16
       },
       points: model
@@ -1186,7 +1186,7 @@ document.getElementById("reset").addEventListener(
       length: 300,
       thickness: 0.5,
       radius: 3,
-      angle: 90,
+      angle: 0,
       panelStiffness: 500,
       flexStiffness: 2,
       strainLimit: 2
