@@ -435,20 +435,20 @@ button.primary {
 
         <div class="joint-control">
             <div class="joint-control-head">
-                <label for="jointCurveSlider">CURVE HANDLE</label>
-                <span id="jointCurveValue">6.0 mm</span>
+                <label for="jointCurveSlider">V JOINT CURVE</label>
+                <span id="jointCurveValue">0% · SHARP V</span>
             </div>
 
             <input
                 id="jointCurveSlider"
                 type="range"
-                min="12"
-                max="35"
-                step="0.5"
-                value="23.5"
+                min="0"
+                max="100"
+                step="1"
+                value="0"
             >
 
-            <small>Adjust the curvature of the continuous OLED connector. Both screen panels remain flat.</small>
+            <small>0% = sharp V joint · 100% = smooth curved OLED joint.</small>
         </div>
 
         <div class="buttons">
@@ -647,19 +647,16 @@ try {
 
     // Bezier handle length in millimetres.
     // 23.5 mm gives a near 1:1 endpoint tangent scale.
-    let jointHandleMM = 23.5;
+    let jointCurveAmount = 0;
 
+    
     function getProfile(s, angleDeg) {
 
         const angle = THREE.MathUtils.degToRad(
-            THREE.MathUtils.clamp(
-                Number(angleDeg),
-                0,
-                135
-            )
+            THREE.MathUtils.clamp(Number(angleDeg), 0, 135)
         );
 
-        // BASE SCREEN: perfectly flat.
+        // BASE SCREEN — FIXED AND FLAT
         if (s <= -FOLD_HALF_LENGTH) {
             return {
                 y: 0,
@@ -671,51 +668,77 @@ try {
             FOLD_TRANSITION_LENGTH *
             (1 - Math.cos(angle));
 
-        // MAIN SCREEN: perfectly flat at 135 degrees.
+        // MAIN SCREEN — FIXED AND FLAT
         if (s >= FOLD_HALF_LENGTH) {
 
             const t = s - FOLD_HALF_LENGTH;
 
             return {
-                y:
-                    MAIN_PANEL_OFFSET +
-                    t * Math.sin(angle),
-
-                z:
-                    zEnd -
-                    t * Math.cos(angle)
+                y: MAIN_PANEL_OFFSET + t * Math.sin(angle),
+                z: zEnd - t * Math.cos(angle)
             };
         }
-
-        // ----------------------------------------------
-        // ONE CONTINUOUS CUBIC BEZIER CONNECTOR
-        // ----------------------------------------------
 
         const t =
             (s + FOLD_HALF_LENGTH) /
             FOLD_TRANSITION_LENGTH;
 
-        const h = jointHandleMM;
+        const p0 = { y: 0, z: 0 };
+        const p3 = { y: MAIN_PANEL_OFFSET, z: zEnd };
 
-        // Start point: Base Screen edge.
-        const p0 = {
-            y: 0,
-            z: 0
+        // ==============================================
+        // SHARP V JOINT
+        // ==============================================
+
+        const V_DEPTH = 18;
+
+        const dy = p3.y - p0.y;
+        const dz = p3.z - p0.z;
+
+        const length = Math.sqrt(
+            dy * dy + dz * dz
+        ) || 1;
+
+        const apex = {
+            y: (p0.y + p3.y) / 2
+                - (dz / length) * V_DEPTH,
+
+            z: (p0.z + p3.z) / 2
+                + (dy / length) * V_DEPTH
         };
 
-        // End point: Main Screen edge.
-        const p3 = {
-            y: MAIN_PANEL_OFFSET,
-            z: zEnd
-        };
+        let vPoint;
 
-        // Base Screen tangent: +Z direction.
+        if (t < 0.5) {
+
+            const q = t * 2;
+
+            vPoint = {
+                y: p0.y + (apex.y - p0.y) * q,
+                z: p0.z + (apex.z - p0.z) * q
+            };
+
+        } else {
+
+            const q = (t - 0.5) * 2;
+
+            vPoint = {
+                y: apex.y + (p3.y - apex.y) * q,
+                z: apex.z + (p3.z - apex.z) * q
+            };
+        }
+
+        // ==============================================
+        // SMOOTH BEZIER JOINT
+        // ==============================================
+
+        const h = 23.5;
+
         const p1 = {
             y: 0,
             z: h
         };
 
-        // Main Screen tangent: matches its flat plane.
         const p2 = {
             y: p3.y - h * Math.sin(angle),
             z: p3.z + h * Math.cos(angle)
@@ -728,23 +751,45 @@ try {
         const b2 = 3 * u * t * t;
         const b3 = t * t * t;
 
-        const y =
-            b0 * p0.y +
-            b1 * p1.y +
-            b2 * p2.y +
-            b3 * p3.y;
+        const smoothPoint = {
+            y:
+                b0 * p0.y +
+                b1 * p1.y +
+                b2 * p2.y +
+                b3 * p3.y,
 
-        const z =
-            b0 * p0.z +
-            b1 * p1.z +
-            b2 * p2.z +
-            b3 * p3.z;
+            z:
+                b0 * p0.z +
+                b1 * p1.z +
+                b2 * p2.z +
+                b3 * p3.z
+        };
 
-        return { y, z };
+        // 0% = V / 100% = smooth curve
+        const blend = THREE.MathUtils.clamp(
+            jointCurveAmount / 100,
+            0,
+            1
+        );
+
+        return {
+            y: THREE.MathUtils.lerp(
+                vPoint.y,
+                smoothPoint.y,
+                blend
+            ),
+
+            z: THREE.MathUtils.lerp(
+                vPoint.z,
+                smoothPoint.z,
+                blend
+            )
+        };
     }
 
 
-    const geometry =
+    const geometry
+ =
  new THREE.BufferGeometry();
 
     const vertexCount =
@@ -999,28 +1044,34 @@ try {
     const jointCurveValue =
         document.getElementById("jointCurveValue");
 
-    function setJointHandle(value) {
+    function setJointCurve(value) {
 
-        jointHandleMM = THREE.MathUtils.clamp(
+        jointCurveAmount = THREE.MathUtils.clamp(
             Number(value),
-            12,
-            35
+            0,
+            100
         );
 
-        jointCurveSlider.value = jointHandleMM;
+        jointCurveSlider.value = jointCurveAmount;
 
-        jointCurveValue.textContent =
-            jointHandleMM.toFixed(1) + " mm";
+        if (jointCurveAmount === 0) {
+            jointCurveValue.textContent = "0% · SHARP V";
+        } else if (jointCurveAmount === 100) {
+            jointCurveValue.textContent = "100% · SMOOTH";
+        } else {
+            jointCurveValue.textContent =
+                Math.round(jointCurveAmount) + "%";
+        }
 
         updateDisplay(currentAngle);
         rebuildEdges();
     }
 
     jointCurveSlider.addEventListener("input", () => {
-        setJointHandle(jointCurveSlider.value);
+        setJointCurve(jointCurveSlider.value);
     });
 
-    setJointHandle(23.5);
+    setJointCurve(0);
 
     // --------------------------------------------------------
     // CONTROLS
@@ -1190,15 +1241,16 @@ function bpSSCreateReport(id, imageInfo) {
             currentOpeningAngleDeg: currentAngle,
 
             jointCurveControl: {
-                type: "Cubic Bezier",
-                handleLengthMM: Number(jointHandleMM.toFixed(1)),
-                minimumMM: 12,
-                maximumMM: 35,
-                stepMM: 0.5,
-                endpointTangentsMatched: true,
+                type: "V-to-Bezier Blend",
+                curveAmountPercent: Number(jointCurveAmount),
+                minimumPercent: 0,
+                maximumPercent: 100,
+                stepPercent: 1,
+                vJointDepthMM: 18,
+                smoothBezierHandleMM: 23.5,
                 baseScreenRemainsFlat: true,
                 mainScreenRemainsFlat: true,
-                meaning: "User-selected Bezier handle length controlling the continuous curved OLED connector between the two flat display panels"
+                meaning: "Adjustable transition from a sharp V joint to a smooth continuous OLED curve"
             }
         },
 
