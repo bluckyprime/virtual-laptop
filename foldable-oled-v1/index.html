@@ -739,7 +739,7 @@ try {
 
     // +90 degrees around world Y:
     // clockwise when viewed from above.
-    displayGroup.rotation.y = Math.PI / 2;
+    displayGroup.rotation.y = 0;
 
     scene.add(displayGroup);
 
@@ -792,8 +792,8 @@ try {
                     j * (WIDTH_SEGMENTS + 1) + i;
 
                 pos[index * 3] = x;
-                pos[index * 3 + 1] = profile.z;
-                pos[index * 3 + 2] = profile.y;
+                pos[index * 3 + 1] = profile.y;
+                pos[index * 3 + 2] = profile.z;
             }
         }
 
@@ -827,8 +827,8 @@ try {
             points.push(
                 new THREE.Vector3(
                     side * DISPLAY_WIDTH / 2,
-                    p.z,
-                    p.y
+                    p.y,
+                    p.z
                 )
             );
         }
