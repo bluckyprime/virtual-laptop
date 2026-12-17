@@ -266,6 +266,99 @@ html, body {
  }
 }
 
+
+
+/* =========================================================
+   BLUCKY SS CAPTURE PANEL
+   ========================================================= */
+
+#ssCapturePanel{
+ width:100%;
+ padding:13px;
+ border:1px solid rgba(95,174,255,.30);
+ border-radius:12px;
+ background:linear-gradient(145deg,#10243a,#091522);
+ box-shadow:0 10px 28px #0004;
+}
+
+.ss-heading{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ margin-bottom:7px;
+}
+
+.ss-title{
+ font-size:12px;
+ font-weight:900;
+ letter-spacing:1.5px;
+ color:#eaf5ff;
+}
+
+.ss-tag{
+ font-size:9px;
+ color:#72c5ff;
+ letter-spacing:1px;
+}
+
+.ss-description{
+ color:#91a9c5;
+ font-size:10px;
+ line-height:1.6;
+ margin-bottom:10px;
+}
+
+#ssToken{
+ display:block;
+ width:100%;
+ min-width:0;
+ padding:12px;
+ border:1px solid #45698788;
+ border-radius:8px;
+ outline:none;
+ background:#07111e;
+ color:#eaf4ff;
+ font-size:12px;
+}
+
+#ssToken:focus{
+ border-color:#55baff;
+}
+
+#ssCaptureButton{
+ width:100%;
+ margin-top:9px;
+ padding:13px;
+ border:1px solid #65bdff88;
+ border-radius:9px;
+ background:linear-gradient(110deg,#14558b,#167fc1);
+ color:white;
+ font-size:11px;
+ font-weight:900;
+ letter-spacing:1.2px;
+}
+
+#ssCaptureButton:disabled{
+ opacity:.55;
+}
+
+#ssStatus{
+ margin-top:9px;
+ min-height:14px;
+ color:#91b8d9;
+ font-size:10px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+}
+
+.ss-security{
+ margin-top:7px;
+ color:#718ca8;
+ font-size:9px;
+ line-height:1.5;
+}
+
 </style>
 </head>
 
@@ -273,6 +366,39 @@ html, body {
 <div id="appLayout">
  <div id="viewport"></div>
  <section id="controlArea">
+
+<div id="ssCapturePanel">
+ <div class="ss-heading">
+  <span class="ss-title">VISUAL INSPECTION</span>
+  <span class="ss-tag">BLUCKY / SS</span>
+ </div>
+
+ <div class="ss-description">
+  Capture the current laptop view with its technical inspection report.
+ </div>
+
+ <input
+  id="ssToken"
+  type="password"
+  placeholder="Paste GitHub access token"
+  autocomplete="off"
+  autocapitalize="off"
+  spellcheck="false"
+ >
+
+ <button id="ssCaptureButton" type="button">
+  SS — CAPTURE & UPLOAD
+ </button>
+
+ <div id="ssStatus">
+  Ready. Enter your GitHub token when you want to capture.
+ </div>
+
+ <div class="ss-security">
+  Token is used only for this upload. It is not saved in browser storage.
+ </div>
+</div>
+
 
 
 <div id="panel">
@@ -387,7 +513,7 @@ const camera=new THREE.PerspectiveCamera(
 );
 camera.position.set(-255,205,510);
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(host.clientWidth,host.clientHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -1715,7 +1841,7 @@ for (const material of exteriorMaterials) {
  }
 }
 
- Circular platform is used.
+
 
 function animate(){
 
@@ -1859,6 +1985,490 @@ try{
 }catch(error){
  lightApply(lightDefaults);
 }
+
+
+
+
+// ============================================================
+// BLUCKY PRIME — SS CAPTURE ENGINE
+// ============================================================
+
+const ssTokenInput = document.getElementById("ssToken");
+const ssButton = document.getElementById("ssCaptureButton");
+const ssStatus = document.getElementById("ssStatus");
+
+// Keep a limited record of browser errors.
+// This module records errors from the time it is initialized.
+const ssCapturedErrors = [];
+const ssErrorStartedAt = new Date().toISOString();
+
+function ssRecordError(type, message) {
+  ssCapturedErrors.push({
+    time: new Date().toISOString(),
+    type: String(type),
+    message: String(message).slice(0, 1200)
+  });
+
+  if (ssCapturedErrors.length > 60) {
+    ssCapturedErrors.shift();
+  }
+}
+
+window.addEventListener("error", event => {
+  ssRecordError(
+    "window.error",
+    event.message || "Unknown browser error"
+  );
+});
+
+window.addEventListener("unhandledrejection", event => {
+  ssRecordError(
+    "unhandledrejection",
+    event.reason?.stack || event.reason?.message ||
+    event.reason || "Unhandled promise rejection"
+  );
+});
+
+// Record console errors without suppressing the original console.
+const ssOriginalConsoleError = console.error.bind(console);
+
+console.error = (...args) => {
+  ssRecordError(
+    "console.error",
+    args.map(v => {
+      try {
+        return typeof v === "string" ? v : JSON.stringify(v);
+      } catch {
+        return String(v);
+      }
+    }).join(" ")
+  );
+
+  ssOriginalConsoleError(...args);
+};
+
+function ssMaterialInfo(material) {
+  if (!material) return null;
+
+  const result = {
+    name: material.name || "",
+    type: material.type || "",
+    color: material.color?.getHexString
+      ? "#" + material.color.getHexString()
+      : null,
+    emissive: material.emissive?.getHexString
+      ? "#" + material.emissive.getHexString()
+      : null,
+    metalness: material.metalness ?? null,
+    roughness: material.roughness ?? null,
+    clearcoat: material.clearcoat ?? null,
+    clearcoatRoughness: material.clearcoatRoughness ?? null,
+    opacity: material.opacity ?? null,
+    transparent: material.transparent ?? null,
+    transmission: material.transmission ?? null,
+    envMapIntensity: material.envMapIntensity ?? null
+  };
+
+  return result;
+}
+
+function ssVector(v) {
+  return v ? {
+    x: Number(v.x.toFixed(5)),
+    y: Number(v.y.toFixed(5)),
+    z: Number(v.z.toFixed(5))
+  } : null;
+}
+
+function ssQuaternion(q) {
+  return q ? {
+    x: Number(q.x.toFixed(6)),
+    y: Number(q.y.toFixed(6)),
+    z: Number(q.z.toFixed(6)),
+    w: Number(q.w.toFixed(6))
+  } : null;
+}
+
+function ssBlobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+
+      if (comma < 0) {
+        reject(new Error("Could not encode capture file."));
+        return;
+      }
+
+      resolve(result.slice(comma + 1));
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Could not read capture file."));
+    };
+
+    reader.readAsDataURL(blob);
+  });
+}
+
+function ssCreateId() {
+  const date = new Date();
+  const time = date.toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
+
+  const random = Math.random().toString(36).slice(2, 8);
+
+  return "capture-" + time + "-" + random;
+}
+
+function ssCreateReport(captureId, screenshotInfo) {
+  const rect = host.getBoundingClientRect();
+
+  const distance = camera.position.distanceTo(
+    controls.target
+  );
+
+  const materials = {
+    oled: ssMaterialInfo(oledMat),
+    glass: ssMaterialInfo(glassMat),
+    frame: ssMaterialInfo(frameMat),
+    accent: ssMaterialInfo(accentMat),
+    body: ssMaterialInfo(bodyMaterial),
+    panel: ssMaterialInfo(panelMaterial)
+  };
+
+  const report = {
+    schemaVersion: "1.0",
+
+    project: {
+      name: "BLUCKY PRIME Virtual Laptop",
+      repository: "bluckyprime/virtual-laptop",
+      page: location.href,
+      title: document.title
+    },
+
+    capture: {
+      id: captureId,
+      timestamp: new Date().toISOString(),
+      screenshot: screenshotInfo
+    },
+
+    browser: {
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      viewport: {
+        width: window.innerWidth,
+        height: window.innerHeight
+      },
+      laptopViewport: {
+        width: Number(rect.width.toFixed(2)),
+        height: Number(rect.height.toFixed(2))
+      },
+      devicePixelRatio: window.devicePixelRatio,
+      screen: {
+        width: screen.width,
+        height: screen.height
+      }
+    },
+
+    renderer: {
+      canvasWidth: renderer.domElement.width,
+      canvasHeight: renderer.domElement.height,
+      pixelRatio: renderer.getPixelRatio(),
+      outputColorSpace: String(renderer.outputColorSpace),
+      toneMapping: renderer.toneMapping,
+      toneMappingExposure: renderer.toneMappingExposure,
+      antialias: true,
+      preserveDrawingBuffer: true
+    },
+
+    fold: {
+      foldDeg: foldDeg,
+      visibleAngleDeg: 180 - foldDeg,
+      progress: Number(
+        ((foldDeg - 45) / (180 - 45)).toFixed(5)
+      ),
+      minimumFoldDeg: 45,
+      maximumFoldDeg: 180,
+      closed: foldDeg >= 179.5
+    },
+
+    camera: {
+      position: ssVector(camera.position),
+      rotation: ssVector(camera.rotation),
+      quaternion: ssQuaternion(camera.quaternion),
+      target: ssVector(controls.target),
+      distanceFromTarget: Number(distance.toFixed(5)),
+      fov: camera.fov,
+      zoom: camera.zoom,
+      near: camera.near,
+      far: camera.far,
+      aspect: camera.aspect,
+      controls: {
+        enabled: controls.enabled,
+        enableDamping: controls.enableDamping,
+        dampingFactor: controls.dampingFactor,
+        minDistance: controls.minDistance,
+        maxDistance: controls.maxDistance,
+        minPolarAngle: controls.minPolarAngle,
+        maxPolarAngle: controls.maxPolarAngle
+      }
+    },
+
+    laptop: {
+      scale: ssVector(laptopGroup.scale),
+      rotation: ssVector(laptopGroup.rotation),
+      position: ssVector(laptopGroup.position),
+      dimensionsMillimetres: {
+        width: W,
+        depth: D,
+        halfWidth: H
+      },
+      foldRadiusMillimetres: FOLD_RADIUS,
+      closedCenterGapMillimetres: CLOSED_CENTER_GAP,
+      surfaceSteps: STEPS,
+      baseThicknessMillimetres: BASE_THICKNESS,
+      baseCornerRadiusMillimetres: BASE_CORNER_RADIUS
+    },
+
+    materials: materials,
+
+    lighting: {
+      studioSettings: lightRead(),
+      actualIntensities: {
+        ambient: ambientLight.intensity,
+        key: key.intensity,
+        rim: rim.intensity,
+        edge: edgeLight.intensity,
+        underbodyFill: underbodyFillLight.intensity,
+        underbodyBounce: underbodyBounceLight.intensity
+      },
+      visibility: {
+        rim: rim.visible,
+        edge: edgeLight.visible,
+        displayFrame: frame ? frame.visible : null
+      }
+    },
+
+    inspection: {
+      errorCollectionStartedAt: ssErrorStartedAt,
+      errorsCollected: ssCapturedErrors.length,
+      errors: ssCapturedErrors.slice()
+    }
+  };
+
+  return report;
+}
+
+async function ssUploadFile(token, path, base64Content, message) {
+  const url =
+    "https://api.github.com/repos/bluckyprime/virtual-laptop/contents/"
+    + path;
+
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Authorization": "Bearer " + token,
+      "Accept": "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    },
+    body: JSON.stringify({
+      message: message,
+      content: base64Content,
+      branch: "main"
+    })
+  });
+
+  let data = {};
+
+  try {
+    data = await response.json();
+  } catch {}
+
+  if (!response.ok) {
+    const reason =
+      data.message || ("GitHub returned HTTP " + response.status);
+
+    throw new Error(reason);
+  }
+
+  return {
+    path: data.content?.path || path,
+    url: data.content?.html_url || null,
+    commit: data.commit?.sha || null
+  };
+}
+
+async function ssCaptureAndUpload() {
+  const token = ssTokenInput.value.trim();
+
+  if (!token) {
+    ssStatus.textContent = "Please paste your GitHub token first.";
+    ssTokenInput.focus();
+    return;
+  }
+
+  if (ssButton.disabled) return;
+
+  ssButton.disabled = true;
+  ssStatus.textContent = "Preparing laptop-only screenshot...";
+
+  const captureId = ssCreateId();
+
+  let originalPlatformVisibility = true;
+  let captureStarted = false;
+
+  try {
+    // Hide only the circular platform.
+    // All laptop geometry, materials and lighting remain active.
+    originalPlatformVisibility = platformGroup.visible;
+    platformGroup.visible = false;
+
+    // Render the current camera and current fold state.
+    // No camera or model controls are modified.
+    controls.update();
+    renderer.render(scene, camera);
+
+    // Copy the rendered canvas immediately, before restoring
+    // the platform and rendering the normal live view again.
+    const snapshot = document.createElement("canvas");
+    snapshot.width = renderer.domElement.width;
+    snapshot.height = renderer.domElement.height;
+
+    const context = snapshot.getContext("2d");
+
+    if (!context) {
+      throw new Error("Could not create screenshot canvas.");
+    }
+
+    context.drawImage(renderer.domElement, 0, 0);
+
+    // Restore the normal scene immediately.
+    platformGroup.visible = originalPlatformVisibility;
+    renderer.render(scene, camera);
+
+    captureStarted = true;
+
+    const pngBlob = await new Promise((resolve, reject) => {
+      snapshot.toBlob(blob => {
+        if (!blob) {
+          reject(new Error("PNG screenshot creation failed."));
+          return;
+        }
+        resolve(blob);
+      }, "image/png");
+    });
+
+    const screenshotPath =
+      "inspection/screenshots/" + captureId + ".png";
+
+    const reportPath =
+      "inspection/reports/" + captureId + ".json";
+
+    const screenshotInfo = {
+      path: screenshotPath,
+      format: "image/png",
+      width: snapshot.width,
+      height: snapshot.height,
+      bytes: pngBlob.size,
+      includes: "Laptop model only; platform and page controls excluded."
+    };
+
+    const report = ssCreateReport(
+      captureId,
+      screenshotInfo
+    );
+
+    const jsonBlob = new Blob(
+      [JSON.stringify(report, null, 2)],
+      {type: "application/json"}
+    );
+
+    ssStatus.textContent = "Uploading screenshot to GitHub...";
+
+    const pngBase64 = await ssBlobToBase64(pngBlob);
+
+    const pngResult = await ssUploadFile(
+      token,
+      screenshotPath,
+      pngBase64,
+      "Add visual inspection screenshot " + captureId
+    );
+
+    ssStatus.textContent =
+      "Screenshot uploaded. Uploading technical report...";
+
+    const jsonBase64 = await ssBlobToBase64(jsonBlob);
+
+    const jsonResult = await ssUploadFile(
+      token,
+      reportPath,
+      jsonBase64,
+      "Add technical inspection report " + captureId
+    );
+
+    ssStatus.textContent =
+      "SUCCESS — screenshot and technical report uploaded. "
+      + captureId;
+
+    // Links are shown as ordinary clickable links.
+    const linkArea = document.createElement("div");
+    linkArea.style.marginTop = "8px";
+    linkArea.style.fontSize = "10px";
+    linkArea.style.lineHeight = "1.8";
+
+    const imageLink = document.createElement("a");
+    imageLink.href = pngResult.url;
+    imageLink.target = "_blank";
+    imageLink.rel = "noopener noreferrer";
+    imageLink.textContent = "Open screenshot on GitHub";
+    imageLink.style.color = "#72c5ff";
+
+    const reportLink = document.createElement("a");
+    reportLink.href = jsonResult.url;
+    reportLink.target = "_blank";
+    reportLink.rel = "noopener noreferrer";
+    reportLink.textContent = "Open technical JSON report";
+    reportLink.style.color = "#72c5ff";
+
+    linkArea.appendChild(imageLink);
+    linkArea.appendChild(document.createElement("br"));
+    linkArea.appendChild(reportLink);
+
+    ssStatus.appendChild(document.createElement("br"));
+    ssStatus.appendChild(linkArea);
+
+    // Do not keep the image data around unnecessarily.
+    snapshot.width = 1;
+    snapshot.height = 1;
+
+  } catch (error) {
+    // Restore the platform even if capture or upload fails.
+    platformGroup.visible = originalPlatformVisibility;
+
+    try {
+      renderer.render(scene, camera);
+    } catch {}
+
+    ssStatus.textContent =
+      "Capture/upload failed: " +
+      String(error?.message || error).slice(0, 500);
+
+    console.error("SS capture/upload failed:", error);
+
+  } finally {
+    // Token is never written to localStorage/sessionStorage/cookies.
+    // Clear it after every attempt, including failed attempts.
+    ssTokenInput.value = "";
+    ssButton.disabled = false;
+  }
+}
+
+ssButton.addEventListener("click", ssCaptureAndUpload);
 
 
 addEventListener("resize",()=>{
