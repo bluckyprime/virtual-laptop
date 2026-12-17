@@ -5,14 +5,22 @@
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0">
 
-<title>BLUCKY PRIME | Foldable OLED Concept</title>
+<title>BLUCKY PRIME | Fixed-base V-joint OLED</title>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
 
 <style>
 :root {
     color-scheme: dark;
     --bg: #050b15;
-    --panel: #0a1424;
-    --blue: #4aaaff;
+    --panel: #0b1728;
+    --blue: #58baff;
     --text: #eaf4ff;
     --muted: #8297b3;
 }
@@ -31,17 +39,17 @@ html, body {
     font-family: Arial, Helvetica, sans-serif;
 }
 
-body {
+#appLayout {
+    position: fixed;
+    inset: 0;
     display: grid;
     grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    overflow: hidden;
 }
-
-/* ---------------- VIEWPORT ---------------- */
 
 #viewport {
     position: relative;
     min-height: 0;
-    width: 100%;
     overflow: hidden;
     background:
         radial-gradient(
@@ -52,7 +60,7 @@ body {
         );
 }
 
-canvas {
+#viewport canvas {
     display: block;
     width: 100%;
     height: 100%;
@@ -71,7 +79,6 @@ canvas {
     display: block;
     font-size: 13px;
     letter-spacing: 4px;
-    color: #eaf5ff;
 }
 
 .brand span {
@@ -87,171 +94,107 @@ canvas {
     bottom: 13px;
     left: 50%;
     transform: translateX(-50%);
-    color: #7d94af;
+    color: #8ba5c2;
     font-size: 10px;
     white-space: nowrap;
     pointer-events: none;
 }
 
-#errorBox {
-    display: none;
-    position: absolute;
-    inset: auto 12px 38px;
-    z-index: 5;
-    padding: 12px;
-    color: #ffd5d5;
-    background: #451a25;
-    border: 1px solid #a64b5d;
-    border-radius: 8px;
-    font-size: 12px;
-    white-space: pre-wrap;
-}
-
-/* ---------------- CONTROLS ---------------- */
-
 #controls {
     min-height: 0;
     overflow-y: auto;
-    background: linear-gradient(145deg, #0c192b, #07101d);
-    border-top: 1px solid #1b3552;
-    padding: 13px 17px 15px;
-}
-
-.control-inner {
-    width: min(100%, 720px);
-    margin: 0 auto;
-}
-
-.control-heading {
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: 10px;
-    margin-bottom: 12px;
+    background: #101923;
+    border-top: 1px solid #ffffff22;
 }
 
-.control-heading strong {
+#foldPanel {
+    padding: 12px;
+    border: 1px solid rgba(100,175,255,.22);
+    border-radius: 10px;
+    background: linear-gradient(145deg,#10243a,#091522);
+}
+
+.panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.panel-heading strong {
     font-size: 12px;
-    letter-spacing: 2px;
+    letter-spacing: 1.5px;
 }
 
 #angleValue {
-    color: #79c3ff;
-    font-size: 22px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    font-size: 25px;
+    font-weight: 900;
+    color: #65bdff;
 }
 
-.slider-wrap {
-    padding: 0 2px;
-}
-
-input[type="range"] {
+#angleSlider {
     width: 100%;
-    accent-color: #4aaaff;
-    cursor: pointer;
+    margin-top: 10px;
+    accent-color: #55b7ff;
 }
 
 .range-labels {
     display: flex;
     justify-content: space-between;
-    margin-top: 3px;
-    color: #7189a5;
-    font-size: 10px;
-}
-
-.joint-control {
-    margin-top: 13px;
-    padding: 10px 11px;
-    border: 1px solid #24415f;
-    border-radius: 8px;
-    background: rgba(5,15,27,.55);
-}
-.joint-control-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     gap: 8px;
-    margin-bottom: 5px;
-    color: #bcdcff;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1px;
-}
-#jointCurveValue {
-    color: #79c3ff;
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
-}
-.joint-control small {
-    display: block;
-    margin-top: 3px;
-    color: #7189a5;
+    color: #829bb8;
     font-size: 9px;
 }
 
 .buttons {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 14px;
+    gap: 7px;
+    margin-top: 13px;
 }
 
 button {
-    min-height: 39px;
-    border: 1px solid #294664;
-    border-radius: 7px;
-    color: #dcecff;
-    background: #10233a;
+    border: 1px solid rgba(100,175,255,.3);
+    background: rgba(45,112,180,.16);
+    color: #e2f1ff;
+    border-radius: 9px;
+    padding: 10px 5px;
     font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    cursor: pointer;
-}
-
-button:active {
-    background: #1b3b5e;
-}
-
-button.primary {
-    color: #06101c;
-    background: #72bdff;
-    border-color: #72bdff;
-}
-
-.info {
-    margin-top: 12px;
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    color: #7088a4;
-    font-size: 9px;
+    font-weight: 800;
     letter-spacing: .5px;
 }
 
-@media (max-height: 540px) {
+button:active {
+    background: rgba(60,145,240,.42);
+}
+
+#bpSSPanel {
+    margin-top: 0;
+}
+
+@media(max-width:650px) {
     #controls {
-        padding-top: 7px;
-        padding-bottom: 7px;
+        padding: 8px 9px calc(10px + env(safe-area-inset-bottom));
+        gap: 8px;
     }
 
-    .control-heading {
-        margin-bottom: 5px;
+    #foldPanel {
+        padding: 10px;
     }
 
-    .buttons {
-        margin-top: 7px;
-    }
-
-    .info {
-        margin-top: 6px;
+    .brand {
+        top: 13px;
+        left: 14px;
     }
 }
 
-
-/* =========================================================
-   BLUCKY OLED V1 SS INSPECTION
-   ========================================================= */
+/* Existing SS styles are preserved below. */
 
 #bpSSPanel {
     margin-top: 12px;
@@ -378,91 +321,75 @@ button.primary {
     opacity: .55;
 }
 
-</style>
 
-<!-- Import map: required by OrbitControls -->
-<script type="importmap">
-{
-    "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
-    }
-}
-</script>
+
+</style>
 </head>
 
 <body>
 
-<section id="viewport">
+<div id="appLayout">
 
-    <div class="brand">
-        <strong>BLUCKY PRIME</strong>
-        <span>FOLDABLE OLED DISPLAY · STAGE 1</span>
-    </div>
-
-    <div class="hint">
-        DRAG TO ROTATE · PINCH / SCROLL TO ZOOM
-    </div>
-
-    <div id="errorBox"></div>
-
-</section>
-
-<section id="controls">
-
-    <div class="control-inner">
-
-        <div class="control-heading">
-            <strong>FOLD CONTROL</strong>
-            <span id="angleValue">135°</span>
+    <section id="viewport">
+        <div class="brand">
+            <strong>BLUCKY PRIME</strong>
+            <span>FIXED-BASE V-JOINT OLED DISPLAY</span>
         </div>
 
-        <div class="slider-wrap">
+        <div class="hint">
+            DRAG TO ROTATE · PINCH / SCROLL TO ZOOM
+        </div>
+    </section>
+
+    <section id="controls">
+
+        <div id="foldPanel">
+
+            <div class="panel-heading">
+                <strong>DISPLAY FOLD ANGLE</strong>
+                <span id="angleValue">90°</span>
+            </div>
+
             <input
                 id="angleSlider"
                 type="range"
-                min="135"
+                min="0"
                 max="135"
                 step="1"
-                value="135"
-                disabled
+                value="90"
             >
 
             <div class="range-labels">
-                <span>STAGE 1</span>
-                <span>FIXED · 135°</span>
-            </div>
-        </div>
-
-        <div class="joint-control">
-            <div class="joint-control-head">
-                <label for="jointCurveSlider">V JOINT CURVE</label>
-                <span id="jointCurveValue">0% · SHARP V</span>
+                <span>CLOSED · 0°</span>
+                <span>LAPTOP · 90°</span>
+                <span>MAX · 135°</span>
             </div>
 
-            <input
-                id="jointCurveSlider"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value="0"
+            <div class="buttons">
+                <button id="closeBtn" type="button">
+                    CLOSE
+                </button>
+
+                <button id="laptopBtn" type="button">
+                    LAPTOP 90°
+                </button>
+
+                <button id="openBtn" type="button">
+                    OPEN 135°
+                </button>
+            </div>
+
+            <button
+                id="resetViewBtn"
+                type="button"
+                style="width:100%;margin-top:7px"
             >
+                RESET CAMERA VIEW
+            </button>
 
-            <small>0% = sharp V joint · 100% = smooth curved OLED joint.</small>
         </div>
 
-        <div class="buttons">
-            <button id="closeBtn" disabled>STAGE 1 LOCKED</button>
-            <button id="openBtn" class="primary">135° OPEN</button>
-            <button id="resetBtn">RESET VIEW</button>
-        </div>
-
-
-
-<!-- BLUCKY OLED V1 SS INSPECTION -->
-
-
-<div id="bpSSPanel">
+        <div id="bpSSPanel">
 
     <div class="bpSSHeader">
         <span class="bpSSTitle">VISUAL INSPECTION</span>
@@ -506,326 +433,221 @@ button.primary {
 
 </div>
 
-
-        <div class="info">
-            <span>ONE-PIECE OLED · WATERDROP FOLD</span>
-            <span>360 × 450 mm</span>
-        </div>
-
-    </div>
-
-</section>
+    </section>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
 <script type="module">
 
 import * as THREE from "three";
+
 import { OrbitControls } from
-    "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
-
-const viewport = document.getElementById("viewport");
-const errorBox = document.getElementById("errorBox");
-
-function showError(error) {
-    errorBox.style.display = "block";
-    errorBox.textContent =
-        "3D INITIALIZATION ERROR\n\n" +
-        (error?.stack || error?.message || String(error));
-}
+"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
 
 try {
 
-    // --------------------------------------------------------
+    // ========================================================
     // SCENE
-    // --------------------------------------------------------
+    // ========================================================
+
+    const viewport = document.getElementById("viewport");
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07111f);
+    scene.background = new THREE.Color(0x07101d);
 
     const camera = new THREE.PerspectiveCamera(
-        34,
-        1,
+        36,
+        viewport.clientWidth / viewport.clientHeight,
         0.1,
-        3000
+        2500
     );
 
-    camera.position.set(-983.18317, 406.43099, 328.07834);
+    camera.position.set(560, 430, 690);
 
     const renderer = new THREE.WebGLRenderer({
         antialias: true,
-        alpha: false,
-        preserveDrawingBuffer: true,
-        powerPreference: "high-performance"
+        preserveDrawingBuffer: true
     });
 
-    renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio || 1, 2)
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+    renderer.setSize(
+        viewport.clientWidth,
+        viewport.clientHeight
     );
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.12;
 
     viewport.appendChild(renderer.domElement);
 
-    const controls = new OrbitControls(
-        camera,
-        renderer.domElement
-    );
+    const controls = new OrbitControls(camera, renderer.domElement);
 
     controls.enableDamping = true;
-    controls.dampingFactor = 0.055;
-    controls.enablePan = false;
-    controls.minDistance = 330;
-    controls.maxDistance = 1150;
+    controls.dampingFactor = 0.065;
     controls.target.set(0, 0, 0);
+    controls.update();
 
-    // --------------------------------------------------------
-    // SIMPLE DISPLAY VISIBILITY LIGHTING
-    // Stage 1: no decorative lighting setup.
-    // --------------------------------------------------------
-
-    scene.add(
-        new THREE.AmbientLight(0xffffff, 1.15)
-    );
-
-    const basicLight = new THREE.DirectionalLight(
-        0xffffff,
-        1.4
-    );
-
-    basicLight.position.set(250, 500, 350);
-    scene.add(basicLight);
-
-    // --------------------------------------------------------
-    // OLED DISPLAY GEOMETRY
-    // --------------------------------------------------------
+    // ========================================================
+    // DISPLAY DIMENSIONS — EXACT 16:20
+    // ========================================================
 
     const DISPLAY_WIDTH = 360;
-    const HALF_LENGTH = 225;
+    const DISPLAY_LENGTH = 450;
 
-    const WIDTH_SEGMENTS = 100;
-    const LENGTH_SEGMENTS = 600;
+    const HALF_LENGTH = DISPLAY_LENGTH / 2;
 
-    const FOLD_RADIUS = 7;
-    const CLOSED_OFFSET = 2.0;
+    const WIDTH_SEGMENTS = 64;
+    const LENGTH_SEGMENTS = 360;
 
-    const positions = [];
-    const uvs = [];
-    const indices = [];
+    // Small V-shaped flexible connector.
+    const JOINT_HALF_WIDTH = 8;
+    const V_DEPTH = 8;
 
-    /*
-      The OLED is one continuous mesh.
+    // ========================================================
+    // FIXED BASE + MOVING MAIN DISPLAY PROFILE
+    // ========================================================
 
-      The center region receives a smooth waterdrop-like
-      fold profile. The two display halves rotate around
-      the center line.
-
-      Opening is limited to 135 degrees.
-    */
-
-    function smoothstep(a, b, x) {
-        const t = THREE.MathUtils.clamp(
-            (x - a) / (b - a),
-            0,
-            1
-        );
-
-        return t * t * (3 - 2 * t);
-    }
-
-
-
-    // --------------------------------------------------
-    // CONTINUOUS CUBIC BEZIER OLED JOINT
-    // Stage 1: 135-degree geometry
-    // --------------------------------------------------
-
-    const FOLD_HALF_LENGTH = 35;
-    const FOLD_TRANSITION_LENGTH = 70;
-    const MAIN_PANEL_OFFSET = 2;
-
-    // Bezier handle length in millimetres.
-    // 23.5 mm gives a near 1:1 endpoint tangent scale.
-    let jointCurveAmount = 0;
-
-    
     function getProfile(s, angleDeg) {
 
         const angle = THREE.MathUtils.degToRad(
-            THREE.MathUtils.clamp(Number(angleDeg), 0, 135)
+            THREE.MathUtils.clamp(
+                Number(angleDeg),
+                0,
+                135
+            )
         );
 
-        // BASE SCREEN — FIXED AND FLAT
-        if (s <= -FOLD_HALF_LENGTH) {
+        // 90° = upright main display.
+        // 135° = maximum opening.
+        // 0° = folded closed.
+        const rotation = Math.PI - angle;
+
+        const sinR = Math.sin(rotation);
+        const cosR = Math.cos(rotation);
+
+        // BASE DISPLAY — ALWAYS FLAT AND STATIONARY.
+        const baseEnd = {
+            y: 0,
+            z: -JOINT_HALF_WIDTH
+        };
+
+        if (s <= -JOINT_HALF_WIDTH) {
             return {
                 y: 0,
-                z: s + FOLD_HALF_LENGTH
+                z: s + JOINT_HALF_WIDTH
             };
         }
 
-        const zEnd =
-            FOLD_TRANSITION_LENGTH *
-            (1 - Math.cos(angle));
+        // MAIN DISPLAY — ROTATES AROUND THE V-JOINT.
+        const mainStart = {
+            y: JOINT_HALF_WIDTH * sinR,
+            z: JOINT_HALF_WIDTH * cosR
+        };
 
-        // MAIN SCREEN — FIXED AND FLAT
-        if (s >= FOLD_HALF_LENGTH) {
+        if (s >= JOINT_HALF_WIDTH) {
 
-            const t = s - FOLD_HALF_LENGTH;
+            const t = s - JOINT_HALF_WIDTH;
 
             return {
-                y: MAIN_PANEL_OFFSET + t * Math.sin(angle),
-                z: zEnd - t * Math.cos(angle)
+                y: mainStart.y + t * sinR,
+                z: mainStart.z + t * cosR
             };
         }
 
-        const t =
-            (s + FOLD_HALF_LENGTH) /
-            FOLD_TRANSITION_LENGTH;
+        // ====================================================
+        // SHARP V-SHAPED JOINT
+        // ====================================================
 
-        const p0 = { y: 0, z: 0 };
-        const p3 = { y: MAIN_PANEL_OFFSET, z: zEnd };
-
-        // ==============================================
-        // SHARP V JOINT
-        // ==============================================
-
-        const V_DEPTH = 18;
-
-        const dy = p3.y - p0.y;
-        const dz = p3.z - p0.z;
+        const dy = mainStart.y - baseEnd.y;
+        const dz = mainStart.z - baseEnd.z;
 
         const length = Math.sqrt(
             dy * dy + dz * dz
-        ) || 1;
+        );
 
-        const apex = {
-            y: (p0.y + p3.y) / 2
-                - (dz / length) * V_DEPTH,
+        let apex;
 
-            z: (p0.z + p3.z) / 2
-                + (dy / length) * V_DEPTH
-        };
+        if (length < 0.0001) {
 
-        let vPoint;
-
-        if (t < 0.5) {
-
-            const q = t * 2;
-
-            vPoint = {
-                y: p0.y + (apex.y - p0.y) * q,
-                z: p0.z + (apex.z - p0.z) * q
+            apex = {
+                y: -V_DEPTH,
+                z: baseEnd.z
             };
 
         } else {
 
-            const q = (t - 0.5) * 2;
+            const normalY = -dz / length;
+            const normalZ = dy / length;
 
-            vPoint = {
-                y: apex.y + (p3.y - apex.y) * q,
-                z: apex.z + (p3.z - apex.z) * q
+            apex = {
+                y: (baseEnd.y + mainStart.y) / 2
+                    + normalY * V_DEPTH,
+
+                z: (baseEnd.z + mainStart.z) / 2
+                    + normalZ * V_DEPTH
             };
         }
 
-        // ==============================================
-        // SMOOTH BEZIER JOINT
-        // ==============================================
+        const t =
+            (s + JOINT_HALF_WIDTH) /
+            (JOINT_HALF_WIDTH * 2);
 
-        const h = 23.5;
+        // Two straight sections create a real V profile.
+        if (t <= 0.5) {
 
-        const p1 = {
-            y: 0,
-            z: h
-        };
+            const q = t * 2;
 
-        const p2 = {
-            y: p3.y - h * Math.sin(angle),
-            z: p3.z + h * Math.cos(angle)
-        };
+            return {
+                y: baseEnd.y + (apex.y - baseEnd.y) * q,
+                z: baseEnd.z + (apex.z - baseEnd.z) * q
+            };
+        }
 
-        const u = 1 - t;
-
-        const b0 = u * u * u;
-        const b1 = 3 * u * u * t;
-        const b2 = 3 * u * t * t;
-        const b3 = t * t * t;
-
-        const smoothPoint = {
-            y:
-                b0 * p0.y +
-                b1 * p1.y +
-                b2 * p2.y +
-                b3 * p3.y,
-
-            z:
-                b0 * p0.z +
-                b1 * p1.z +
-                b2 * p2.z +
-                b3 * p3.z
-        };
-
-        // 0% = V / 100% = smooth curve
-        const blend = THREE.MathUtils.clamp(
-            jointCurveAmount / 100,
-            0,
-            1
-        );
+        const q = (t - 0.5) * 2;
 
         return {
-            y: THREE.MathUtils.lerp(
-                vPoint.y,
-                smoothPoint.y,
-                blend
-            ),
-
-            z: THREE.MathUtils.lerp(
-                vPoint.z,
-                smoothPoint.z,
-                blend
-            )
+            y: apex.y + (mainStart.y - apex.y) * q,
+            z: apex.z + (mainStart.z - apex.z) * q
         };
     }
 
+    // ========================================================
+    // ONE CONTINUOUS OLED DISPLAY MESH
+    // ========================================================
 
-    const geometry
- =
- new THREE.BufferGeometry();
+    const geometry = new THREE.BufferGeometry();
 
     const vertexCount =
         (WIDTH_SEGMENTS + 1) *
         (LENGTH_SEGMENTS + 1);
 
-    const positionArray = new Float32Array(
-        vertexCount * 3
-    );
-
-    const uvArray = new Float32Array(
-        vertexCount * 2
-    );
+    const positions = new Float32Array(vertexCount * 3);
+    const uvs = new Float32Array(vertexCount * 2);
+    const indices = [];
 
     for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
 
         const v = j / LENGTH_SEGMENTS;
 
-        const s = (v * 2 - 1) * HALF_LENGTH;
+        const s =
+            (v * 2 - 1) * HALF_LENGTH;
 
         for (let i = 0; i <= WIDTH_SEGMENTS; i++) {
 
             const u = i / WIDTH_SEGMENTS;
 
-            const x =
-                (u - 0.5) * DISPLAY_WIDTH;
-
             const index =
                 j * (WIDTH_SEGMENTS + 1) + i;
 
-            positionArray[index * 3] = x;
-            positionArray[index * 3 + 1] = 0;
-            positionArray[index * 3 + 2] = 0;
+            positions[index * 3] = 0;
+            positions[index * 3 + 1] = 0;
+            positions[index * 3 + 2] = 0;
 
-            uvArray[index * 2] = u;
-            uvArray[index * 2 + 1] = v;
+            uvs[index * 2] = u;
+            uvs[index * 2 + 1] = v;
         }
     }
 
@@ -850,24 +672,20 @@ try {
 
     geometry.setAttribute(
         "position",
-        new THREE.BufferAttribute(positionArray, 3)
+        new THREE.BufferAttribute(positions, 3)
     );
 
     geometry.setAttribute(
         "uv",
-        new THREE.BufferAttribute(uvArray, 2)
+        new THREE.BufferAttribute(uvs, 2)
     );
 
     geometry.setIndex(indices);
 
-    // Basic dark OLED surface for geometry testing.
     const oledMaterial = new THREE.MeshStandardMaterial({
-
-        color: 0x26384d,
-
-        metalness: 0.05,
-        roughness: 0.42,
-
+        color: 0x10243b,
+        metalness: 0.12,
+        roughness: 0.34,
         side: THREE.DoubleSide
     });
 
@@ -876,39 +694,73 @@ try {
         oledMaterial
     );
 
-    oledMesh.name = "BLUCKY_ONE_PIECE_ASYMMETRIC_WATERDROP_OLED";
+    oledMesh.name = "BLUCKY_FIXED_BASE_V_JOINT_OLED_DISPLAY";
 
-    // --------------------------------------------------------
-    // COMPLETE OLED MODEL — SHARED ROTATION GROUP
-    // --------------------------------------------------------
+    scene.add(oledMesh);
 
-    const displayGroup = new THREE.Group();
-
-    displayGroup.name = "BLUCKY_OLED_COMPLETE_MODEL";
-
-    // Rotated +90 degrees around the vertical world Y-axis.
-    // Base remains parallel to the ground.
-    displayGroup.rotation.y = Math.PI / 2;
-
-    scene.add(displayGroup);
-
-    displayGroup.add(oledMesh);
-
-    // --------------------------------------------------------
-    // DISPLAY EDGE
-    // --------------------------------------------------------
-
-    const edgeMaterial = new THREE.MeshBasicMaterial({
-        color: 0x6bbcff,
-        side: THREE.DoubleSide
-    });
+    // ========================================================
+    // DISPLAY EDGE LINES
+    // ========================================================
 
     const edgeLines = new THREE.Group();
-    displayGroup.add(edgeLines);
+    scene.add(edgeLines);
 
-    // --------------------------------------------------------
-    // UPDATE FOLD
-    // --------------------------------------------------------
+    let currentAngle = 90;
+
+    function createEdgeLine(side) {
+
+        const points = [];
+
+        for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
+
+            const v = j / LENGTH_SEGMENTS;
+
+            const s =
+                (v * 2 - 1) * HALF_LENGTH;
+
+            const p = getProfile(s, currentAngle);
+
+            points.push(
+                new THREE.Vector3(
+                    side * DISPLAY_WIDTH / 2,
+                    p.y,
+                    p.z
+                )
+            );
+        }
+
+        const lineGeometry =
+            new THREE.BufferGeometry().setFromPoints(points);
+
+        return new THREE.Line(
+            lineGeometry,
+            new THREE.LineBasicMaterial({
+                color: 0x559bd5,
+                transparent: true,
+                opacity: 0.62
+            })
+        );
+    }
+
+    function rebuildEdges() {
+
+        while (edgeLines.children.length) {
+
+            const child = edgeLines.children[0];
+
+            edgeLines.remove(child);
+
+            child.geometry?.dispose();
+            child.material?.dispose();
+        }
+
+        edgeLines.add(createEdgeLine(-1));
+        edgeLines.add(createEdgeLine(1));
+    }
+
+    // ========================================================
+    // UPDATE DISPLAY GEOMETRY
+    // ========================================================
 
     function updateDisplay(angleDeg) {
 
@@ -918,8 +770,7 @@ try {
             135
         );
 
-        const pos =
-            geometry.attributes.position.array;
+        const pos = geometry.attributes.position.array;
 
         for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
 
@@ -956,66 +807,12 @@ try {
             Math.round(angle) + "°";
     }
 
-    // --------------------------------------------------------
-    // DISPLAY EDGE CURVES
-    // --------------------------------------------------------
+    // ========================================================
+    // ANGLE CONTROL
+    // ========================================================
 
-    function createEdgeLine(side) {
-
-        const points = [];
-
-        for (let j = 0; j <= LENGTH_SEGMENTS; j++) {
-
-            const v = j / LENGTH_SEGMENTS;
-
-            const s =
-                (v * 2 - 1) * HALF_LENGTH;
-
-            const p = getProfile(s, currentAngle);
-
-            points.push(
-                new THREE.Vector3(
-                    side * DISPLAY_WIDTH / 2,
-                    p.y,
-                    p.z
-                )
-            );
-        }
-
-        const lineGeometry =
-            new THREE.BufferGeometry().setFromPoints(points);
-
-        return new THREE.Line(
-            lineGeometry,
-            new THREE.LineBasicMaterial({
-                color: 0x559bd5,
-                transparent: true,
-                opacity: 0.65
-            })
-        );
-    }
-
-    let currentAngle = 135;
-
-    function rebuildEdges() {
-
-        while (edgeLines.children.length) {
-
-            const child = edgeLines.children[0];
-
-            edgeLines.remove(child);
-
-            child.geometry?.dispose();
-            child.material?.dispose();
-        }
-
-        edgeLines.add(createEdgeLine(-1));
-        edgeLines.add(createEdgeLine(1));
-    }
-
-    // --------------------------------------------------------
-    // INITIALIZE
-    // --------------------------------------------------------
+    const angleSlider =
+        document.getElementById("angleSlider");
 
     function setAngle(value) {
 
@@ -1028,82 +825,64 @@ try {
         updateDisplay(currentAngle);
         rebuildEdges();
 
-        document.getElementById("angleSlider").value =
-            currentAngle;
+        angleSlider.value = currentAngle;
     }
 
-    setAngle(135);
-
-    // --------------------------------------------------------
-    // JOINT SLOPE CONTROL
-    // --------------------------------------------------------
-
-    const jointCurveSlider =
-        document.getElementById("jointCurveSlider");
-
-    const jointCurveValue =
-        document.getElementById("jointCurveValue");
-
-    function setJointCurve(value) {
-
-        jointCurveAmount = THREE.MathUtils.clamp(
-            Number(value),
-            0,
-            100
-        );
-
-        jointCurveSlider.value = jointCurveAmount;
-
-        if (jointCurveAmount === 0) {
-            jointCurveValue.textContent = "0% · SHARP V";
-        } else if (jointCurveAmount === 100) {
-            jointCurveValue.textContent = "100% · SMOOTH";
-        } else {
-            jointCurveValue.textContent =
-                Math.round(jointCurveAmount) + "%";
-        }
-
-        updateDisplay(currentAngle);
-        rebuildEdges();
-    }
-
-    jointCurveSlider.addEventListener("input", () => {
-        setJointCurve(jointCurveSlider.value);
-    });
-
-    setJointCurve(0);
-
-    // --------------------------------------------------------
-    // CONTROLS
-    // --------------------------------------------------------
-
-    const slider =
-        document.getElementById("angleSlider");
-
-    slider.addEventListener("input", () => {
-        setAngle(slider.value);
+    angleSlider.addEventListener("input", () => {
+        setAngle(angleSlider.value);
     });
 
     document.getElementById("closeBtn")
-        .addEventListener("click", () => {
-            setAngle(0);
-        });
+        .addEventListener("click", () => setAngle(0));
+
+    document.getElementById("laptopBtn")
+        .addEventListener("click", () => setAngle(90));
 
     document.getElementById("openBtn")
-        .addEventListener("click", () => {
-            setAngle(135);
-        });
+        .addEventListener("click", () => setAngle(135));
 
-    document.getElementById("resetBtn")
+    document.getElementById("resetViewBtn")
         .addEventListener("click", () => {
 
-            camera.position.set(-983.18317, 406.43099, 328.07834);
+            camera.position.set(560, 430, 690);
             controls.target.set(0, 0, 0);
             controls.update();
         });
 
-    // --------------------------------------------------------
-    
+    // Start in normal laptop position.
+    setAngle(90);
+
+    // ========================================================
+    // SIMPLE DISPLAY LIGHTING
+    // ========================================================
+
+    scene.add(
+        new THREE.HemisphereLight(
+            0xc5e4ff,
+            0x17263a,
+            2.0
+        )
+    );
+
+    const keyLight = new THREE.DirectionalLight(
+        0xffffff,
+        3.2
+    );
+
+    keyLight.position.set(280, 420, 360);
+    scene.add(keyLight);
+
+    const blueLight = new THREE.DirectionalLight(
+        0x4d9fff,
+        1.5
+    );
+
+    blueLight.position.set(-350, 180, -250);
+    scene.add(blueLight);
+
+    // ========================================================
+    // PRESERVED SS CAPTURE / CROP / GITHUB UPLOAD SYSTEM
+    // ========================================================
 
 // ============================================================
 // BLUCKY OLED V1 SS INSPECTION
@@ -1211,7 +990,7 @@ function bpSSCreateReport(id, imageInfo) {
         schemaVersion: "1.0",
 
         project: {
-            name: "BLUCKY PRIME Basic V-Fold Display Stage 1",
+            name: "BLUCKY PRIME Fixed-base V-joint OLED Display",
             repository: "bluckyprime/virtual-laptop",
             source: "foldable-oled-v1/index.html",
             website: location.href,
@@ -1240,17 +1019,14 @@ function bpSSCreateReport(id, imageInfo) {
             maximumOpeningAngleDeg: 135,
             currentOpeningAngleDeg: currentAngle,
 
-            jointCurveControl: {
-                type: "V-to-Bezier Blend",
-                curveAmountPercent: Number(jointCurveAmount),
-                minimumPercent: 0,
-                maximumPercent: 100,
-                stepPercent: 1,
-                vJointDepthMM: 18,
-                smoothBezierHandleMM: 23.5,
+            jointControl: {
+                type: "Fixed-base V-joint",
+                vJointHalfWidthMM: 8,
+                vJointDepthMM: 8,
                 baseScreenRemainsFlat: true,
-                mainScreenRemainsFlat: true,
-                meaning: "Adjustable transition from a sharp V joint to a smooth continuous OLED curve"
+                mainScreenRotatesAroundJoint: true,
+                maximumOpeningAngleDeg: 135,
+                defaultOpeningAngleDeg: 90
             }
         },
 
@@ -1995,8 +1771,11 @@ bpSSButton.addEventListener(
 
 
 
-// RESPONSIVE RENDERER
-    // --------------------------------------------------------
+
+
+    // ========================================================
+    // RESPONSIVE RENDERER
+    // ========================================================
 
     function resizeRenderer() {
 
@@ -2019,16 +1798,15 @@ bpSSButton.addEventListener(
 
     resizeRenderer();
 
-    // --------------------------------------------------------
+    // ========================================================
     // ANIMATION LOOP
-    // --------------------------------------------------------
+    // ========================================================
 
     function animate() {
 
         requestAnimationFrame(animate);
 
         controls.update();
-
         renderer.render(scene, camera);
     }
 
@@ -2036,11 +1814,30 @@ bpSSButton.addEventListener(
 
 } catch (error) {
 
-    showError(error);
-    console.error(error);
+    console.error("BLUCKY OLED error:", error);
+
+    const box = document.createElement("div");
+
+    box.style.cssText = `
+        position:fixed;
+        left:10px;
+        right:10px;
+        bottom:10px;
+        padding:12px;
+        z-index:9999;
+        color:#ffd5d5;
+        background:#451a25;
+        border:1px solid #a64b5d;
+        border-radius:8px;
+        font-size:12px;
+        white-space:pre-wrap;
+    `;
+
+    box.textContent = String(error?.stack || error);
+
+    document.body.appendChild(box);
 }
 
 </script>
-
 </body>
 </html>
