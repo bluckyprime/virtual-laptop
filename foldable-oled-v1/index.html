@@ -586,27 +586,91 @@ try {
     }
 
 
+
+    // --------------------------------------------------
+    // ASYMMETRIC WATERDROP OLED PROFILE
+    // --------------------------------------------------
+
+    const FOLD_HALF_LENGTH = 35;
+    const FOLD_TRANSITION_LENGTH = 70;
+
+    const WATERDROP_DEPTH = 22;
+    const MAIN_PANEL_OFFSET = 2;
+
     function getProfile(s, angleDeg) {
 
-        // STAGE 1: SIMPLE SYMMETRIC V-FOLD
-        // No waterdrop curve.
-        // No center displacement.
-        // Both display halves rise equally.
-
-        const sign = Math.sign(s) || 1;
-        const t = Math.abs(s);
-
         const angle = THREE.MathUtils.degToRad(
-            THREE.MathUtils.clamp(angleDeg, 0, 135)
+            THREE.MathUtils.clamp(
+                Number(angleDeg),
+                0,
+                135
+            )
         );
 
-        const halfAngle = angle / 2;
+        // BASE DISPLAY:
+        // Fixed horizontal plane.
+        if (s <= -FOLD_HALF_LENGTH) {
 
-        // Both outer edges rise in the same vertical direction.
-        const y = t * Math.sin(halfAngle);
+            return {
+                y: 0,
+                z: s + FOLD_HALF_LENGTH
+            };
+        }
 
-        // The two halves extend in opposite horizontal directions.
-        const z = -sign * t * Math.cos(halfAngle);
+        // MAIN DISPLAY:
+        // Only this region rotates.
+        if (s >= FOLD_HALF_LENGTH) {
+
+            const t = s - FOLD_HALF_LENGTH;
+
+            const zEnd =
+                FOLD_TRANSITION_LENGTH *
+                (1 - Math.cos(angle));
+
+            return {
+                y:
+                    MAIN_PANEL_OFFSET +
+                    t * Math.sin(angle),
+
+                z:
+                    zEnd -
+                    t * Math.cos(angle)
+            };
+        }
+
+        // CONTINUOUS FLEXIBLE OLED TRANSITION
+        const t =
+            (s + FOLD_HALF_LENGTH) /
+            FOLD_TRANSITION_LENGTH;
+
+        const t2 = t * t;
+        const t3 = t2 * t;
+
+        const h00 = 2 * t3 - 3 * t2 + 1;
+        const h10 = t3 - 2 * t2 + t;
+        const h01 = -2 * t3 + 3 * t2;
+        const h11 = t3 - t2;
+
+        const zEnd =
+            FOLD_TRANSITION_LENGTH *
+            (1 - Math.cos(angle));
+
+        // One-sided lower waterdrop curve.
+        // No bulge toward the upper Main Display side.
+        const y =
+            h01 * MAIN_PANEL_OFFSET +
+            h11 *
+                FOLD_TRANSITION_LENGTH *
+                Math.sin(angle) -
+            WATERDROP_DEPTH *
+                Math.pow(Math.sin(Math.PI * t), 2);
+
+        const z =
+            h10 * FOLD_TRANSITION_LENGTH +
+            h01 * zEnd -
+            h11 *
+                FOLD_TRANSITION_LENGTH *
+                Math.cos(angle);
 
         return { y, z };
     }
@@ -698,7 +762,7 @@ try {
         oledMaterial
     );
 
-    oledMesh.name = "BLUCKY_BASIC_V_FOLD_DISPLAY";
+    oledMesh.name = "BLUCKY_ONE_PIECE_ASYMMETRIC_WATERDROP_OLED";
 
     // --------------------------------------------------------
     // COMPLETE OLED MODEL — SHARED ROTATION GROUP
