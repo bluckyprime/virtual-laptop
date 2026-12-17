@@ -2,267 +2,60 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>BLUCKY PRIME | Flexible OLED Lab V2</title>
+<meta name="viewport"
+ content="width=device-width, initial-scale=1, maximum-scale=1">
+
+<title>BLUCKY PRIME | Waterdrop OLED Lab</title>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
 <style>
 :root {
   color-scheme: dark;
-  --bg:#050b15;
-  --panel:#0c192a;
-  --blue:#55baff;
-  --text:#eaf4ff;
-  --muted:#8ba4c0;
+  --bg: #06101c;
+  --panel: #0d1d30;
+  --blue: #65c8ff;
+  --text: #eaf5ff;
 }
 
-* { box-sizing:border-box; }
-
-html,body {
-  margin:0;
-  width:100%;
-  min-height:100%;
-  background:var(--bg);
-  color:var(--text);
-  font-family:Arial,Helvetica,sans-serif;
+* {
+  box-sizing: border-box;
 }
 
-body { overflow-x:hidden; }
-
-#app {
-  min-height:100vh;
-  display:flex;
-  flex-direction:column;
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 header {
-  padding:16px 18px;
-  border-bottom:1px solid #ffffff18;
-  background:#081321;
+  padding: 14px 18px;
+  background: #081523;
+  border-bottom: 1px solid #ffffff18;
 }
 
 header strong {
-  letter-spacing:3px;
-  font-size:13px;
+  font-size: 13px;
+  letter-spacing: 3px;
 }
 
 header small {
-  display:block;
-  margin-top:5px;
-  color:#79a6d1;
-  letter-spacing:2px;
-  font-size:9px;
+  display: block;
+  margin-top: 5px;
+  color: #80b8e4;
+  font-size: 9px;
+  letter-spacing: 2px;
 }
 
 #stage {
-  position:relative;
-  height:48vh;
-  min-height:290px;
+  height: 54vh;
+  min-height: 280px;
+  position: relative;
+  overflow: hidden;
   background:
-    radial-gradient(ellipse at center,#183451,#081321 70%);
-  overflow:hidden;
-}
-
-#sheetCanvas {
-  width:100%;
-  height:100%;
-  display:block;
-  touch-action:none;
-}
-
-#stageLabel {
-  position:absolute;
-  top:13px;
-  left:14px;
-  color:#9bcfff;
-  font-size:10px;
-  letter-spacing:1.5px;
-  pointer-events:none;
-}
-
-#stageHint {
-  position:absolute;
-  bottom:10px;
-  left:0;
-  width:100%;
-  text-align:center;
-  color:#829db9;
-  font-size:10px;
-  pointer-events:none;
-}
-
-#controls {
-  padding:14px;
-  display:grid;
-  gap:12px;
-  max-width:850px;
-  width:100%;
-  margin:auto;
-}
-
-.panel {
-  border:1px solid #65baff30;
-  border-radius:12px;
-  background:linear-gradient(145deg,#10243a,#091522);
-  padding:13px;
-}
-
-.panel h3 {
-  margin:0 0 13px;
-  font-size:11px;
-  letter-spacing:1.5px;
-}
-
-.control {
-  margin:13px 0;
-}
-
-.controlHead {
-  display:flex;
-  justify-content:space-between;
-  gap:10px;
-  color:#a9c1da;
-  font-size:11px;
-  margin-bottom:7px;
-}
-
-.controlHead output {
-  color:#65c5ff;
-  font-weight:bold;
-}
-
-input[type=range] {
-  width:100%;
-  accent-color:#55baff;
-}
-
-.buttons {
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
-}
-
-button {
-  flex:1;
-  min-width:90px;
-  padding:11px 8px;
-  border-radius:8px;
-  border:1px solid #5bb8ff55;
-  background:#123454;
-  color:white;
-  font-size:10px;
-  font-weight:bold;
-  letter-spacing:.5px;
-}
-
-button:active { background:#1768a0; }
-
-#metrics {
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:8px;
-}
-
-.metric {
-  padding:10px 6px;
-  border-radius:8px;
-  background:#071321;
-  text-align:center;
-}
-
-.metric small {
-  display:block;
-  color:#829bb6;
-  font-size:9px;
-}
-
-.metric strong {
-  display:block;
-  margin-top:6px;
-  color:#69c5ff;
-  font-size:14px;
-}
-
-#bpSSPanel {
-  margin-top:0;
-  padding:12px;
-  border:1px solid rgba(95,174,255,.30);
-  border-radius:10px;
-  background:linear-gradient(145deg,#10243a,#091522);
-  box-shadow:0 8px 24px #0004;
-}
-
-.bpSSHeader {
-  display:flex;
-  justify-content:space-between;
-  gap:8px;
-  margin-bottom:7px;
-}
-
-.bpSSTitle {
-  font-size:11px;
-  font-weight:900;
-  letter-spacing:1.5px;
-}
-
-.bpSSTag {
-  color:#72c5ff;
-  font-size:9px;
-}
-
-.bpSSDescription,.bpSSNote {
-  color:#91a9c5;
-  font-size:10px;
-  line-height:1.6;
-  margin-bottom:10px;
-}
-
-#bpSSToken {
-  display:block;
-  width:100%;
-  padding:12px;
-  margin-top:8px;
-  border:1px solid #45698788;
-  border-radius:8px;
-  background:#07111e;
-  color:white;
-}
-
-#bpSSTokenSave,#bpSSForget,#bpSSButton {
-  width:100%;
-  min-height:40px;
-  margin-top:8px;
-}
-
-#bpSSButton {
-  background:linear-gradient(110deg,#14558b,#167fc1);
-}
-
-#bpSSStatus {
-  margin-top:9px;
-  min-height:14px;
-  color:#91b8d9;
-  font-size:10px;
-  line-height:1.6;
-  overflow-wrap:anywhere;
-}
-
-.bpSSLinks a {
-  display:block;
-  margin-top:5px;
-  color:#72c5ff;
-}
-
-@media(min-width:700px) {
-  #stage { height:55vh; }
-  #controls {
-    grid-template-columns:1fr 1fr;
-    align-items:start;
-  }
-  #bpSSPanel { grid-column:1/-1; }
-}
-
-#stage {
-  height: 52vh;
-  min-height: 320px;
+    radial-gradient(ellipse at center, #183653, #071321 72%);
 }
 
 #sheetCanvas {
@@ -271,110 +64,264 @@ button:active { background:#1768a0; }
   display: block;
 }
 
-.physicsNote {
-  color: #91aac2;
+#stageLabel, #stageHint {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
   font-size: 10px;
-  line-height: 1.6;
-  margin-top: 14px;
+  padding: 12px 14px;
 }
 
-#metrics {
+#stageLabel {
+  top: 0;
+  color: #9bcfff;
+}
+
+#stageHint {
+  bottom: 0;
+  text-align: center;
+  color: #90a9c3;
+}
+
+#controls {
+  width: 100%;
+  max-width: 850px;
+  margin: auto;
+  padding: 13px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 11px;
 }
 
-.metric {
-  padding: 10px;
-  background: #071523;
-  border: 1px solid #4e9aca25;
-  border-radius: 8px;
+.panel, #bpSSPanel {
+  border: 1px solid #65baff30;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #10243a, #091522);
+  padding: 13px;
 }
 
-.metric small {
-  display: block;
-  color: #8ba9c5;
-  font-size: 9px;
+.panel h3 {
+  margin: 0 0 12px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+
+.control {
+  margin: 13px 0;
+}
+
+.controlHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #a9c1da;
+  font-size: 11px;
   margin-bottom: 7px;
 }
 
-.metric strong {
-  font-size: 15px;
-  color: #d9efff;
+.controlHead output {
+  color: #65c5ff;
+  font-weight: bold;
+}
+
+input[type=range] {
+  width: 100%;
+  accent-color: #55baff;
 }
 
 .buttons {
   display: flex;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+button {
+  flex: 1;
+  min-width: 85px;
+  padding: 11px 8px;
+  border-radius: 8px;
+  border: 1px solid #5bb8ff55;
+  background: #123454;
+  color: white;
+  font-size: 10px;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+#metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
-.buttons button {
-  flex: 1;
-  min-width: 75px;
-  padding: 10px;
+.metric {
+  padding: 10px 6px;
+  border-radius: 8px;
+  background: #071321;
+  text-align: center;
+}
+
+.metric small {
+  display: block;
+  color: #829bb6;
+  font-size: 9px;
+}
+
+.metric strong {
+  display: block;
+  margin-top: 6px;
+  color: #69c5ff;
+  font-size: 14px;
+}
+
+.physicsNote {
+  color: #91aac2;
+  font-size: 10px;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+
+#bpSSPanel {
+  margin-top: 0;
+}
+
+.bpSSHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.bpSSTitle {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.bpSSTag {
+  color: #72c5ff;
+  font-size: 9px;
+}
+
+.bpSSDescription {
+  color: #91a9c5;
+  font-size: 10px;
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+
+#bpSSToken {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid #45698788;
+  border-radius: 8px;
+  background: #07111e;
+  color: white;
+}
+
+#bpSSTokenSave,
+#bpSSForget,
+#bpSSButton {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+}
+
+#bpSSButton {
+  background: linear-gradient(110deg, #14558b, #167fc1);
+}
+
+#bpSSStatus {
+  margin-top: 9px;
+  min-height: 14px;
+  color: #91b8d9;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.bpSSLinks a {
+  display: block;
+  margin-top: 5px;
+  color: #72c5ff;
+}
+
+@media(min-width:700px) {
+  #stage { height: 60vh; }
+
+  #controls {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  #bpSSPanel {
+    grid-column: 1 / -1;
+  }
 }
 
 @media(max-width:420px) {
   #stage {
-    height: 44vh;
-    min-height: 270px;
+    height: 48vh;
+    min-height: 260px;
   }
 }
-
 </style>
 </head>
 
 <body>
-<div id="app">
 
 <header>
   <strong>BLUCKY PRIME</strong>
-  <small>FLEXIBLE OLED LAB · MIDPOINT PUSHER V4</small>
+  <small>WATERDROP OLED LAB · CONTINUOUS FLEXIBLE SHEET</small>
 </header>
 
 <section id="stage">
   <div id="stageLabel">
-    CONTINUOUS OLED SHEET · SIDE CROSS-SECTION
+    CONTINUOUS OLED · SIDE CROSS-SECTION
   </div>
 
   <canvas id="sheetCanvas"></canvas>
 
   <div id="stageHint">
-    FIXED UPPER PLATE · MIDPOINT ACTUATOR · 2D MODEL
+    FIXED PANEL · WATERDROP FLEX ZONE · MOVING PANEL
   </div>
 </section>
 
 <main id="controls">
 
 <section class="panel">
-  <h3>SHEET GEOMETRY</h3>
+  <h3>FOLD GEOMETRY</h3>
 
   <div class="control">
     <div class="controlHead">
-      <label>Total sheet length</label>
+      <label>Total display length</label>
       <output id="lengthOut"></output>
     </div>
     <input id="length" type="range"
-      min="100" max="500" step="5" value="300">
+      min="180" max="500" step="5" value="320">
   </div>
 
   <div class="control">
     <div class="controlHead">
-      <label>Sheet thickness</label>
+      <label>Display thickness</label>
       <output id="thicknessOut"></output>
     </div>
     <input id="thickness" type="range"
-      min="0.1" max="3" step="0.1" value="0.5">
+      min="0.2" max="2" step="0.1" value="0.5">
   </div>
 
   <div class="control">
     <div class="controlHead">
-      <label>Minimum bend radius</label>
+      <label>Waterdrop bulb size</label>
       <output id="radiusOut"></output>
     </div>
     <input id="radius" type="range"
-      min="1" max="30" step="0.5" value="3">
+      min="5" max="35" step="1" value="18">
   </div>
 
   <div class="control">
@@ -385,910 +332,433 @@ button:active { background:#1768a0; }
     <input id="angle" type="range"
       min="0" max="135" step="1" value="0">
   </div>
-</section>
-
-<section class="panel">
-  <h3>MIDPOINT ACTUATOR</h3>
-
-  <div class="control">
-    <div class="controlHead">
-      <label>Upward pusher travel</label>
-      <output id="pusherOut"></output>
-    </div>
-    <input id="pusher" type="range"
-      min="0" max="100" step="1" value="100">
-  </div>
-
-  <p class="physicsNote">
-    Fixed upper plate. A midpoint actuator pushes
-    the lower plate upward. Pusher travel changes
-    the fold geometry.
-  </p>
-</section>
-
-<section class="panel">
-  <h3>MATERIAL MODEL</h3>
-
-  <div class="control">
-    <div class="controlHead">
-      <label>Rigid panel stiffness</label>
-      <output id="panelStiffnessOut"></output>
-    </div>
-    <input id="panelStiffness" type="range"
-      min="10" max="1000" step="10" value="500">
-  </div>
-
-  <div class="control">
-    <div class="controlHead">
-      <label>Flexible zone stiffness</label>
-      <output id="flexStiffnessOut"></output>
-    </div>
-    <input id="flexStiffness" type="range"
-      min="0.1" max="100" step="0.1" value="2">
-  </div>
-
-  <div class="control">
-    <div class="controlHead">
-      <label>Test strain limit</label>
-      <output id="strainLimitOut"></output>
-    </div>
-    <input id="strainLimit" type="range"
-      min="0.1" max="10" step="0.1" value="2">
-  </div>
 
   <div class="buttons">
-    <button id="reset">RESET</button>
-    <button id="flat">FLAT</button>
-    <button id="pause">PAUSE</button>
+    <button id="closedBtn">CLOSED · 0°</button>
+    <button id="openBtn">OPEN · 135°</button>
+    <button id="resetBtn">RESET</button>
   </div>
 </section>
 
 <section class="panel">
-  <h3>LIVE PHYSICS MEASUREMENTS</h3>
+  <h3>GEOMETRY CHECK</h3>
 
   <div id="metrics">
-
     <div class="metric">
-      <small>MINIMUM RADIUS</small>
-      <strong id="minRadius">—</strong>
+      <small>BULB SIZE</small>
+      <strong id="radiusMetric">—</strong>
     </div>
 
     <div class="metric">
-      <small>MAXIMUM ESTIMATED STRAIN</small>
-      <strong id="maxStrain">—</strong>
+      <small>OPENING</small>
+      <strong id="angleMetric">—</strong>
     </div>
 
     <div class="metric">
-      <small>BENDING ENERGY</small>
-      <strong id="energy">—</strong>
+      <small>FLEX ZONE</small>
+      <strong id="zoneMetric">—</strong>
     </div>
-
-    <div class="metric">
-      <small>MODEL STATUS</small>
-      <strong id="status">READY</strong>
-    </div>
-
   </div>
 
   <p class="physicsNote">
-    Reduced 2D elastica model. The displayed strain is a
-    homogeneous-sheet estimate, not a validated OLED failure
-    prediction. Self-contact and multilayer material failure
-    are not yet solved.
+    This version is a geometric kinematic model.
+    It is not a finite-element material simulation
+    and does not predict OLED failure limits.
   </p>
 </section>
 
 <section id="bpSSPanel">
   <div class="bpSSHeader">
-    <span class="bpSSTitle">VISUAL INSPECTION</span>
-    <span class="bpSSTag">FLEXIBLE OLED LAB</span>
+    <div class="bpSSTitle">SCREENSHOT INSPECTION</div>
+    <div class="bpSSTag">GITHUB REPORT</div>
   </div>
 
   <div class="bpSSDescription">
-    Capture the webpage, crop any area, and upload the image
-    together with the current sheet conditions.
+    Capture the webpage, select a crop and upload
+    the screenshot with its technical JSON report.
   </div>
 
   <input id="bpSSToken" type="password"
-    placeholder="GitHub token — enter once"
-    autocomplete="off">
+    autocomplete="off" placeholder="GitHub token">
 
   <button id="bpSSTokenSave" type="button">
-    SAVE TOKEN FOR THIS SESSION
-  </button>
-
-  <button id="bpSSButton" type="button">
-    TAKE PAGE SCREENSHOT
+    USE TOKEN FOR THIS SESSION
   </button>
 
   <button id="bpSSForget" type="button">
-    FORGET TOKEN
+    CLEAR TOKEN
   </button>
 
-  <div id="bpSSStatus">
-    Enter GitHub token to begin.
-  </div>
+  <button id="bpSSButton" type="button">
+    CAPTURE SCREENSHOT + JSON REPORT
+  </button>
 
-  <div class="bpSSNote">
-    Token stays in page memory only. Refreshing clears it.
-    Only the selected crop and matching report are uploaded.
-  </div>
+  <div id="bpSSStatus" role="status"></div>
 </section>
 
 </main>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-
 
 <script>
 "use strict";
 
-// ============================================================
-// BLUCKY PRIME — DISCRETE ELASTICA V2
-//
-// Model:
-// - Continuous centerline with finite sheet thickness.
-// - Prescribed end rotation.
-// - Bending-energy-minimizing curvature distribution.
-// - High stiffness in panel regions.
-// - Low stiffness in flexible fold region.
-// - Minimum-radius curvature cap.
-// 
-// This is a reduced 2D elastica model, not full shell FEA.
-// ============================================================
-
-const canvas = document.getElementById("sheetCanvas");
+const $ = id => document.getElementById(id);
+const canvas = $("sheetCanvas");
 const ctx = canvas.getContext("2d");
 
-const ids = [
-  "length",
-  "thickness",
-  "radius",
-  "angle",
-  "pusher",
-  "panelStiffness",
-  "flexStiffness",
-  "strainLimit"
-];
-
-const controls = {};
-
-ids.forEach(id => {
-  controls[id] = document.getElementById(id);
-});
-
-const outputs = {
-  length: document.getElementById("lengthOut"),
-  thickness: document.getElementById("thicknessOut"),
-  radius: document.getElementById("radiusOut"),
-  angle: document.getElementById("angleOut"),
-  pusher: document.getElementById("pusherOut"),
-  panelStiffness: document.getElementById("panelStiffnessOut"),
-  flexStiffness: document.getElementById("flexStiffnessOut"),
-  strainLimit: document.getElementById("strainLimitOut")
+const s = {
+  length: 320,
+  thickness: 0.5,
+  radius: 18,
+  angle: 0
 };
 
-let paused = false;
-let lastModel = null;
+let model = null;
 
-const SEGMENTS = 320;
-
-function settings() {
-  return {
-    length: Number(controls.length.value),
-    thickness: Number(controls.thickness.value),
-    radius: Number(controls.radius.value),
-    angle: Number(controls.angle.value),
-    pusher: Number(controls.pusher.value),
-    panelStiffness: Number(controls.panelStiffness.value),
-    flexStiffness: Number(controls.flexStiffness.value),
-    strainLimit: Number(controls.strainLimit.value)
-  };
-}
-
-function updateLabels() {
-  const s = settings();
-
-  outputs.length.textContent = s.length.toFixed(0) + " mm";
-  outputs.thickness.textContent = s.thickness.toFixed(2) + " mm";
-  outputs.radius.textContent = s.radius.toFixed(1) + " mm";
-  outputs.angle.textContent = s.angle.toFixed(0) + "°";
-  outputs.pusher.textContent = s.pusher.toFixed(0) + "%";
-  outputs.panelStiffness.textContent =
-    s.panelStiffness.toFixed(0);
-  outputs.flexStiffness.textContent =
-    s.flexStiffness.toFixed(1);
-  outputs.strainLimit.textContent =
-    s.strainLimit.toFixed(1) + "%";
-}
-
-// ------------------------------------------------------------
-// FLEXIBLE ZONE
-// ------------------------------------------------------------
-
-function bendingStiffness(position, s) {
-
-  // Fold zone centered at 55% of the sheet length.
-  // Width = 16% of total sheet length.
-
-  const center = 0.50;
-  const halfWidth = 0.08;
-
-  const distance = Math.abs(position - center);
-
-  if (distance <= halfWidth) {
-    return s.flexStiffness;
-  }
-
-  // Smooth transition between flexible zone and rigid panels.
-  const transitionWidth = 0.035;
-
-  if (distance < halfWidth + transitionWidth) {
-
-    const t =
-      (distance - halfWidth) / transitionWidth;
-
-    const smooth = t * t * (3 - 2 * t);
-
-    return (
-      s.flexStiffness * (1 - smooth)
-      + s.panelStiffness * smooth
-    );
-  }
-
-  return s.panelStiffness;
-}
-
-// ------------------------------------------------------------
-// MINIMUM ENERGY CURVATURE DISTRIBUTION
-//
-// For prescribed total rotation, minimizing:
-//
-// E = 1/2 * integral(B * curvature^2 ds)
-//
-// gives curvature proportional to 1/B.
-//
-// A curvature cap enforces the requested minimum bend radius.
-// ------------------------------------------------------------
-
-
-function distributeCurvature(s) {
-
-  const ds = s.length / SEGMENTS;
-
-  // Total turning required:
-  // 0 degrees opening = 180 degree fold.
-  const totalTurn =
-    (180 - s.angle) * Math.PI / 180;
-
-  const maximumCurvature = 1 / s.radius;
-
-  // Required circular bend length.
-  const theoreticalFoldLength =
-    s.radius * totalTurn;
-
-  // Reject impossible geometry instead of silently
-  // producing an incorrect shape.
-  if (theoreticalFoldLength >= s.length) {
-    throw new Error(
-      "Fold radius is too large for this sheet length. " +
-      "Reduce bend radius or increase sheet length."
-    );
-  }
-
-  const curvature = new Array(SEGMENTS).fill(0);
-  const stiffness = [];
-
-  for (let i = 0; i < SEGMENTS; i++) {
-
-    const position = (i + 0.5) / SEGMENTS;
-
-    stiffness.push(
-      bendingStiffness(position, s)
-    );
-  }
-
-  // Number of discrete segments needed for the fold.
-  const fullSegments = Math.floor(
-    theoreticalFoldLength / ds
-  );
-
-  const remainingTurn =
-    totalTurn -
-    fullSegments * maximumCurvature * ds;
-
-  const hasPartialSegment = remainingTurn > 1e-10;
-
-  const foldSegments =
-    fullSegments + (hasPartialSegment ? 1 : 0);
-
-  // Keep the fold centered in the sheet.
-  const firstSegment = Math.floor(
-    (SEGMENTS - foldSegments) / 2
-  );
-
-  // Main circular fold: minimum requested radius.
-  for (let j = 0; j < fullSegments; j++) {
-
-    const index = firstSegment + j;
-
-    curvature[index] = maximumCurvature;
-  }
-
-  // Final fractional turning angle.
-  if (hasPartialSegment) {
-
-    const index = firstSegment + fullSegments;
-
-    curvature[index] = remainingTurn / ds;
-  }
-
-  const achievedTurn = curvature.reduce(
-    (sum, k) => sum + k * ds,
-    0
-  );
-
-  const actualFoldLength = foldSegments * ds;
+function bezier(p0,p1,p2,p3,t) {
+  const u = 1-t;
 
   return {
-    curvature,
-    stiffness,
-    ds,
-    achievedTurn,
-    requestedTurn: totalTurn,
-    feasible:
-      Math.abs(achievedTurn - totalTurn) < 1e-5,
-    foldLength: actualFoldLength
+    x: u*u*u*p0.x +
+       3*u*u*t*p1.x +
+       3*u*t*t*p2.x +
+       t*t*t*p3.x,
+
+    y: u*u*u*p0.y +
+       3*u*u*t*p1.y +
+       3*u*t*t*p2.y +
+       t*t*t*p3.y
   };
 }
 
-// ------------------------------------------------------------
-// INTEGRATE CENTERLINE
-// ------------------------------------------------------------
+/*
+  WATERDROP CURVE
 
+  The first cubic starts with a horizontal tangent.
+  The second cubic ends with the lower panel tangent.
 
-function buildSheet(s) {
+  The two curves share a vertical tangent at their
+  connection, producing a smooth rounded return.
+*/
 
-  // 0 degrees = 180 degree return fold.
-  const turn = (180 - s.angle) * Math.PI / 180;
+function buildGeometry(state) {
 
-  // Pusher displacement changes the fold radius.
-  // More travel = smaller radius = lower plate moves upward.
-  const extraRadius = (1 - s.pusher / 100) * 12.5;
-  const R = s.radius + extraRadius;
+  const r = state.radius;
+  const angle = state.angle * Math.PI / 180;
 
-  const arcLength = R * turn;
-  const remaining = s.length - arcLength;
+  const panelLength = Math.max(
+    35,
+    (state.length - 8.2*r) / 2
+  );
 
-  if (remaining <= 0) {
-    throw new Error(
-      "Sheet is too short for this fold radius."
-    );
-  }
+  const p0 = {x:0, y:0};
+  const p1 = {x:0.02*r, y:0};
+  const p2 = {x:2.05*r, y:-0.05*r};
+  const p3 = {x:2.05*r, y:-r};
 
-  const panelLength = remaining / 2;
-  const ds = s.length / SEGMENTS;
-  const points = [];
-
-  // Fixed upper plate begins at (0,0).
-  // Fold bends downward in physical coordinates.
-  const endX = panelLength + R * Math.sin(turn);
-  const endY = -R * (1 - Math.cos(turn));
-
-  for (let i = 0; i <= SEGMENTS; i++) {
-
-    const distance = i * ds;
-
-    let x, y, theta, curvature;
-
-    if (distance <= panelLength) {
-
-      // FIXED UPPER PLATE.
-      x = distance;
-      y = 0;
-      theta = 0;
-      curvature = 0;
-
-    } else if (distance <= panelLength + arcLength) {
-
-      // CONTINUOUS FOLD CURVE.
-      const local = distance - panelLength;
-      const a = local / R;
-
-      x = panelLength + R * Math.sin(a);
-      y = -R * (1 - Math.cos(a));
-
-      theta = -a;
-      curvature = 1 / R;
-
-    } else {
-
-      // LOWER PLATE.
-      // Its vertical position is controlled by the pusher.
-      const local = distance - panelLength - arcLength;
-
-      x = endX - local * Math.cos(turn);
-      y = endY - local * Math.sin(turn);
-
-      theta = -turn;
-      curvature = 0;
-    }
-
-    points.push({x, y, theta, curvature});
-  }
-
-  const estimatedStrain = (s.thickness / (2 * R)) * 100;
-
-  let energy = 0;
-
-  for (const p of points) {
-    energy += 0.5 * s.flexStiffness *
-      p.curvature * p.curvature * ds;
-  }
-
-  const pusherPoint = {
-    x: endX - (panelLength / 2) * Math.cos(turn),
-    y: endY - (panelLength / 2) * Math.sin(turn)
+  const direction = {
+    x: -Math.cos(angle),
+    y: Math.sin(angle)
   };
+
+  const end = {
+    x: 0,
+    y: -2.15*r
+  };
+
+  const handle = 1.15*r;
+
+  const q0 = p3;
+  const q1 = {
+    x:p3.x,
+    y:p3.y-handle
+  };
+
+  const q2 = {
+    x:end.x-direction.x*handle,
+    y:end.y-direction.y*handle
+  };
+
+  const q3 = end;
+
+  const fold = [];
+  const count = 180;
+
+  for (let i=0; i<=count; i++) {
+
+    const t = i/count;
+
+    const point = t <= 0.5
+      ? bezier(p0,p1,p2,p3,t*2)
+      : bezier(q0,q1,q2,q3,(t-0.5)*2);
+
+    fold.push({
+      x:point.x+panelLength,
+      y:point.y
+    });
+  }
+
+  const lowerStart = {
+    x:panelLength+end.x,
+    y:end.y
+  };
+
+  const lowerEnd = {
+    x:lowerStart.x+direction.x*panelLength,
+    y:lowerStart.y+direction.y*panelLength
+  };
+
+  const points = [
+    {x:0,y:0},
+    {x:panelLength,y:0},
+    ...fold.slice(1),
+    lowerEnd
+  ];
 
   return {
     points,
-    ds,
-    minRadius: R,
-    effectiveRadius: R,
+    fold,
     panelLength,
-    foldLength: arcLength,
-    energy,
-    estimatedStrain,
-    feasible: true,
-    requestedTurn: turn,
-    achievedTurn: turn,
-    pusherPoint,
-    pusherTravelPercent: s.pusher
+    upperStart:{x:0,y:0},
+    upperEnd:{x:panelLength,y:0},
+    lowerStart,
+    lowerEnd
   };
-}
-
-// ------------------------------------------------------------
-// DRAW FINITE-THICKNESS SHEET
-// ------------------------------------------------------------
-
-
-function drawSheet(model, s) {
-
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-
-  ctx.clearRect(0, 0, w, h);
-
-  const bg = ctx.createRadialGradient(
-    w * 0.5, h * 0.5, 10,
-    w * 0.5, h * 0.5, Math.max(w, h) * 0.7
-  );
-
-  bg.addColorStop(0, "#183b5d");
-  bg.addColorStop(1, "#071321");
-
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-
-  // Reference grid.
-  ctx.strokeStyle = "rgba(130,190,235,0.07)";
-  ctx.lineWidth = 1;
-
-  for (let gx = 0; gx < w; gx += 30) {
-    ctx.beginPath();
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, h);
-    ctx.stroke();
-  }
-
-  for (let gy = 0; gy < h; gy += 30) {
-    ctx.beginPath();
-    ctx.moveTo(0, gy);
-    ctx.lineTo(w, gy);
-    ctx.stroke();
-  }
-
-  const pts = model.points;
-  const xs = pts.map(p => p.x);
-  const ys = pts.map(p => p.y);
-
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-
-  const rangeX = Math.max(maxX - minX, 1);
-  const rangeY = Math.max(maxY - minY, 1);
-
-  const scale = Math.min(
-    w * 0.84 / rangeX,
-    h * 0.60 / Math.max(rangeY + s.thickness + 10, 1)
-  );
-
-  const centerX = w * 0.5;
-  const centerY = h * 0.49;
-
-  function screenPoint(p) {
-    return {
-      x: centerX + (p.x - (minX + maxX) * 0.5) * scale,
-      y: centerY - (p.y - (minY + maxY) * 0.5) * scale
-    };
-  }
-
-  const top = [];
-  const bottom = [];
-
-  for (const p of pts) {
-    const q = screenPoint(p);
-    const nx = -Math.sin(p.theta);
-    const ny = Math.cos(p.theta);
-    const half = s.thickness * scale * 0.5;
-
-    top.push({
-      x: q.x + nx * half,
-      y: q.y - ny * half
-    });
-
-    bottom.push({
-      x: q.x - nx * half,
-      y: q.y + ny * half
-    });
-  }
-
-  // Sheet shadow.
-  ctx.beginPath();
-
-  top.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  });
-
-  for (let i = bottom.length - 1; i >= 0; i--) {
-    ctx.lineTo(bottom[i].x, bottom[i].y);
-  }
-
-  ctx.closePath();
-
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.65)";
-  ctx.shadowBlur = 15;
-  ctx.shadowOffsetY = 6;
-  ctx.fillStyle = "#07111c";
-  ctx.fill();
-  ctx.restore();
-
-  // OLED surface.
-  const gradient = ctx.createLinearGradient(
-    0, centerY - 70, 0, centerY + 70
-  );
-
-  gradient.addColorStop(0, "#b9e7ff");
-  gradient.addColorStop(0.16, "#428fc5");
-  gradient.addColorStop(0.5, "#153d62");
-  gradient.addColorStop(0.84, "#28648f");
-  gradient.addColorStop(1, "#071b30");
-
-  ctx.beginPath();
-
-  top.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  });
-
-  for (let i = bottom.length - 1; i >= 0; i--) {
-    ctx.lineTo(bottom[i].x, bottom[i].y);
-  }
-
-  ctx.closePath();
-  ctx.fillStyle = gradient;
-  ctx.fill();
-
-  // Bright OLED edge.
-  ctx.beginPath();
-
-  top.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  });
-
-  ctx.strokeStyle = "#c5edff";
-  ctx.lineWidth = 2;
-  ctx.shadowColor = "#55baff";
-  ctx.shadowBlur = 8;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  // Neutral axis.
-  ctx.beginPath();
-
-  pts.forEach((p, i) => {
-    const q = screenPoint(p);
-    if (i === 0) ctx.moveTo(q.x, q.y);
-    else ctx.lineTo(q.x, q.y);
-  });
-
-  ctx.setLineDash([5, 5]);
-  ctx.strokeStyle = "rgba(255,255,255,0.4)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // ----------------------------------------------------------
-  // MIDPOINT PUSHER — CONTACTS THE LOWER PLATE FROM BELOW
-  // ----------------------------------------------------------
-
-  const actuator = screenPoint(model.pusherPoint);
-
-  const padWidth = Math.max(32, w * 0.075);
-  const padY = actuator.y + s.thickness * scale * 0.5 + 4;
-  const baseY = h * 0.88;
-
-  ctx.save();
-
-  ctx.shadowColor = "#35aaff";
-  ctx.shadowBlur = 9;
-
-  // Actuator shaft.
-  ctx.fillStyle = "#397da9";
-  ctx.fillRect(
-    actuator.x - 5,
-    padY + 7,
-    10,
-    Math.max(3, baseY - padY - 20)
-  );
-
-  // Contact head.
-  ctx.fillStyle = "#9bdcff";
-  ctx.fillRect(
-    actuator.x - padWidth / 2,
-    padY,
-    padWidth,
-    7
-  );
-
-  ctx.shadowBlur = 0;
-
-  // Actuator housing.
-  ctx.fillStyle = "#102c45";
-  ctx.strokeStyle = "#56baff";
-  ctx.lineWidth = 1.5;
-
-  ctx.beginPath();
-  ctx.roundRect(actuator.x - 24, baseY - 12, 48, 22, 5);
-  ctx.fill();
-  ctx.stroke();
-
-  // Upward force arrow.
-  ctx.strokeStyle = "#75d4ff";
-  ctx.lineWidth = 2;
-
-  ctx.beginPath();
-  ctx.moveTo(actuator.x, baseY - 22);
-  ctx.lineTo(actuator.x, baseY - 42);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(actuator.x - 5, baseY - 36);
-  ctx.lineTo(actuator.x, baseY - 42);
-  ctx.lineTo(actuator.x + 5, baseY - 36);
-  ctx.stroke();
-
-  ctx.restore();
-
-  // Fixed upper plate marker.
-  const anchor = screenPoint({x: 0, y: 0});
-
-  ctx.fillStyle = "#9bdcff";
-  ctx.beginPath();
-  ctx.arc(anchor.x, anchor.y, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.font = "10px Arial";
-  ctx.fillStyle = "#a7c9e6";
-  ctx.fillText("FIXED UPPER PLATE", 14, 18);
-
-  ctx.fillStyle = "#78caff";
-  ctx.fillText("MIDPOINT PUSHER", 14, h - 14);
-}
-
-function updateMetrics(model, s) {
-
-  document.getElementById("minRadius").textContent =
-    Number.isFinite(model.minRadius)
-      ? model.minRadius.toFixed(2) + " mm"
-      : "—";
-
-  document.getElementById("maxStrain").textContent =
-    model.estimatedStrain.toFixed(2) + "%";
-
-  document.getElementById("energy").textContent =
-    model.energy.toFixed(3);
-
-  const status = document.getElementById("status");
-
-  if (!model.feasible) {
-
-    status.textContent = "RADIUS LIMIT";
-    status.style.color = "#ff8f83";
-
-  } else if (model.estimatedStrain > s.strainLimit) {
-
-    status.textContent = "STRAIN WARNING";
-    status.style.color = "#ffb36e";
-
-  } else {
-
-    status.textContent = "MODEL FEASIBLE";
-    status.style.color = "#71d6a5";
-  }
-}
-
-// ------------------------------------------------------------
-// REPORT DATA FOR SCREENSHOT WORKFLOW
-// ------------------------------------------------------------
-
-window.getSheetState = function() {
-
-  const s = settings();
-  const model = lastModel;
-
-  return {
-    model: "Fixed upper plate with midpoint pusher",
-    modelVersion: "3.0",
-    dimensionality: "2D cross-section",
-    solver:
-      "Localized fold curvature using the selected minimum radius",
-
-    settings: s,
-
-    geometry: {
-      segmentCount: SEGMENTS,
-      actuator: model ? {
-        type: "Vertical midpoint pusher",
-        travelPercent: s.pusher,
-        effectiveRadiusMm: model.effectiveRadius,
-        fixedUpperPlate: true,
-        lowerPlateDriven: true
-      } : null,
-      totalLengthMm: s.length,
-      flexibleZone: {
-        centerFraction: 0.50,
-        widthFraction: model ? Number((model.foldLength / s.length).toFixed(6)) : null
-      },
-      points: model
-        ? model.points.map(p => ({
-            x: Number(p.x.toFixed(5)),
-            y: Number(p.y.toFixed(5)),
-            angleRadians: Number(p.theta.toFixed(6)),
-            curvaturePerMm: Number(p.curvature.toFixed(6))
-          }))
-        : []
-    },
-
-    measurements: model ? {
-      minimumRadiusMm:
-        Number.isFinite(model.minRadius)
-          ? Number(model.minRadius.toFixed(5))
-          : null,
-
-      estimatedHomogeneousStrainPercent:
-        Number(model.estimatedStrain.toFixed(5)),
-
-      bendingEnergy: Number(model.energy.toFixed(8)),
-
-      radiusConstraintSatisfied: model.feasible,
-
-      requestedRotationRadians:
-        Number(model.requestedTurn.toFixed(6)),
-
-      achievedRotationRadians:
-        Number(model.achievedTurn.toFixed(6))
-    } : null,
-
-    limitations: [
-      "Reduced 2D model",
-      "No 3D shell FEA",
-      "No self-contact solver",
-      "No multilayer neutral-axis calculation",
-      "Strain estimate is not a validated OLED failure limit"
-    ],
-
-    timestamp: new Date().toISOString()
-  };
-};
-
-// ------------------------------------------------------------
-// RENDER
-// ------------------------------------------------------------
-
-function render() {
-
-  updateLabels();
-
-  const s = settings();
-
-  lastModel = buildSheet(s);
-
-  drawSheet(lastModel, s);
-
-  updateMetrics(lastModel, s);
 }
 
 function resizeCanvas() {
 
   const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1,2);
 
-  const dpr = Math.min(
-    window.devicePixelRatio || 1,
-    2
-  );
-
-  canvas.width = Math.round(rect.width * dpr);
-  canvas.height = Math.round(rect.height * dpr);
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.width = Math.max(1,Math.round(rect.width*dpr));
+  canvas.height = Math.max(1,Math.round(rect.height*dpr));
 
   render();
 }
 
-window.addEventListener("resize", resizeCanvas);
+function render() {
 
-ids.forEach(id => {
-  controls[id].addEventListener("input", render);
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+
+  if (!w || !h) return;
+
+  model = buildGeometry(s);
+
+  ctx.clearRect(0,0,w,h);
+
+  const points = model.points;
+
+  const minX = Math.min(...points.map(p=>p.x))-20;
+  const maxX = Math.max(...points.map(p=>p.x))+20;
+  const minY = Math.min(...points.map(p=>p.y))-20;
+  const maxY = 25;
+
+  const scale = Math.min(
+    (w-35)/(maxX-minX),
+    (h-55)/(maxY-minY)
+  );
+
+  const ox = (w-(maxX-minX)*scale)/2-minX*scale;
+  const oy = 25-minY*scale;
+
+  const tr = p => ({
+    x:ox+p.x*scale,
+    y:oy+p.y*scale
+  });
+
+  // Background grid
+  ctx.strokeStyle = "#8fcaff12";
+  ctx.lineWidth = 1;
+
+  for(let x=0;x<w;x+=24) {
+    ctx.beginPath();
+    ctx.moveTo(x,0);
+    ctx.lineTo(x,h);
+    ctx.stroke();
+  }
+
+  for(let y=0;y<h;y+=24) {
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.lineTo(w,y);
+    ctx.stroke();
+  }
+
+  // Continuous sheet ribbon
+  const ribbon = points.map((p,i) => {
+
+    const previous = points[Math.max(0,i-1)];
+    const next = points[Math.min(points.length-1,i+1)];
+
+    const dx = next.x-previous.x;
+    const dy = next.y-previous.y;
+    const len = Math.hypot(dx,dy)||1;
+
+    const nx = -dy/len;
+    const ny = dx/len;
+
+    return {
+      top:{
+        x:p.x+nx*s.thickness/2,
+        y:p.y+ny*s.thickness/2
+      },
+
+      bottom:{
+        x:p.x-nx*s.thickness/2,
+        y:p.y-ny*s.thickness/2
+      }
+    };
+  });
+
+  ctx.beginPath();
+
+  ribbon.forEach((v,i) => {
+    const p = tr(v.top);
+
+    if(i===0) ctx.moveTo(p.x,p.y);
+    else ctx.lineTo(p.x,p.y);
+  });
+
+  for(let i=ribbon.length-1;i>=0;i--) {
+    const p = tr(ribbon[i].bottom);
+    ctx.lineTo(p.x,p.y);
+  }
+
+  ctx.closePath();
+
+  const gradient = ctx.createLinearGradient(0,0,0,h);
+
+  gradient.addColorStop(0,"#e2f7ff");
+  gradient.addColorStop(0.5,"#63caff");
+  gradient.addColorStop(1,"#12699f");
+
+  ctx.fillStyle = gradient;
+  ctx.shadowColor = "#50bfff55";
+  ctx.shadowBlur = 12;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.strokeStyle = "#d6f2ff";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Labels
+  ctx.fillStyle = "#d9efff";
+  ctx.font = "10px Arial";
+
+  const upper = tr(model.upperStart);
+  const lower = tr(model.lowerEnd);
+  const middle = tr(model.fold[90]);
+
+  ctx.fillText(
+    "FIXED PANEL",
+    Math.max(8,upper.x),
+    Math.max(14,upper.y-10)
+  );
+
+  ctx.fillText(
+    "WATERDROP FLEX",
+    Math.min(w-120,middle.x+8),
+    Math.min(h-10,middle.y)
+  );
+
+  ctx.fillText(
+    "MOVING PANEL",
+    Math.max(8,lower.x-80),
+    Math.min(h-10,lower.y+18)
+  );
+
+  updateUI();
+}
+
+function updateUI() {
+
+  $("lengthOut").textContent = s.length+" mm";
+  $("thicknessOut").textContent = s.thickness+" mm";
+  $("radiusOut").textContent = s.radius+" mm";
+  $("angleOut").textContent = s.angle+"°";
+
+  $("radiusMetric").textContent = s.radius+" mm";
+  $("angleMetric").textContent = s.angle+"°";
+
+  $("zoneMetric").textContent =
+    Math.round(s.radius*4.1)+" mm";
+}
+
+// Controls
+["length","thickness","radius","angle"].forEach(key=>{
+
+  $(key).addEventListener("input",event=>{
+    s[key] = Number(event.target.value);
+    render();
+  });
+
 });
 
-document.getElementById("reset").addEventListener(
-  "click",
-  () => {
+$("closedBtn").onclick = () => {
+  s.angle = 0;
+  $("angle").value = 0;
+  render();
+};
 
-    const defaults = {
-      length: 300,
-      thickness: 0.5,
-      radius: 3,
-      angle: 0,
-      pusher: 100,
-      panelStiffness: 500,
-      flexStiffness: 2,
-      strainLimit: 2
-    };
+$("openBtn").onclick = () => {
+  s.angle = 135;
+  $("angle").value = 135;
+  render();
+};
 
-    for (const id of ids) {
-      controls[id].value = defaults[id];
-    }
+$("resetBtn").onclick = () => {
 
-    render();
-  }
-);
+  Object.assign(s,{
+    length:320,
+    thickness:0.5,
+    radius:18,
+    angle:0
+  });
 
-document.getElementById("flat").addEventListener(
-  "click",
-  () => {
-    controls.angle.value = 135;
-    render();
-  }
-);
+  Object.keys(s).forEach(key=>{
+    $(key).value = s[key];
+  });
 
-document.getElementById("pause").addEventListener(
-  "click",
-  event => {
+  render();
+};
 
-    paused = !paused;
-
-    event.target.textContent =
-      paused ? "RESUME" : "PAUSE";
-  }
-);
-
-// Initial render.
-resizeCanvas();
+window.addEventListener("resize",resizeCanvas);
 
 window.renderSheetNow = render;
 
+window.getSheetState = function() {
+
+  return {
+    project:"BLUCKY PRIME Waterdrop OLED Lab",
+    version:"1.0-geometry",
+
+    modelType:
+      "2D continuous-sheet kinematic cross-section",
+
+    solver:
+      "Paired cubic Bezier bulb-return curve",
+
+    physicsStatus:
+      "Geometric model only; not finite-element analysis",
+
+    state:{...s},
+
+    geometry:{
+      straightPanelLength:model?.panelLength ?? null,
+      flexibleCurveSamples:model?.fold?.length ?? 0,
+      openingAngleDegrees:s.angle
+    },
+
+    timestamp:new Date().toISOString()
+  };
+};
+
+resizeCanvas();
+
 </script>
 
-<script>
 // BLUCKY OLED V1 SS INSPECTION
 // ============================================================
 
