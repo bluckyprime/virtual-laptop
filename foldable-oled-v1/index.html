@@ -160,6 +160,36 @@ input[type="range"] {
     font-size: 10px;
 }
 
+.joint-control {
+    margin-top: 13px;
+    padding: 10px 11px;
+    border: 1px solid #24415f;
+    border-radius: 8px;
+    background: rgba(5,15,27,.55);
+}
+.joint-control-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    color: #bcdcff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+#jointSlopeValue {
+    color: #79c3ff;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+.joint-control small {
+    display: block;
+    margin-top: 3px;
+    color: #7189a5;
+    font-size: 9px;
+}
+
 .buttons {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -402,6 +432,24 @@ button.primary {
             </div>
         </div>
 
+        <div class="joint-control">
+            <div class="joint-control-head">
+                <label for="jointSlopeSlider">JOINT SLOPE</label>
+                <span id="jointSlopeValue">6.0 mm</span>
+            </div>
+
+            <input
+                id="jointSlopeSlider"
+                type="range"
+                min="0"
+                max="20"
+                step="0.5"
+                value="6"
+            >
+
+            <small>Adjust only the smooth OLED transition between the two flat screens.</small>
+        </div>
+
         <div class="buttons">
             <button id="closeBtn">CLOSE</button>
             <button id="openBtn" class="primary">135° OPEN</button>
@@ -594,8 +642,10 @@ try {
     const FOLD_HALF_LENGTH = 35;
     const FOLD_TRANSITION_LENGTH = 70;
 
-    const WATERDROP_DEPTH = 22;
     const MAIN_PANEL_OFFSET = 2;
+
+    // User-adjustable shallow joint bend in millimetres.
+    let jointSlopeMM = 6;
 
     function getProfile(s, angleDeg) {
 
@@ -655,15 +705,18 @@ try {
             FOLD_TRANSITION_LENGTH *
             (1 - Math.cos(angle));
 
-        // One-sided lower waterdrop curve.
-        // No bulge toward the upper Main Display side.
+        // Smooth joint transition.
+        // The two main screen regions remain planar.
+        // Bend and its first derivative are zero at both ends.
+        const jointBend =
+            16 * t * t * (1 - t) * (1 - t);
+
         const y =
             h01 * MAIN_PANEL_OFFSET +
             h11 *
                 FOLD_TRANSITION_LENGTH *
                 Math.sin(angle) -
-            WATERDROP_DEPTH *
-                Math.pow(Math.sin(Math.PI * t), 2);
+            jointSlopeMM * jointBend;
 
         const z =
             h10 * FOLD_TRANSITION_LENGTH +
@@ -921,6 +974,39 @@ try {
     setAngle(135);
 
     // --------------------------------------------------------
+    // JOINT SLOPE CONTROL
+    // --------------------------------------------------------
+
+    const jointSlopeSlider =
+        document.getElementById("jointSlopeSlider");
+
+    const jointSlopeValue =
+        document.getElementById("jointSlopeValue");
+
+    function setJointSlope(value) {
+
+        jointSlopeMM = THREE.MathUtils.clamp(
+            Number(value),
+            0,
+            20
+        );
+
+        jointSlopeSlider.value = jointSlopeMM;
+
+        jointSlopeValue.textContent =
+            jointSlopeMM.toFixed(1) + " mm";
+
+        updateDisplay(currentAngle);
+        rebuildEdges();
+    }
+
+    jointSlopeSlider.addEventListener("input", () => {
+        setJointSlope(jointSlopeSlider.value);
+    });
+
+    setJointSlope(6);
+
+    // --------------------------------------------------------
     // CONTROLS
     // --------------------------------------------------------
 
@@ -1085,7 +1171,15 @@ function bpSSCreateReport(id, imageInfo) {
             requestedFullLengthMM: 450,
             halfLengthMM: 225,
             maximumOpeningAngleDeg: 135,
-            currentOpeningAngleDeg: currentAngle
+            currentOpeningAngleDeg: currentAngle,
+
+            jointSlopeControl: {
+                valueMM: Number(jointSlopeMM.toFixed(1)),
+                minimumMM: 0,
+                maximumMM: 20,
+                stepMM: 0.5,
+                meaning: "User-selected shallow base-side bend depth at the OLED joint; main screen regions remain planar"
+            }
         },
 
         geometry: {
