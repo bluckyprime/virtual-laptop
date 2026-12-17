@@ -178,7 +178,7 @@ input[type="range"] {
     font-weight: 800;
     letter-spacing: 1px;
 }
-#jointSlopeValue {
+#jointCurveValue {
     color: #79c3ff;
     font-size: 15px;
     font-variant-numeric: tabular-nums;
@@ -420,38 +420,39 @@ button.primary {
             <input
                 id="angleSlider"
                 type="range"
-                min="0"
+                min="135"
                 max="135"
                 step="1"
                 value="135"
+                disabled
             >
 
             <div class="range-labels">
-                <span>CLOSED · 0°</span>
-                <span>MAX OPEN · 135°</span>
+                <span>STAGE 1</span>
+                <span>FIXED · 135°</span>
             </div>
         </div>
 
         <div class="joint-control">
             <div class="joint-control-head">
-                <label for="jointSlopeSlider">JOINT SLOPE</label>
-                <span id="jointSlopeValue">6.0 mm</span>
+                <label for="jointCurveSlider">CURVE HANDLE</label>
+                <span id="jointCurveValue">6.0 mm</span>
             </div>
 
             <input
-                id="jointSlopeSlider"
+                id="jointCurveSlider"
                 type="range"
-                min="0"
-                max="20"
+                min="12"
+                max="35"
                 step="0.5"
-                value="6"
+                value="23.5"
             >
 
-            <small>Adjust only the smooth OLED transition between the two flat screens.</small>
+            <small>Adjust the curvature of the continuous OLED connector. Both screen panels remain flat.</small>
         </div>
 
         <div class="buttons">
-            <button id="closeBtn">CLOSE</button>
+            <button id="closeBtn" disabled>STAGE 1 LOCKED</button>
             <button id="openBtn" class="primary">135° OPEN</button>
             <button id="resetBtn">RESET VIEW</button>
         </div>
@@ -645,7 +646,21 @@ try {
     const MAIN_PANEL_OFFSET = 2;
 
     // User-adjustable shallow joint bend in millimetres.
-    let jointSlopeMM = 6;
+    let jointHandleMM = 6;
+
+
+    // --------------------------------------------------
+    // CONTINUOUS CUBIC BEZIER OLED JOINT
+    // Stage 1: 135-degree geometry
+    // --------------------------------------------------
+
+    const FOLD_HALF_LENGTH = 35;
+    const FOLD_TRANSITION_LENGTH = 70;
+    const MAIN_PANEL_OFFSET = 2;
+
+    // Bezier handle length in millimetres.
+    // 23.5 mm gives a near 1:1 endpoint tangent scale.
+    let jointHandleMM = 23.5;
 
     function getProfile(s, angleDeg) {
 
@@ -657,25 +672,22 @@ try {
             )
         );
 
-        // BASE DISPLAY:
-        // Fixed horizontal plane.
+        // BASE SCREEN: perfectly flat.
         if (s <= -FOLD_HALF_LENGTH) {
-
             return {
                 y: 0,
                 z: s + FOLD_HALF_LENGTH
             };
         }
 
-        // MAIN DISPLAY:
-        // Only this region rotates.
+        const zEnd =
+            FOLD_TRANSITION_LENGTH *
+            (1 - Math.cos(angle));
+
+        // MAIN SCREEN: perfectly flat at 135 degrees.
         if (s >= FOLD_HALF_LENGTH) {
 
             const t = s - FOLD_HALF_LENGTH;
-
-            const zEnd =
-                FOLD_TRANSITION_LENGTH *
-                (1 - Math.cos(angle));
 
             return {
                 y:
@@ -688,48 +700,65 @@ try {
             };
         }
 
-        // CONTINUOUS FLEXIBLE OLED TRANSITION
+        // ----------------------------------------------
+        // ONE CONTINUOUS CUBIC BEZIER CONNECTOR
+        // ----------------------------------------------
+
         const t =
             (s + FOLD_HALF_LENGTH) /
             FOLD_TRANSITION_LENGTH;
 
-        const t2 = t * t;
-        const t3 = t2 * t;
+        const h = jointHandleMM;
 
-        const h00 = 2 * t3 - 3 * t2 + 1;
-        const h10 = t3 - 2 * t2 + t;
-        const h01 = -2 * t3 + 3 * t2;
-        const h11 = t3 - t2;
+        // Start point: Base Screen edge.
+        const p0 = {
+            y: 0,
+            z: 0
+        };
 
-        const zEnd =
-            FOLD_TRANSITION_LENGTH *
-            (1 - Math.cos(angle));
+        // End point: Main Screen edge.
+        const p3 = {
+            y: MAIN_PANEL_OFFSET,
+            z: zEnd
+        };
 
-        // Smooth joint transition.
-        // The two main screen regions remain planar.
-        // Bend and its first derivative are zero at both ends.
-        const jointBend =
-            16 * t * t * (1 - t) * (1 - t);
+        // Base Screen tangent: +Z direction.
+        const p1 = {
+            y: 0,
+            z: h
+        };
+
+        // Main Screen tangent: matches its flat plane.
+        const p2 = {
+            y: p3.y - h * Math.sin(angle),
+            z: p3.z + h * Math.cos(angle)
+        };
+
+        const u = 1 - t;
+
+        const b0 = u * u * u;
+        const b1 = 3 * u * u * t;
+        const b2 = 3 * u * t * t;
+        const b3 = t * t * t;
 
         const y =
-            h01 * MAIN_PANEL_OFFSET +
-            h11 *
-                FOLD_TRANSITION_LENGTH *
-                Math.sin(angle) -
-            jointSlopeMM * jointBend;
+            b0 * p0.y +
+            b1 * p1.y +
+            b2 * p2.y +
+            b3 * p3.y;
 
         const z =
-            h10 * FOLD_TRANSITION_LENGTH +
-            h01 * zEnd -
-            h11 *
-                FOLD_TRANSITION_LENGTH *
-                Math.cos(angle);
+            b0 * p0.z +
+            b1 * p1.z +
+            b2 * p2.z +
+            b3 * p3.z;
 
         return { y, z };
     }
 
 
-    const geometry = new THREE.BufferGeometry();
+    const geometry =
+ new THREE.BufferGeometry();
 
     const vertexCount =
         (WIDTH_SEGMENTS + 1) *
@@ -977,34 +1006,34 @@ try {
     // JOINT SLOPE CONTROL
     // --------------------------------------------------------
 
-    const jointSlopeSlider =
-        document.getElementById("jointSlopeSlider");
+    const jointCurveSlider =
+        document.getElementById("jointCurveSlider");
 
-    const jointSlopeValue =
-        document.getElementById("jointSlopeValue");
+    const jointCurveValue =
+        document.getElementById("jointCurveValue");
 
-    function setJointSlope(value) {
+    function setJointHandle(value) {
 
-        jointSlopeMM = THREE.MathUtils.clamp(
+        jointHandleMM = THREE.MathUtils.clamp(
             Number(value),
-            0,
-            20
+            12,
+            35
         );
 
-        jointSlopeSlider.value = jointSlopeMM;
+        jointCurveSlider.value = jointHandleMM;
 
-        jointSlopeValue.textContent =
-            jointSlopeMM.toFixed(1) + " mm";
+        jointCurveValue.textContent =
+            jointHandleMM.toFixed(1) + " mm";
 
         updateDisplay(currentAngle);
         rebuildEdges();
     }
 
-    jointSlopeSlider.addEventListener("input", () => {
-        setJointSlope(jointSlopeSlider.value);
+    jointCurveSlider.addEventListener("input", () => {
+        setJointHandle(jointCurveSlider.value);
     });
 
-    setJointSlope(6);
+    setJointHandle(23.5);
 
     // --------------------------------------------------------
     // CONTROLS
@@ -1173,12 +1202,16 @@ function bpSSCreateReport(id, imageInfo) {
             maximumOpeningAngleDeg: 135,
             currentOpeningAngleDeg: currentAngle,
 
-            jointSlopeControl: {
-                valueMM: Number(jointSlopeMM.toFixed(1)),
-                minimumMM: 0,
-                maximumMM: 20,
+            jointCurveControl: {
+                type: "Cubic Bezier",
+                handleLengthMM: Number(jointHandleMM.toFixed(1)),
+                minimumMM: 12,
+                maximumMM: 35,
                 stepMM: 0.5,
-                meaning: "User-selected shallow base-side bend depth at the OLED joint; main screen regions remain planar"
+                endpointTangentsMatched: true,
+                baseScreenRemainsFlat: true,
+                mainScreenRemainsFlat: true,
+                meaning: "User-selected Bezier handle length controlling the continuous curved OLED connector between the two flat display panels"
             }
         },
 
