@@ -459,7 +459,7 @@ button.primary {
 
 
         <div class="info">
-            <span>ONE-PIECE DISPLAY · BASIC V-FOLD</span>
+            <span>ONE-PIECE OLED · WATERDROP FOLD</span>
             <span>360 × 450 mm</span>
         </div>
 
@@ -556,7 +556,7 @@ try {
     const HALF_LENGTH = 225;
 
     const WIDTH_SEGMENTS = 100;
-    const LENGTH_SEGMENTS = 300;
+    const LENGTH_SEGMENTS = 600;
 
     const FOLD_RADIUS = 7;
     const CLOSED_OFFSET = 2.0;
@@ -585,61 +585,126 @@ try {
         return t * t * (3 - 2 * t);
     }
 
+
     function getProfile(s, angleDeg) {
 
-        const t = Math.abs(s);
+        const R = FOLD_RADIUS;
 
         const angle = THREE.MathUtils.degToRad(
             THREE.MathUtils.clamp(angleDeg, 0, 135)
         );
 
+        const halfAngle = angle * 0.5;
+
+        const sinHalf = Math.sin(halfAngle);
+        const cosHalf = Math.cos(halfAngle);
+
         // ----------------------------------------------------
-        // FIXED HALF = LAPTOP BASE
+        // WATERDROP FOLD ENDPOINTS
         // ----------------------------------------------------
 
-        if (s <= 0) {
+        // Left and right endpoints of the central OLED curve.
+        // Their separation changes naturally with fold angle.
+
+        const P0 = {
+            y: -R * cosHalf,
+            z: -R
+        };
+
+        const P3 = {
+            y: R * cosHalf,
+            z: -R
+        };
+
+        // Tangent direction of each OLED half.
+        // These directions produce the required opening angle.
+
+        const leftTangent = {
+            y: sinHalf,
+            z: cosHalf
+        };
+
+        const rightTangent = {
+            y: sinHalf,
+            z: -cosHalf
+        };
+
+        // ----------------------------------------------------
+        // OUTER LEFT DISPLAY HALF
+        // ----------------------------------------------------
+
+        if (s < -R) {
+
+            const distance = s + R;
 
             return {
-                y: 0,
-                z: s
+                y: P0.y + distance * leftTangent.y,
+                z: P0.z + distance * leftTangent.z
             };
         }
 
         // ----------------------------------------------------
-        // MOVING HALF = MAIN DISPLAY
+        // OUTER RIGHT DISPLAY HALF
         // ----------------------------------------------------
 
-        // Opening angle is measured between the base and
-        // display surfaces.
-        //
-        // 0 degrees   = fully folded / closed
-        // 135 degrees = maximum opening
+        if (s > R) {
 
-        const rotation = Math.PI - angle;
+            const distance = s - R;
 
-        const y = t * Math.sin(rotation);
-        const z = t * Math.cos(rotation);
+            return {
+                y: P3.y + distance * rightTangent.y,
+                z: P3.z + distance * rightTangent.z
+            };
+        }
 
-        // Tiny separation when fully closed.
-        // This avoids the two surfaces occupying
-        // exactly the same plane.
+        // ----------------------------------------------------
+        // CENTRAL WATERDROP CURVE
+        // One continuous OLED surface.
+        // No hinge object, plate or mechanical component.
+        // ----------------------------------------------------
 
-        const closedAmount = 1 - (angle / 135);
-
-        const hingeTransition = smoothstep(
+        const q = THREE.MathUtils.clamp(
+            (s + R) / (2 * R),
             0,
-            14,
-            t
+            1
         );
 
-        const closedLift =
-            1.2 * closedAmount * hingeTransition;
+        const handle = R * 1.3;
 
-        return {
-            y: y + closedLift,
-            z: z
+        const P1 = {
+            y: P0.y + leftTangent.y * handle,
+            z: P0.z + leftTangent.z * handle
         };
+
+        const P2 = {
+            y: P3.y - rightTangent.y * handle,
+            z: P3.z - rightTangent.z * handle
+        };
+
+        const oneMinusQ = 1 - q;
+
+        // Cubic Bezier curve.
+
+        const b0 = oneMinusQ * oneMinusQ * oneMinusQ;
+        const b1 = 3 * oneMinusQ * oneMinusQ * q;
+        const b2 = 3 * oneMinusQ * q * q;
+        const b3 = q * q * q;
+
+        const y =
+            b0 * P0.y +
+            b1 * P1.y +
+            b2 * P2.y +
+            b3 * P3.y;
+
+        const z =
+            b0 * P0.z +
+            b1 * P1.z +
+            b2 * P2.z +
+            b3 * P3.z;
+
+        return { y, z };
     }
+
 
     const geometry = new THREE.BufferGeometry();
 
