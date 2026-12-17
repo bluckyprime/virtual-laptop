@@ -629,15 +629,33 @@ function bendingStiffness(position, s) {
 // A curvature cap enforces the requested minimum bend radius.
 // ------------------------------------------------------------
 
+
 function distributeCurvature(s) {
 
   const ds = s.length / SEGMENTS;
 
+  // Total turning required:
+  // 0 degrees opening = 180 degree fold.
   const totalTurn =
     (180 - s.angle) * Math.PI / 180;
 
-  const stiffness = [];
+  const maximumCurvature = 1 / s.radius;
+
+  // Required circular bend length.
+  const theoreticalFoldLength =
+    s.radius * totalTurn;
+
+  // Reject impossible geometry instead of silently
+  // producing an incorrect shape.
+  if (theoreticalFoldLength >= s.length) {
+    throw new Error(
+      "Fold radius is too large for this sheet length. " +
+      "Reduce bend radius or increase sheet length."
+    );
+  }
+
   const curvature = new Array(SEGMENTS).fill(0);
+  const stiffness = [];
 
   for (let i = 0; i < SEGMENTS; i++) {
 
@@ -648,63 +666,39 @@ function distributeCurvature(s) {
     );
   }
 
-  const maximumCurvature = 1 / s.radius;
-
-  let remainingTurn = totalTurn;
-
-  let active = new Set(
-    Array.from({length: SEGMENTS}, (_, i) => i)
+  // Number of discrete segments needed for the fold.
+  const fullSegments = Math.floor(
+    theoreticalFoldLength / ds
   );
 
-  // Iterative constrained energy minimization.
-  for (let pass = 0; pass < SEGMENTS; pass++) {
+  const remainingTurn =
+    totalTurn -
+    fullSegments * maximumCurvature * ds;
 
-    if (remainingTurn <= 1e-10 || active.size === 0) {
-      break;
-    }
+  const hasPartialSegment = remainingTurn > 1e-10;
 
-    let inverseSum = 0;
+  const foldSegments =
+    fullSegments + (hasPartialSegment ? 1 : 0);
 
-    for (const i of active) {
-      inverseSum += 1 / stiffness[i];
-    }
+  // Keep the fold centered in the sheet.
+  const firstSegment = Math.floor(
+    (SEGMENTS - foldSegments) / 2
+  );
 
-    if (inverseSum <= 0) break;
+  // Main circular fold: minimum requested radius.
+  for (let j = 0; j < fullSegments; j++) {
 
-    let saturated = [];
+    const index = firstSegment + j;
 
-    for (const i of active) {
+    curvature[index] = maximumCurvature;
+  }
 
-      const proposed =
-        remainingTurn *
-        (1 / stiffness[i]) / inverseSum / ds;
+  // Final fractional turning angle.
+  if (hasPartialSegment) {
 
-      if (proposed > maximumCurvature) {
-        saturated.push(i);
-      }
-    }
+    const index = firstSegment + fullSegments;
 
-    if (saturated.length === 0) {
-
-      for (const i of active) {
-
-        curvature[i] =
-          remainingTurn *
-          (1 / stiffness[i]) / inverseSum / ds;
-      }
-
-      remainingTurn = 0;
-      break;
-    }
-
-    for (const i of saturated) {
-
-      curvature[i] = maximumCurvature;
-
-      remainingTurn -= maximumCurvature * ds;
-
-      active.delete(i);
-    }
+    curvature[index] = remainingTurn / ds;
   }
 
   const achievedTurn = curvature.reduce(
@@ -712,13 +706,17 @@ function distributeCurvature(s) {
     0
   );
 
+  const actualFoldLength = foldSegments * ds;
+
   return {
     curvature,
     stiffness,
     ds,
     achievedTurn,
     requestedTurn: totalTurn,
-    feasible: remainingTurn <= 1e-5
+    feasible:
+      Math.abs(achievedTurn - totalTurn) < 1e-5,
+    foldLength: actualFoldLength
   };
 }
 
@@ -790,6 +788,7 @@ function buildSheet(s) {
 
   return {
     points,
+    foldLength: result.foldLength,
     curvature: result.curvature,
     stiffness: result.stiffness,
     ds: result.ds,
@@ -1080,12 +1079,11 @@ window.getSheetState = function() {
   const model = lastModel;
 
   return {
-    model: "Discrete elastica",
-    modelVersion: "2.0",
+    model: "Localized constant-radius fold approximation",
+    modelVersion: "2.1",
     dimensionality: "2D cross-section",
     solver:
-      "Minimum bending-energy curvature distribution " +
-      "with minimum-radius constraint",
+      "Localized fold curvature using the selected minimum radius",
 
     settings: s,
 
@@ -1094,7 +1092,7 @@ window.getSheetState = function() {
       totalLengthMm: s.length,
       flexibleZone: {
         centerFraction: 0.50,
-        widthFraction: 0.16
+        widthFraction: model ? Number((model.foldLength / s.length).toFixed(6)) : null
       },
       points: model
         ? model.points.map(p => ({
