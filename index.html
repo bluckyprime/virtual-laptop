@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>BLUCKY PRIME | Foldable OLED Concept</title>
+<title>Foldable Laptop</title>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -149,24 +149,133 @@ button:active{background:#2879bd88}
  }
 }
 
+
+
+/* =========================================================
+   NEW 3/5 + 2/5 INTERFACE
+   ========================================================= */
+
+html, body {
+ width:100%;
+ height:100%;
+ margin:0;
+ overflow:hidden;
+}
+
+#appLayout {
+ position:fixed;
+ inset:0;
+ width:100%;
+ height:100%;
+ height:100dvh;
+ display:grid;
+ grid-template-rows:minmax(0,3fr) minmax(0,2fr);
+ overflow:hidden;
+}
+
+#viewport {
+ position:relative;
+ inset:auto;
+ width:100%;
+ height:100%;
+ min-height:0;
+ overflow:hidden;
+}
+
+#viewport canvas {
+ display:block;
+ width:100%;
+ height:100%;
+}
+
+#controlArea {
+ position:relative;
+ min-height:0;
+ width:100%;
+ overflow-y:auto;
+ overflow-x:hidden;
+ overscroll-behavior:contain;
+ scrollbar-width:thin;
+ padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+ display:flex;
+ flex-direction:column;
+ gap:10px;
+ background:#101923;
+ border-top:1px solid #ffffff22;
+}
+
+#panel {
+ position:relative;
+ left:auto;
+ bottom:auto;
+ width:100%;
+ max-width:none;
+ padding:12px;
+ border-radius:10px;
+}
+
+#lightToggle {
+ position:relative;
+ top:auto;
+ right:auto;
+ width:100%;
+ z-index:1;
+ padding:11px;
+}
+
+#lightStudio {
+ position:relative;
+ top:auto;
+ right:auto;
+ width:100%;
+ max-height:none;
+ overflow:visible;
+ border-radius:10px;
+}
+
+#lightStudio.open {
+ display:block;
+}
+
+#note {
+ display:none !important;
+}
+
+@media(max-width:650px) {
+ #appLayout {
+  grid-template-rows:minmax(0,3fr) minmax(0,2fr);
+ }
+
+ #controlArea {
+  padding:8px 9px calc(10px + env(safe-area-inset-bottom));
+  gap:8px;
+ }
+
+ #panel {
+  width:100%;
+  padding:10px;
+ }
+
+ #lightToggle {
+  width:100%;
+ }
+
+ #lightStudio {
+  width:100%;
+  max-height:none;
+ }
+}
+
 </style>
 </head>
 
 <body>
-<div id="viewport"></div>
+<div id="appLayout">
+ <div id="viewport"></div>
+ <section id="controlArea">
 
-<div id="topbar">
- <div class="brand">BLUCKY <span>PRIME</span></div>
- <div class="status">FOLDABLE OLED · WATERDROP CONCEPT</div>
-</div>
-
-<div id="hint">DRAG TO ROTATE VIEW<br>PINCH / SCROLL TO ZOOM</div>
 
 <div id="panel">
- <div class="panel-title">FOLDABLE DISPLAY</div>
- <div class="panel-sub">
-  Continuous flexible OLED with a compact waterdrop fold profile.
- </div>
  <div id="angleValue">90°</div>
  <input id="foldSlider" type="range" min="45" max="180" step="1" value="90">
  <div class="range-labels">
@@ -191,15 +300,7 @@ button:active{background:#2879bd88}
 </button>
 
 <div id="lightStudio">
-
- <div class="ls-heading">
-  <div class="ls-title">LIGHT STUDIO</div>
   <span style="font-size:9px;color:#71c2ff">LIVE</span>
- </div>
-
- <div class="ls-sub">
-  Tune studio illumination while rotating the laptop.
-  Stronger side and underside light reveals the chassis edges and details.
  </div>
 
  <div class="ls-control">
@@ -267,9 +368,7 @@ button:active{background:#2879bd88}
 
 </div>
 
-<div id="note">
- FLEXIBLE OLED DISPLAY<br>
- ULTRA-THIN METAL BASE
+ </section>
 </div>
 
 <script type="module">
@@ -290,7 +389,7 @@ camera.position.set(-255,205,510);
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
+renderer.setSize(host.clientWidth,host.clientHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.18;
@@ -1605,7 +1704,18 @@ document.getElementById("closedBtn").onclick=()=>setFold(180);
 
 setFold(90);
 
-// Square grid ground removed. Circular platform is used.
+// Square grid ground removed.
+
+// PURE WHITE EXTERIOR FINISH
+// Keep the existing display wallpaper unchanged.
+
+for (const material of exteriorMaterials) {
+ if (material && material.color) {
+  material.color.set(0xffffff);
+ }
+}
+
+ Circular platform is used.
 
 function animate(){
 
@@ -1619,7 +1729,7 @@ animate();
 
 
 // ============================================================
-// BLUCKY PRIME — LIVE LIGHT STUDIO
+// LIVE LIGHT STUDIO
 // ============================================================
 
 const ls = id => document.getElementById(id);
@@ -1753,10 +1863,10 @@ try{
 
 addEventListener("resize",()=>{
 
- camera.aspect=innerWidth/innerHeight;
+ camera.aspect=host.clientWidth/host.clientHeight;
  camera.updateProjectionMatrix();
 
- renderer.setSize(innerWidth,innerHeight);
+ renderer.setSize(host.clientWidth,host.clientHeight);
 });
 </script>
 </body>
