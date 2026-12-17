@@ -366,7 +366,7 @@ button.primary {
 
     <div class="brand">
         <strong>BLUCKY PRIME</strong>
-        <span>FOLDABLE OLED CONCEPT</span>
+        <span>FOLDABLE OLED DISPLAY · STAGE 1</span>
     </div>
 
     <div class="hint">
@@ -459,7 +459,7 @@ button.primary {
 
 
         <div class="info">
-            <span>ONE-PIECE FLEXIBLE OLED</span>
+            <span>ONE-PIECE DISPLAY · BASIC V-FOLD</span>
             <span>360 × 450 mm</span>
         </div>
 
@@ -532,42 +532,21 @@ try {
     controls.target.set(0, 0, 0);
 
     // --------------------------------------------------------
-    // LIGHTING
+    // SIMPLE DISPLAY VISIBILITY LIGHTING
+    // Stage 1: no decorative lighting setup.
     // --------------------------------------------------------
 
     scene.add(
-        new THREE.HemisphereLight(
-            0xb8dcff,
-            0x10213a,
-            2.0
-        )
+        new THREE.AmbientLight(0xffffff, 1.15)
     );
 
-    const keyLight = new THREE.DirectionalLight(
+    const basicLight = new THREE.DirectionalLight(
         0xffffff,
-        3.0
+        1.4
     );
 
-    keyLight.position.set(250, 500, 350);
-    scene.add(keyLight);
-
-    const blueLight = new THREE.PointLight(
-        0x328dff,
-        950,
-        1200
-    );
-
-    blueLight.position.set(-300, 120, -220);
-    scene.add(blueLight);
-
-    const rimLight = new THREE.PointLight(
-        0x7ccaff,
-        700,
-        1000
-    );
-
-    rimLight.position.set(280, -100, 300);
-    scene.add(rimLight);
+    basicLight.position.set(250, 500, 350);
+    scene.add(basicLight);
 
     // --------------------------------------------------------
     // OLED DISPLAY GEOMETRY
@@ -608,39 +587,25 @@ try {
 
     function getProfile(s, angleDeg) {
 
+        // STAGE 1: SIMPLE SYMMETRIC V-FOLD
+        // No waterdrop curve.
+        // No center displacement.
+        // Both display halves rise equally.
+
         const sign = Math.sign(s) || 1;
         const t = Math.abs(s);
 
         const angle = THREE.MathUtils.degToRad(
-            angleDeg
+            THREE.MathUtils.clamp(angleDeg, 0, 135)
         );
 
         const halfAngle = angle / 2;
 
-        /*
-          Each half extends outward from the fold line.
-          The center offset gives a small waterdrop fold
-          allowance when the display closes.
-        */
+        // Both outer edges rise in the same vertical direction.
+        const y = t * Math.sin(halfAngle);
 
-        const bendInfluence = Math.exp(
-            -t / (FOLD_RADIUS * 2.2)
-        );
-
-        const y =
-            sign *
-            (
-                t * Math.sin(halfAngle) +
-                FOLD_RADIUS *
-                (1 - Math.cos(halfAngle)) *
-                bendInfluence
-            );
-
-        const z =
-            -t * Math.cos(halfAngle) +
-            sign *
-            CLOSED_OFFSET *
-            smoothstep(0, 25, t);
+        // The two halves extend in opposite horizontal directions.
+        const z = -sign * t * Math.cos(halfAngle);
 
         return { y, z };
     }
@@ -715,26 +680,23 @@ try {
 
     geometry.setIndex(indices);
 
-    const oledMaterial = new THREE.MeshPhysicalMaterial({
+    // Basic dark OLED surface for geometry testing.
+    const oledMaterial = new THREE.MeshStandardMaterial({
 
-        color: 0x101a2b,
+        color: 0x26384d,
 
-        metalness: 0.28,
-        roughness: 0.2,
+        metalness: 0.05,
+        roughness: 0.42,
 
-        clearcoat: 1,
-        clearcoatRoughness: 0.12,
-
-        side: THREE.DoubleSide,
-
-        emissive: 0x06152b,
-        emissiveIntensity: 0.32
+        side: THREE.DoubleSide
     });
 
     const oledMesh = new THREE.Mesh(
         geometry,
         oledMaterial
     );
+
+    oledMesh.name = "BLUCKY_BASIC_V_FOLD_DISPLAY";
 
     scene.add(oledMesh);
 
@@ -791,7 +753,9 @@ try {
         }
 
         geometry.attributes.position.needsUpdate = true;
+
         geometry.computeVertexNormals();
+        geometry.computeBoundingBox();
         geometry.computeBoundingSphere();
 
         document.getElementById("angleValue").textContent =
@@ -1014,7 +978,7 @@ function bpSSCreateReport(id, imageInfo) {
         schemaVersion: "1.0",
 
         project: {
-            name: "BLUCKY PRIME Foldable OLED V1",
+            name: "BLUCKY PRIME Basic V-Fold Display Stage 1",
             repository: "bluckyprime/virtual-laptop",
             source: "foldable-oled-v1/index.html",
             website: location.href,
