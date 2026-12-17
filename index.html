@@ -367,37 +367,52 @@ html, body {
  <div id="viewport"></div>
  <section id="controlArea">
 
+
 <div id="ssCapturePanel">
- <div class="ss-heading">
-  <span class="ss-title">VISUAL INSPECTION</span>
-  <span class="ss-tag">BLUCKY / SS</span>
- </div>
 
- <div class="ss-description">
-  Capture the current laptop view with its technical inspection report.
- </div>
+  <div class="ss-heading">
+    <span class="ss-title">VISUAL INSPECTION</span>
+    <span class="ss-tag">BLUCKY / CROP</span>
+  </div>
 
- <input
-  id="ssToken"
-  type="password"
-  placeholder="Paste GitHub access token"
-  autocomplete="off"
-  autocapitalize="off"
-  spellcheck="false"
- >
+  <div class="ss-description">
+    Capture the visible webpage, select any area, and upload
+    your cropped screenshot to GitHub.
+  </div>
 
- <button id="ssCaptureButton" type="button">
-  SS — CAPTURE & UPLOAD
- </button>
+  <input
+    id="ssToken"
+    type="password"
+    placeholder="GitHub token — enter once"
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+  >
 
- <div id="ssStatus">
-  Ready. Enter your GitHub token when you want to capture.
- </div>
+  <button id="ssSaveToken" type="button">
+    SAVE TOKEN FOR THIS SESSION
+  </button>
 
- <div class="ss-security">
-  Token is used only for this upload. It is not saved in browser storage.
- </div>
+  <button id="ssCaptureButton" type="button">
+    TAKE PAGE SCREENSHOT
+  </button>
+
+  <button id="ssForgetToken" type="button">
+    FORGET TOKEN
+  </button>
+
+  <div id="ssStatus">
+    Ready. Enter your GitHub token once to begin.
+  </div>
+
+  <div class="ss-security">
+    Token stays in page memory only. It is not saved to
+    localStorage, sessionStorage, cookies, or GitHub.
+    Refreshing this page clears it.
+  </div>
+
 </div>
+
 
 
 
@@ -497,6 +512,7 @@ html, body {
  </section>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script type="module">
 import * as THREE from "three";
 import {OrbitControls} from
@@ -1990,295 +2006,596 @@ try{
 
 
 // ============================================================
-// BLUCKY PRIME — SS CAPTURE ENGINE
+
+// ============================================================
+// BLUCKY PRIME — FULL PAGE SCREENSHOT + MANUAL CROP
 // ============================================================
 
 const ssTokenInput = document.getElementById("ssToken");
-const ssButton = document.getElementById("ssCaptureButton");
+const ssSaveTokenButton = document.getElementById("ssSaveToken");
+const ssCaptureButton = document.getElementById("ssCaptureButton");
+const ssForgetTokenButton = document.getElementById("ssForgetToken");
 const ssStatus = document.getElementById("ssStatus");
 
-// Keep a limited record of browser errors.
-// This module records errors from the time it is initialized.
-const ssCapturedErrors = [];
-const ssErrorStartedAt = new Date().toISOString();
+let ssCachedToken = "";
+let ssBusy = false;
 
-function ssRecordError(type, message) {
-  ssCapturedErrors.push({
-    time: new Date().toISOString(),
-    type: String(type),
-    message: String(message).slice(0, 1200)
-  });
+// Token remains in JavaScript memory until page reload
+// or the user presses FORGET TOKEN.
 
-  if (ssCapturedErrors.length > 60) {
-    ssCapturedErrors.shift();
+function ssSetStatus(message) {
+  ssStatus.textContent = message;
+}
+
+function ssCreateId() {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return Date.now().toString(36)
+    + "_" + Math.random().toString(36).slice(2, 10);
+}
+
+function ssApiHeaders(token) {
+  return {
+    "Authorization": "Bearer " + token,
+    "Accept": "application/vnd.github+json",
+    "Content-Type": "application/json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+}
+
+// ------------------------------------------------------------
+// TOKEN VALIDATION
+// ------------------------------------------------------------
+
+async function ssSaveToken() {
+  const token = ssTokenInput.value.trim();
+
+  if (!token) {
+    ssSetStatus("Please enter your GitHub token.");
+    ssTokenInput.focus();
+    return;
+  }
+
+  ssSaveTokenButton.disabled = true;
+  ssSetStatus("Checking GitHub token...");
+
+  try {
+    const response = await fetch(
+      "https://api.github.com/repos/bluckyprime/virtual-laptop",
+      {
+        method: "GET",
+        headers: ssApiHeaders(token)
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "GitHub token validation failed."
+      );
+    }
+
+    ssCachedToken = token;
+
+    // Remove token from the visible input.
+    ssTokenInput.value = "";
+
+    ssSetStatus(
+      "TOKEN READY — You can now capture and upload multiple crops "
+      + "without entering the token again."
+    );
+
+  } catch (error) {
+    ssSetStatus(
+      "Token error: " + String(error.message || error)
+    );
+  } finally {
+    ssSaveTokenButton.disabled = false;
   }
 }
 
-window.addEventListener("error", event => {
-  ssRecordError(
-    "window.error",
-    event.message || "Unknown browser error"
-  );
+ssSaveTokenButton.addEventListener("click", ssSaveToken);
+
+ssForgetTokenButton.addEventListener("click", () => {
+  ssCachedToken = "";
+  ssTokenInput.value = "";
+  ssSetStatus("Token cleared from this page session.");
 });
 
-window.addEventListener("unhandledrejection", event => {
-  ssRecordError(
-    "unhandledrejection",
-    event.reason?.stack || event.reason?.message ||
-    event.reason || "Unhandled promise rejection"
-  );
-});
+// ------------------------------------------------------------
+// FULL VISIBLE PAGE SCREENSHOT
+// ------------------------------------------------------------
 
-// Record console errors without suppressing the original console.
-const ssOriginalConsoleError = console.error.bind(console);
+async function ssTakePageScreenshot() {
+  if (!ssCachedToken) {
+    ssSetStatus("Save your GitHub token first.");
+    ssTokenInput.focus();
+    return;
+  }
 
-console.error = (...args) => {
-  ssRecordError(
-    "console.error",
-    args.map(v => {
-      try {
-        return typeof v === "string" ? v : JSON.stringify(v);
-      } catch {
-        return String(v);
+  if (ssBusy) return;
+
+  ssBusy = true;
+  ssCaptureButton.disabled = true;
+
+  let pageCanvas = null;
+
+  try {
+    if (typeof window.html2canvas !== "function") {
+      throw new Error(
+        "Screenshot library did not load. Refresh the page and try again."
+      );
+    }
+
+    ssSetStatus("Preparing the current webpage screenshot...");
+
+    // Render the latest Three.js frame before DOM capture.
+    if (typeof controls !== "undefined") {
+      controls.update();
+    }
+
+    if (typeof renderer !== "undefined") {
+      renderer.render(scene, camera);
+    }
+
+    // Capture the visible browser page viewport.
+    // This is not a browser-chrome screenshot.
+    pageCanvas = await html2canvas(
+      document.documentElement,
+      {
+        backgroundColor: null,
+        scale: Math.min(window.devicePixelRatio || 1, 2),
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        windowWidth: window.innerWidth,
+        windowHeight: window.innerHeight,
+        scrollX: 0,
+        scrollY: 0
       }
-    }).join(" ")
-  );
+    );
 
-  ssOriginalConsoleError(...args);
-};
+    if (!pageCanvas.width || !pageCanvas.height) {
+      throw new Error("Screenshot is empty.");
+    }
 
-function ssMaterialInfo(material) {
-  if (!material) return null;
+    ssSetStatus(
+      "Screenshot ready. Select the area you want to upload."
+    );
 
-  const result = {
-    name: material.name || "",
-    type: material.type || "",
-    color: material.color?.getHexString
-      ? "#" + material.color.getHexString()
-      : null,
-    emissive: material.emissive?.getHexString
-      ? "#" + material.emissive.getHexString()
-      : null,
-    metalness: material.metalness ?? null,
-    roughness: material.roughness ?? null,
-    clearcoat: material.clearcoat ?? null,
-    clearcoatRoughness: material.clearcoatRoughness ?? null,
-    opacity: material.opacity ?? null,
-    transparent: material.transparent ?? null,
-    transmission: material.transmission ?? null,
-    envMapIntensity: material.envMapIntensity ?? null
-  };
+    const croppedBlob = await ssOpenCropper(pageCanvas);
 
-  return result;
+    if (!croppedBlob) {
+      ssSetStatus("Crop cancelled. Nothing was uploaded.");
+      return;
+    }
+
+    ssSetStatus("Uploading your cropped screenshot...");
+
+    const captureId = ssCreateId();
+
+    const path =
+      "inspection/crops/"
+      + new Date().toISOString().replace(/[:.]/g, "-")
+      + "_" + captureId
+      + ".png";
+
+    const base64 = await ssBlobToBase64(croppedBlob);
+
+    const result = await ssUploadCrop(
+      ssCachedToken,
+      path,
+      base64
+    );
+
+    ssSetStatus("");
+
+    const success = document.createElement("div");
+    success.textContent = "SUCCESS — Cropped image uploaded.";
+    success.style.color = "#80d7a8";
+    success.style.marginTop = "8px";
+
+    const link = document.createElement("a");
+    link.href = result.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open uploaded screenshot on GitHub";
+    link.style.display = "block";
+    link.style.marginTop = "7px";
+    link.style.color = "#72c5ff";
+    link.style.fontSize = "11px";
+
+    ssStatus.appendChild(success);
+    ssStatus.appendChild(link);
+
+    // Keep ssCachedToken so the next crop needs no new token.
+
+  } catch (error) {
+    ssSetStatus(
+      "Capture/upload failed: "
+      + String(error?.message || error).slice(0, 500)
+    );
+
+    console.error("BLUCKY crop capture error:", error);
+
+  } finally {
+    if (pageCanvas) {
+      pageCanvas.width = 1;
+      pageCanvas.height = 1;
+    }
+
+    ssBusy = false;
+    ssCaptureButton.disabled = false;
+  }
 }
 
-function ssVector(v) {
-  return v ? {
-    x: Number(v.x.toFixed(5)),
-    y: Number(v.y.toFixed(5)),
-    z: Number(v.z.toFixed(5))
-  } : null;
+// ------------------------------------------------------------
+// MANUAL CROP INTERFACE
+// ------------------------------------------------------------
+
+function ssOpenCropper(sourceCanvas) {
+  return new Promise((resolve) => {
+
+    const overlay = document.createElement("div");
+
+    overlay.style.cssText = `
+      position:fixed;
+      inset:0;
+      z-index:999999;
+      background:rgba(3,8,16,.97);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      padding:12px;
+      color:white;
+      font-family:Arial,sans-serif;
+    `;
+
+    const heading = document.createElement("div");
+    heading.textContent = "SELECT YOUR CROP AREA";
+    heading.style.cssText = `
+      font-size:13px;
+      font-weight:900;
+      letter-spacing:1.5px;
+      margin-bottom:7px;
+      color:#8bd0ff;
+      text-align:center;
+    `;
+
+    const description = document.createElement("div");
+    description.textContent =
+      "Drag over the image to select the exact part you want.";
+    description.style.cssText = `
+      font-size:11px;
+      color:#9bb3cc;
+      margin-bottom:12px;
+      text-align:center;
+    `;
+
+    const stage = document.createElement("div");
+    stage.style.cssText = `
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      max-width:96vw;
+      max-height:72vh;
+      overflow:auto;
+      padding:2px;
+      touch-action:pan-x pan-y;
+    `;
+
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = `
+      position:relative;
+      display:inline-block;
+      line-height:0;
+      max-width:94vw;
+    `;
+
+    const image = document.createElement("img");
+    image.alt = "Full webpage screenshot";
+    image.draggable = false;
+    image.src = sourceCanvas.toDataURL("image/png");
+
+    image.style.cssText = `
+      display:block;
+      max-width:94vw;
+      max-height:70vh;
+      width:auto;
+      height:auto;
+      object-fit:contain;
+      user-select:none;
+      -webkit-user-drag:none;
+      touch-action:none;
+      cursor:crosshair;
+    `;
+
+    const selection = document.createElement("div");
+    selection.style.cssText = `
+      position:absolute;
+      display:none;
+      border:2px solid #65c4ff;
+      background:rgba(65,170,255,.16);
+      box-shadow:0 0 0 9999px rgba(0,0,0,.48);
+      pointer-events:none;
+    `;
+
+    wrapper.appendChild(image);
+    wrapper.appendChild(selection);
+    stage.appendChild(wrapper);
+
+    const controlsBar = document.createElement("div");
+    controlsBar.style.cssText = `
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:8px;
+      margin-top:13px;
+      width:100%;
+      max-width:520px;
+    `;
+
+    function makeButton(label, color) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.style.cssText = `
+        flex:1;
+        min-width:110px;
+        padding:13px 10px;
+        border-radius:9px;
+        border:1px solid ${color};
+        background:#102b45;
+        color:white;
+        font-size:11px;
+        font-weight:800;
+        letter-spacing:.4px;
+      `;
+      return button;
+    }
+
+    const cropButton = makeButton(
+      "USE CROP & UPLOAD",
+      "#65bdff"
+    );
+
+    const cancelButton = makeButton(
+      "CANCEL",
+      "#64758a"
+    );
+
+    controlsBar.appendChild(cropButton);
+    controlsBar.appendChild(cancelButton);
+
+    const hint = document.createElement("div");
+    hint.textContent = "Drag to select. You can change the selection before uploading.";
+    hint.style.cssText = `
+      color:#7f9bb8;
+      font-size:10px;
+      margin-top:9px;
+      text-align:center;
+    `;
+
+    overlay.appendChild(heading);
+    overlay.appendChild(description);
+    overlay.appendChild(stage);
+    overlay.appendChild(controlsBar);
+    overlay.appendChild(hint);
+
+    document.body.appendChild(overlay);
+
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let endX = 0;
+    let endY = 0;
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function getPoint(event) {
+      const rect = image.getBoundingClientRect();
+
+      return {
+        x: clamp(event.clientX - rect.left, 0, rect.width),
+        y: clamp(event.clientY - rect.top, 0, rect.height)
+      };
+    }
+
+    function updateSelection() {
+      const left = Math.min(startX, endX);
+      const top = Math.min(startY, endY);
+      const width = Math.abs(endX - startX);
+      const height = Math.abs(endY - startY);
+
+      selection.style.display = "block";
+      selection.style.left = left + "px";
+      selection.style.top = top + "px";
+      selection.style.width = width + "px";
+      selection.style.height = height + "px";
+    }
+
+    image.addEventListener("pointerdown", event => {
+      event.preventDefault();
+
+      const point = getPoint(event);
+
+      dragging = true;
+      startX = point.x;
+      startY = point.y;
+      endX = point.x;
+      endY = point.y;
+
+      selection.style.display = "block";
+      image.setPointerCapture(event.pointerId);
+
+      updateSelection();
+    });
+
+    image.addEventListener("pointermove", event => {
+      if (!dragging) return;
+
+      const point = getPoint(event);
+      endX = point.x;
+      endY = point.y;
+
+      updateSelection();
+    });
+
+    image.addEventListener("pointerup", event => {
+      if (!dragging) return;
+
+      const point = getPoint(event);
+      endX = point.x;
+      endY = point.y;
+
+      dragging = false;
+      updateSelection();
+    });
+
+    image.addEventListener("pointercancel", () => {
+      dragging = false;
+    });
+
+    let finished = false;
+
+    function close(result) {
+      if (finished) return;
+      finished = true;
+
+      overlay.remove();
+      resolve(result);
+    }
+
+    cancelButton.addEventListener("click", () => {
+      close(null);
+    });
+
+    cropButton.addEventListener("click", () => {
+      const rect = image.getBoundingClientRect();
+
+      const left = Math.min(startX, endX);
+      const top = Math.min(startY, endY);
+      const width = Math.abs(endX - startX);
+      const height = Math.abs(endY - startY);
+
+      if (
+        selection.style.display === "none"
+        || width < 8
+        || height < 8
+      ) {
+        hint.textContent =
+          "Please drag to select a larger crop area first.";
+        hint.style.color = "#ffad75";
+        return;
+      }
+
+      const scaleX = sourceCanvas.width / rect.width;
+      const scaleY = sourceCanvas.height / rect.height;
+
+      const sx = Math.round(left * scaleX);
+      const sy = Math.round(top * scaleY);
+
+      const sw = Math.round(width * scaleX);
+      const sh = Math.round(height * scaleY);
+
+      const output = document.createElement("canvas");
+      output.width = Math.min(
+        sw,
+        sourceCanvas.width - sx
+      );
+      output.height = Math.min(
+        sh,
+        sourceCanvas.height - sy
+      );
+
+      if (!output.width || !output.height) {
+        hint.textContent = "Invalid crop area. Please select again.";
+        return;
+      }
+
+      const ctx = output.getContext("2d");
+
+      ctx.drawImage(
+        sourceCanvas,
+        sx,
+        sy,
+        output.width,
+        output.height,
+        0,
+        0,
+        output.width,
+        output.height
+      );
+
+      output.toBlob(blob => {
+        if (!blob) {
+          hint.textContent = "Could not create cropped PNG.";
+          return;
+        }
+
+        close(blob);
+        output.width = 1;
+        output.height = 1;
+
+      }, "image/png");
+    });
+
+    image.decode().catch(() => {
+      hint.textContent = "Image preview could not be loaded.";
+    });
+  });
 }
 
-function ssQuaternion(q) {
-  return q ? {
-    x: Number(q.x.toFixed(6)),
-    y: Number(q.y.toFixed(6)),
-    z: Number(q.z.toFixed(6)),
-    w: Number(q.w.toFixed(6))
-  } : null;
-}
+// ------------------------------------------------------------
+// IMAGE CONVERSION
+// ------------------------------------------------------------
 
 function ssBlobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
     reader.onload = () => {
-      const result = String(reader.result || "");
-      const comma = result.indexOf(",");
-
-      if (comma < 0) {
-        reject(new Error("Could not encode capture file."));
-        return;
-      }
-
-      resolve(result.slice(comma + 1));
+      const result = String(reader.result);
+      resolve(result.split(",")[1]);
     };
 
     reader.onerror = () => {
-      reject(new Error("Could not read capture file."));
+      reject(new Error("Could not read cropped image."));
     };
 
     reader.readAsDataURL(blob);
   });
 }
 
-function ssCreateId() {
-  const date = new Date();
-  const time = date.toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}Z$/, "Z");
+// ------------------------------------------------------------
+// GITHUB UPLOAD
+// ------------------------------------------------------------
 
-  const random = Math.random().toString(36).slice(2, 8);
+async function ssUploadCrop(token, path, base64) {
+  const encodedPath = path
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
 
-  return "capture-" + time + "-" + random;
-}
-
-function ssCreateReport(captureId, screenshotInfo) {
-  const rect = host.getBoundingClientRect();
-
-  const distance = camera.position.distanceTo(
-    controls.target
-  );
-
-  const materials = {
-    oled: ssMaterialInfo(oledMat),
-    glass: ssMaterialInfo(glassMat),
-    frame: ssMaterialInfo(frameMat),
-    accent: ssMaterialInfo(accentMat),
-    body: ssMaterialInfo(bodyMaterial),
-    panel: ssMaterialInfo(panelMaterial)
-  };
-
-  const report = {
-    schemaVersion: "1.0",
-
-    project: {
-      name: "BLUCKY PRIME Virtual Laptop",
-      repository: "bluckyprime/virtual-laptop",
-      page: location.href,
-      title: document.title
-    },
-
-    capture: {
-      id: captureId,
-      timestamp: new Date().toISOString(),
-      screenshot: screenshotInfo
-    },
-
-    browser: {
-      userAgent: navigator.userAgent,
-      language: navigator.language,
-      viewport: {
-        width: window.innerWidth,
-        height: window.innerHeight
-      },
-      laptopViewport: {
-        width: Number(rect.width.toFixed(2)),
-        height: Number(rect.height.toFixed(2))
-      },
-      devicePixelRatio: window.devicePixelRatio,
-      screen: {
-        width: screen.width,
-        height: screen.height
-      }
-    },
-
-    renderer: {
-      canvasWidth: renderer.domElement.width,
-      canvasHeight: renderer.domElement.height,
-      pixelRatio: renderer.getPixelRatio(),
-      outputColorSpace: String(renderer.outputColorSpace),
-      toneMapping: renderer.toneMapping,
-      toneMappingExposure: renderer.toneMappingExposure,
-      antialias: true,
-      preserveDrawingBuffer: true
-    },
-
-    fold: {
-      foldDeg: foldDeg,
-      visibleAngleDeg: 180 - foldDeg,
-      progress: Number(
-        ((foldDeg - 45) / (180 - 45)).toFixed(5)
-      ),
-      minimumFoldDeg: 45,
-      maximumFoldDeg: 180,
-      closed: foldDeg >= 179.5
-    },
-
-    camera: {
-      position: ssVector(camera.position),
-      rotation: ssVector(camera.rotation),
-      quaternion: ssQuaternion(camera.quaternion),
-      target: ssVector(controls.target),
-      distanceFromTarget: Number(distance.toFixed(5)),
-      fov: camera.fov,
-      zoom: camera.zoom,
-      near: camera.near,
-      far: camera.far,
-      aspect: camera.aspect,
-      controls: {
-        enabled: controls.enabled,
-        enableDamping: controls.enableDamping,
-        dampingFactor: controls.dampingFactor,
-        minDistance: controls.minDistance,
-        maxDistance: controls.maxDistance,
-        minPolarAngle: controls.minPolarAngle,
-        maxPolarAngle: controls.maxPolarAngle
-      }
-    },
-
-    laptop: {
-      scale: ssVector(laptopGroup.scale),
-      rotation: ssVector(laptopGroup.rotation),
-      position: ssVector(laptopGroup.position),
-      dimensionsMillimetres: {
-        width: W,
-        depth: D,
-        halfWidth: H
-      },
-      foldRadiusMillimetres: FOLD_RADIUS,
-      closedCenterGapMillimetres: CLOSED_CENTER_GAP,
-      surfaceSteps: STEPS,
-      baseThicknessMillimetres: BASE_THICKNESS,
-      baseCornerRadiusMillimetres: BASE_CORNER_RADIUS
-    },
-
-    materials: materials,
-
-    lighting: {
-      studioSettings: lightRead(),
-      actualIntensities: {
-        ambient: ambientLight.intensity,
-        key: key.intensity,
-        rim: rim.intensity,
-        edge: edgeLight.intensity,
-        underbodyFill: underbodyFillLight.intensity,
-        underbodyBounce: underbodyBounceLight.intensity
-      },
-      visibility: {
-        rim: rim.visible,
-        edge: edgeLight.visible,
-        displayFrame: frame ? frame.visible : null
-      }
-    },
-
-    inspection: {
-      errorCollectionStartedAt: ssErrorStartedAt,
-      errorsCollected: ssCapturedErrors.length,
-      errors: ssCapturedErrors.slice()
-    }
-  };
-
-  return report;
-}
-
-async function ssUploadFile(token, path, base64Content, message) {
   const url =
-    "https://api.github.com/repos/bluckyprime/virtual-laptop/contents/"
-    + path;
+    "https://api.github.com/repos/"
+    + "bluckyprime/virtual-laptop/contents/"
+    + encodedPath;
 
   const response = await fetch(url, {
     method: "PUT",
-    headers: {
-      "Authorization": "Bearer " + token,
-      "Accept": "application/vnd.github+json",
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28"
-    },
+    headers: ssApiHeaders(token),
     body: JSON.stringify({
-      message: message,
-      content: base64Content,
+      message: "Add cropped visual inspection screenshot",
+      content: base64,
       branch: "main"
     })
   });
@@ -2290,185 +2607,27 @@ async function ssUploadFile(token, path, base64Content, message) {
   } catch {}
 
   if (!response.ok) {
-    const reason =
-      data.message || ("GitHub returned HTTP " + response.status);
-
-    throw new Error(reason);
+    throw new Error(
+      data.message || ("GitHub HTTP " + response.status)
+    );
   }
 
   return {
-    path: data.content?.path || path,
     url: data.content?.html_url || null,
+    path: data.content?.path || path,
     commit: data.commit?.sha || null
   };
 }
 
 async function ssCaptureAndUpload() {
-  const token = ssTokenInput.value.trim();
-
-  if (!token) {
-    ssStatus.textContent = "Please paste your GitHub token first.";
-    ssTokenInput.focus();
-    return;
-  }
-
-  if (ssButton.disabled) return;
-
-  ssButton.disabled = true;
-  ssStatus.textContent = "Preparing laptop-only screenshot...";
-
-  const captureId = ssCreateId();
-
-  let originalPlatformVisibility = true;
-  let captureStarted = false;
-
-  try {
-    // Hide only the circular platform.
-    // All laptop geometry, materials and lighting remain active.
-    originalPlatformVisibility = platformGroup.visible;
-    platformGroup.visible = false;
-
-    // Render the current camera and current fold state.
-    // No camera or model controls are modified.
-    controls.update();
-    renderer.render(scene, camera);
-
-    // Copy the rendered canvas immediately, before restoring
-    // the platform and rendering the normal live view again.
-    const snapshot = document.createElement("canvas");
-    snapshot.width = renderer.domElement.width;
-    snapshot.height = renderer.domElement.height;
-
-    const context = snapshot.getContext("2d");
-
-    if (!context) {
-      throw new Error("Could not create screenshot canvas.");
-    }
-
-    context.drawImage(renderer.domElement, 0, 0);
-
-    // Restore the normal scene immediately.
-    platformGroup.visible = originalPlatformVisibility;
-    renderer.render(scene, camera);
-
-    captureStarted = true;
-
-    const pngBlob = await new Promise((resolve, reject) => {
-      snapshot.toBlob(blob => {
-        if (!blob) {
-          reject(new Error("PNG screenshot creation failed."));
-          return;
-        }
-        resolve(blob);
-      }, "image/png");
-    });
-
-    const screenshotPath =
-      "inspection/screenshots/" + captureId + ".png";
-
-    const reportPath =
-      "inspection/reports/" + captureId + ".json";
-
-    const screenshotInfo = {
-      path: screenshotPath,
-      format: "image/png",
-      width: snapshot.width,
-      height: snapshot.height,
-      bytes: pngBlob.size,
-      includes: "Laptop model only; platform and page controls excluded."
-    };
-
-    const report = ssCreateReport(
-      captureId,
-      screenshotInfo
-    );
-
-    const jsonBlob = new Blob(
-      [JSON.stringify(report, null, 2)],
-      {type: "application/json"}
-    );
-
-    ssStatus.textContent = "Uploading screenshot to GitHub...";
-
-    const pngBase64 = await ssBlobToBase64(pngBlob);
-
-    const pngResult = await ssUploadFile(
-      token,
-      screenshotPath,
-      pngBase64,
-      "Add visual inspection screenshot " + captureId
-    );
-
-    ssStatus.textContent =
-      "Screenshot uploaded. Uploading technical report...";
-
-    const jsonBase64 = await ssBlobToBase64(jsonBlob);
-
-    const jsonResult = await ssUploadFile(
-      token,
-      reportPath,
-      jsonBase64,
-      "Add technical inspection report " + captureId
-    );
-
-    ssStatus.textContent =
-      "SUCCESS — screenshot and technical report uploaded. "
-      + captureId;
-
-    // Links are shown as ordinary clickable links.
-    const linkArea = document.createElement("div");
-    linkArea.style.marginTop = "8px";
-    linkArea.style.fontSize = "10px";
-    linkArea.style.lineHeight = "1.8";
-
-    const imageLink = document.createElement("a");
-    imageLink.href = pngResult.url;
-    imageLink.target = "_blank";
-    imageLink.rel = "noopener noreferrer";
-    imageLink.textContent = "Open screenshot on GitHub";
-    imageLink.style.color = "#72c5ff";
-
-    const reportLink = document.createElement("a");
-    reportLink.href = jsonResult.url;
-    reportLink.target = "_blank";
-    reportLink.rel = "noopener noreferrer";
-    reportLink.textContent = "Open technical JSON report";
-    reportLink.style.color = "#72c5ff";
-
-    linkArea.appendChild(imageLink);
-    linkArea.appendChild(document.createElement("br"));
-    linkArea.appendChild(reportLink);
-
-    ssStatus.appendChild(document.createElement("br"));
-    ssStatus.appendChild(linkArea);
-
-    // Do not keep the image data around unnecessarily.
-    snapshot.width = 1;
-    snapshot.height = 1;
-
-  } catch (error) {
-    // Restore the platform even if capture or upload fails.
-    platformGroup.visible = originalPlatformVisibility;
-
-    try {
-      renderer.render(scene, camera);
-    } catch {}
-
-    ssStatus.textContent =
-      "Capture/upload failed: " +
-      String(error?.message || error).slice(0, 500);
-
-    console.error("SS capture/upload failed:", error);
-
-  } finally {
-    // Token is never written to localStorage/sessionStorage/cookies.
-    // Clear it after every attempt, including failed attempts.
-    ssTokenInput.value = "";
-    ssButton.disabled = false;
-  }
+  await ssTakePageScreenshot();
 }
 
-ssButton.addEventListener("click", ssCaptureAndUpload);
+ssCaptureButton.addEventListener(
+  "click",
+  ssCaptureAndUpload
+);
+
 
 
 addEventListener("resize",()=>{
