@@ -729,7 +729,21 @@ try {
 
     oledMesh.name = "BLUCKY_BASIC_V_FOLD_DISPLAY";
 
-    scene.add(oledMesh);
+    // --------------------------------------------------------
+    // COMPLETE OLED MODEL — SHARED ROTATION GROUP
+    // --------------------------------------------------------
+
+    const displayGroup = new THREE.Group();
+
+    displayGroup.name = "BLUCKY_OLED_COMPLETE_MODEL";
+
+    // +90 degrees around world Y:
+    // clockwise when viewed from above.
+    displayGroup.rotation.y = Math.PI / 2;
+
+    scene.add(displayGroup);
+
+    displayGroup.add(oledMesh);
 
     // --------------------------------------------------------
     // DISPLAY EDGE
@@ -741,7 +755,7 @@ try {
     });
 
     const edgeLines = new THREE.Group();
-    scene.add(edgeLines);
+    displayGroup.add(edgeLines);
 
     // --------------------------------------------------------
     // UPDATE FOLD
