@@ -587,27 +587,58 @@ try {
 
     function getProfile(s, angleDeg) {
 
-        // STAGE 1: SIMPLE SYMMETRIC V-FOLD
-        // No waterdrop curve.
-        // No center displacement.
-        // Both display halves rise equally.
-
-        const sign = Math.sign(s) || 1;
         const t = Math.abs(s);
 
         const angle = THREE.MathUtils.degToRad(
             THREE.MathUtils.clamp(angleDeg, 0, 135)
         );
 
-        const halfAngle = angle / 2;
+        // ----------------------------------------------------
+        // FIXED HALF = LAPTOP BASE
+        // ----------------------------------------------------
 
-        // Both outer edges rise in the same vertical direction.
-        const y = t * Math.sin(halfAngle);
+        if (s <= 0) {
 
-        // The two halves extend in opposite horizontal directions.
-        const z = -sign * t * Math.cos(halfAngle);
+            return {
+                y: 0,
+                z: s
+            };
+        }
 
-        return { y, z };
+        // ----------------------------------------------------
+        // MOVING HALF = MAIN DISPLAY
+        // ----------------------------------------------------
+
+        // Opening angle is measured between the base and
+        // display surfaces.
+        //
+        // 0 degrees   = fully folded / closed
+        // 135 degrees = maximum opening
+
+        const rotation = Math.PI - angle;
+
+        const y = t * Math.sin(rotation);
+        const z = t * Math.cos(rotation);
+
+        // Tiny separation when fully closed.
+        // This avoids the two surfaces occupying
+        // exactly the same plane.
+
+        const closedAmount = 1 - (angle / 135);
+
+        const hingeTransition = smoothstep(
+            0,
+            14,
+            t
+        );
+
+        const closedLift =
+            1.2 * closedAmount * hingeTransition;
+
+        return {
+            y: y + closedLift,
+            z: z
+        };
     }
 
     const geometry = new THREE.BufferGeometry();
