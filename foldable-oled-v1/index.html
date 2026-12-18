@@ -121,6 +121,16 @@ button.active{background:#24558b;border-color:#6caeff}
  </div>
 
  <div class="row">
+  <div class="control">
+   <label>Flexible plate minimum bend radius — mm</label>
+   <input id="flexBendRange" type="range"
+    min="3" max="60" step="0.5" value="8">
+  </div>
+  <input id="flexBendNumber" type="number"
+   min="3" max="60" step="0.5" value="8">
+ </div>
+
+ <div class="row">
   <button id="showLink">Show hidden links</button>
   <button id="reset">Reset camera</button>
   <button id="close">Close 0°</button>
@@ -185,6 +195,14 @@ let linksVisible = false;
 let flexLength = 80;
 let flexLengthFeasible = true;
 let flexMinimumLength = 0;
+
+// Flexible plate bending failure simulation.
+let flexBendLimit = 8;
+let flexMinRadius = Infinity;
+let flexBroken = false;
+let flexBreakIndex = -1;
+let flexBreakStart = -1;
+let flexBreakEnd = -1;
 
 // ============================================================
 // SCENE
@@ -663,6 +681,12 @@ function flexEqualArcSamples(P0,P1,P2,P3,count) {
 // Main flexible plate update.
 function updateFlexiblePlate(B, Dworld, currentAngle) {
 
+    flexMinRadius = Infinity;
+    flexBroken = false;
+    flexBreakIndex = -1;
+    flexBreakStart = -1;
+    flexBreakEnd = -1;
+
     const P0 = B.clone();
     const P3 = Dworld.clone();
 
@@ -707,6 +731,52 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
         P3,
         FLEX_SEGMENTS
     );
+
+
+    // --------------------------------------------------------
+    // LOCAL BENDING RADIUS TEST
+    // --------------------------------------------------------
+
+    for (let i = 1; i < FLEX_SEGMENTS; i++) {
+
+        const p0 = sampled.samples[i-1].point;
+        const p1 = sampled.samples[i].point;
+        const p2 = sampled.samples[i+1].point;
+
+        const a = p0.distanceTo(p1);
+        const b = p1.distanceTo(p2);
+        const c = p0.distanceTo(p2);
+
+        const cross = new THREE.Vector3()
+            .subVectors(p1,p0)
+            .cross(
+                new THREE.Vector3().subVectors(p2,p0)
+            ).length();
+
+        if (cross > 1e-9) {
+
+            const radius = (a*b*c)/(2*cross);
+
+            if (radius < flexMinRadius) {
+                flexMinRadius = radius;
+                flexBreakIndex = i;
+            }
+        }
+    }
+
+    // Break if the local radius is below the selected limit.
+    if (
+        Number.isFinite(flexMinRadius) &&
+        flexMinRadius < flexBendLimit &&
+        flexBreakIndex > 2
+    ) {
+        flexBroken = true;
+        flexBreakStart = Math.max(1,flexBreakIndex-1);
+        flexBreakEnd = Math.min(
+            FLEX_SEGMENTS-1,
+            flexBreakIndex+1
+        );
+    }
 
     const positions = [];
     const indices = [];
@@ -761,6 +831,12 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
     // Top and bottom surfaces.
     for (let i = 0; i < FLEX_SEGMENTS; i++) {
 
+        if (
+            flexBroken &&
+            i >= flexBreakStart &&
+            i < flexBreakEnd
+        ) continue;
+
         for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
 
             const a = vertexIndex(0,i,j);
@@ -782,6 +858,12 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
     // Both width side walls.
     for (let i = 0; i < FLEX_SEGMENTS; i++) {
 
+        if (
+            flexBroken &&
+            i >= flexBreakStart &&
+            i < flexBreakEnd
+        ) continue;
+
         for (const j of [0,FLEX_WIDTH_SEGMENTS]) {
 
             const a = vertexIndex(0,i,j);
@@ -790,6 +872,27 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
             const d = vertexIndex(1,i+1,j);
 
             indices.push(a,c,b,b,c,d);
+        }
+    }
+
+
+    // Exposed faces at the two ends of the break.
+    if (flexBroken) {
+
+        for (const i of [flexBreakStart,flexBreakEnd]) {
+
+            for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
+
+                const topA = vertexIndex(0,i,j);
+                const topB = vertexIndex(0,i,j+1);
+                const bottomA = vertexIndex(1,i,j);
+                const bottomB = vertexIndex(1,i,j+1);
+
+                indices.push(
+                    topA,bottomA,topB,
+                    topB,bottomA,bottomB
+                );
+            }
         }
     }
 
@@ -823,7 +926,11 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
     return {
         feasible:true,
         minimum:chord,
-        measuredLength:sampled.measuredLength
+        measuredLength:sampled.measuredLength,
+        minimumBendRadius:flexMinRadius,
+        bendLimit:flexBendLimit,
+        broken:flexBroken,
+        breakIndex:flexBreakIndex
     };
 }
 
@@ -947,8 +1054,16 @@ function updateModel(){
   "X offset: <b>"+offset.toFixed(1)+" mm</b> · " +
   "Angle: <b>"+angle.toFixed(1)+"°</b><br>" +
   "Flexible length: <b>"+flexLength.toFixed(1)+" mm</b><br>" +
+  "Minimum bend radius: <b>" +
+    (Number.isFinite(flexMinRadius)
+      ? flexMinRadius.toFixed(2)+" mm"
+      : "—") +
+    "</b> · Limit: <b>"+flexBendLimit.toFixed(1)+" mm</b><br>" +
+  (flexBroken
+    ? "<b style='color:#ff806f'>BROKEN — bend limit exceeded</b><br>"
+    : "<b style='color:#80d7a8'>FLEXIBLE PLATE INTACT</b><br>") +
   (flexLengthFeasible
-    ? "Flexible plate: <b>CURVE LENGTH LOCKED</b><br>"
+    ? "Curve length locked<br>"
     : "<b style='color:#ff9b83'>Length too short — minimum chord: "
       + flexMinimumLength.toFixed(2) + " mm</b><br>") +
   "BX: "+BX.toFixed(2)+" mm · " +
@@ -967,6 +1082,9 @@ const angleNumber = document.getElementById("angleNumber");
 
 const flexLengthRange = document.getElementById("flexLengthRange");
 const flexLengthNumber = document.getElementById("flexLengthNumber");
+
+const flexBendRange = document.getElementById("flexBendRange");
+const flexBendNumber = document.getElementById("flexBendNumber");
 
 function setOffset(value){
 
@@ -998,6 +1116,22 @@ function setFlexLength(value){
  updateModel();
 }
 
+
+function setFlexBendLimit(value){
+
+ const n = Number(value);
+
+ flexBendLimit = Math.max(
+  3,
+  Math.min(60,Number.isFinite(n) ? n : 8)
+ );
+
+ flexBendRange.value = flexBendLimit;
+ flexBendNumber.value = flexBendLimit;
+
+ updateModel();
+}
+
 offsetRange.addEventListener(
  "input",e=>setOffset(e.target.value)
 );
@@ -1020,6 +1154,15 @@ flexLengthRange.addEventListener(
 
 flexLengthNumber.addEventListener(
  "change",e=>setFlexLength(e.target.value)
+);
+
+
+flexBendRange.addEventListener(
+ "input",e=>setFlexBendLimit(e.target.value)
+);
+
+flexBendNumber.addEventListener(
+ "change",e=>setFlexBendLimit(e.target.value)
 );
 
 document.getElementById("showLink").addEventListener(
@@ -1114,6 +1257,18 @@ window.getSheetState = ()=>({
  pivotAxis:"parallel_to_BD",
  pivotOffsetFromBD_MM:offset,
  rotationDegrees:angle,
+
+ flexiblePlate:{
+  developedLengthMM:flexLength,
+  widthMM:FLEX_WIDTH,
+  thicknessMM:FLEX_THICKNESS,
+  minimumBendRadiusLimitMM:flexBendLimit,
+  measuredMinimumBendRadiusMM:
+   Number.isFinite(flexMinRadius) ? flexMinRadius : null,
+  broken:flexBroken,
+  breakIndex:flexBreakIndex,
+  lengthFeasible:flexLengthFeasible
+ },
 
  links:{
   BX:"hidden rigid connector",
