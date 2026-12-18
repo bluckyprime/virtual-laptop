@@ -121,6 +121,16 @@ button.active{background:#24558b;border-color:#6caeff}
  </div>
 
  <div class="row">
+  <div class="control">
+   <label>Flexible plate flexibility — % (low = tighter, high = softer)</label>
+   <input id="flexFlexRange" type="range"
+    min="0" max="100" step="1" value="50">
+  </div>
+  <input id="flexFlexNumber" type="number"
+   min="0" max="100" step="1" value="50">
+ </div>
+
+ <div class="row">
   <button id="showLink">Show hidden links</button>
   <button id="reset">Reset camera</button>
   <button id="close">Close 0°</button>
@@ -185,6 +195,10 @@ let linksVisible = false;
 let flexLength = 80;
 let flexLengthFeasible = true;
 let flexMinimumLength = 0;
+
+// Independent water-drop shape flexibility.
+// 0 = tighter curve, 100 = softer/wider curve.
+let flexFlexibility = 50;
 
 
 // ============================================================
@@ -699,8 +713,13 @@ function flexWaterDropSamples(
         const leftLength = P0.distanceTo(middle);
         const rightLength = middle.distanceTo(P3);
 
-        const h1 = Math.max(0.001,leftLength*0.45);
-        const h2 = Math.max(0.001,rightLength*0.45);
+        // Flexibility changes the curve profile while the
+        // solver preserves the requested developed length.
+        const handleRatio =
+            0.25 + (flexFlexibility/100)*0.40;
+
+        const h1 = Math.max(0.001,leftLength*handleRatio);
+        const h2 = Math.max(0.001,rightLength*handleRatio);
 
         const first = {
             P0:P0.clone(),
@@ -1154,6 +1173,7 @@ function updateModel(){
   "X offset: <b>"+offset.toFixed(1)+" mm</b> · " +
   "Angle: <b>"+angle.toFixed(1)+"°</b><br>" +
   "Flexible length: <b>"+flexLength.toFixed(1)+" mm</b><br>" +
+  "Flexibility: <b>"+flexFlexibility.toFixed(0)+"%</b><br>" +
   "<b style='color:#80d7a8'>CONTINUOUS WATER-DROP CURVE</b><br>" +
   (flexLengthFeasible
     ? "Curve length locked<br>"
@@ -1175,6 +1195,9 @@ const angleNumber = document.getElementById("angleNumber");
 
 const flexLengthRange = document.getElementById("flexLengthRange");
 const flexLengthNumber = document.getElementById("flexLengthNumber");
+
+const flexFlexRange = document.getElementById("flexFlexRange");
+const flexFlexNumber = document.getElementById("flexFlexNumber");
 
 function setOffset(value){
 
@@ -1206,6 +1229,21 @@ function setFlexLength(value){
  updateModel();
 }
 
+function setFlexFlexibility(value){
+
+ const n = Number(value);
+
+ flexFlexibility = Math.max(
+  0,
+  Math.min(100,Number.isFinite(n) ? n : 50)
+ );
+
+ flexFlexRange.value = flexFlexibility;
+ flexFlexNumber.value = flexFlexibility;
+
+ updateModel();
+}
+
 
 offsetRange.addEventListener(
  "input",e=>setOffset(e.target.value)
@@ -1229,6 +1267,14 @@ flexLengthRange.addEventListener(
 
 flexLengthNumber.addEventListener(
  "change",e=>setFlexLength(e.target.value)
+);
+
+flexFlexRange.addEventListener(
+ "input",e=>setFlexFlexibility(e.target.value)
+);
+
+flexFlexNumber.addEventListener(
+ "change",e=>setFlexFlexibility(e.target.value)
 );
 
 
@@ -1327,6 +1373,8 @@ window.getSheetState = ()=>({
 
  flexiblePlate:{
   developedLengthMM:flexLength,
+  flexibilityPercent:flexFlexibility,
+  bezierHandleRatio:0.25+(flexFlexibility/100)*0.40,
   widthMM:FLEX_WIDTH,
   thicknessMM:FLEX_THICKNESS,
   curveType:"continuous-water-drop",
