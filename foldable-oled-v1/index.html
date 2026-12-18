@@ -215,6 +215,7 @@ let linksVisible = false;
 let flexLength = 80;
 let flexLengthFeasible = true;
 let flexMinimumLength = 0;
+let flexFailureReason = "";
 
 // Independent water-drop shape flexibility.
 // 0 = tighter curve, 100 = softer/wider curve.
@@ -853,9 +854,9 @@ function flexWaterDropSamples(
             P3:P3.clone()
         };
 
-        // Shift the two inner handles by the same amount.
-        first.P2.add(shift);
-        second.P1.add(shift);
+        // The middle point already contains the barrier push.
+        // Its two inner handles inherit that same shift.
+        // Do not apply the push a second time.
 
         return {first,second};
     }
@@ -1147,16 +1148,28 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
     if (!sampled || !sampled.feasible) {
 
         flexLengthFeasible = false;
-        flexiblePlate.visible = false;
+        flexMinimumLength = sampled?.minimumLength ?? chord;
+        flexFailureReason = sampled?.reason ||
+            "No valid fixed-length collision-free curve.";
+
+        // Preserve the last successfully generated OLED mesh.
+        // Never destroy or hide a valid sheet just because
+        // the next solver attempt failed.
+        const hasPreviousGeometry =
+            !!flexiblePlate.geometry?.attributes?.position?.count;
+
+        flexiblePlate.visible = hasPreviousGeometry;
 
         return {
             feasible:false,
-            minimum:sampled?.minimumLength ?? chord,
+            minimum:flexMinimumLength,
+            reason:flexFailureReason,
             curveType:"water-drop"
         };
     }
 
     flexLengthFeasible = true;
+    flexFailureReason = "";
     flexiblePlate.visible = true;
 
     const positions = [];
@@ -1412,8 +1425,8 @@ function updateModel(){
   "<b style='color:#80d7a8'>CONTINUOUS WATER-DROP CURVE</b><br>" +
   (flexLengthFeasible
     ? "Curve length locked<br>"
-    : "<b style='color:#ff9b83'>Length too short — minimum chord: "
-      + flexMinimumLength.toFixed(2) + " mm</b><br>") +
+    : "<b style='color:#ff9b83'>Solver constraint: "
+      + flexFailureReason + "</b><br>") +
   "BX: "+BX.toFixed(2)+" mm · " +
   "DX: "+DX.toFixed(2)+" mm";
 }
