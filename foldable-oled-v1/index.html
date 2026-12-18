@@ -349,12 +349,13 @@ const movingPlate = makePlate(topMat);
 movingGroup.add(movingPlate);
 
 // ============================================================
-// VISIBLE CD TOP-SIDE BARRIER — VISUAL TEST ONLY
-// Fixed in world space at the original 0-degree top-surface level.
-// Does NOT modify or constrain flexible OLED geometry.
+// VISIBLE CD TOP-SIDE BARRIER — ROTATING WITH CD
+// Local to movingGroup.
+// Parallel to CD plate.
+// Extra length extends toward pivot X.
+// Vertical offset is relative to CD top surface.
 // ============================================================
 
-const cdTopBarrierBaseY = (GAP+T)/2 + T/2 + 0.35;
 let cdTopBarrierExtraLength = 0;
 let cdTopBarrierVerticalOffset = 0;
 
@@ -369,8 +370,7 @@ const cdTopBarrier = new THREE.Mesh(
  })
 );
 
-cdTopBarrier.position.set(0,cdTopBarrierBaseY,0);
-scene.add(cdTopBarrier);
+movingGroup.add(cdTopBarrier);
 
 const cdTopBarrierEdges = new THREE.LineSegments(
  new THREE.EdgesGeometry(new THREE.BoxGeometry(W,0.7,D)),
@@ -381,8 +381,7 @@ const cdTopBarrierEdges = new THREE.LineSegments(
  })
 );
 
-cdTopBarrierEdges.position.copy(cdTopBarrier.position);
-scene.add(cdTopBarrierEdges);
+movingGroup.add(cdTopBarrierEdges);
 
 function updateVisibleBarrier(){
 
@@ -392,13 +391,18 @@ function updateVisibleBarrier(){
  cdTopBarrier.scale.x = scaleX;
  cdTopBarrierEdges.scale.x = scaleX;
 
- // Original -X edge stays fixed.
- // Extra length extends only toward +X / pivot side.
- cdTopBarrier.position.x =
-  cdTopBarrierExtraLength / 2;
+ // Keep original -X edge fixed.
+ // Extend only toward +X / pivot side.
+ const localX =
+  movingPlate.position.x +
+  cdTopBarrierExtraLength/2;
 
- cdTopBarrier.position.y =
-  cdTopBarrierBaseY + cdTopBarrierVerticalOffset;
+ const localY =
+  movingPlate.position.y +
+  T/2 + 0.35 +
+  cdTopBarrierVerticalOffset;
+
+ cdTopBarrier.position.set(localX,localY,0);
 
  cdTopBarrierEdges.position.copy(
   cdTopBarrier.position
@@ -775,6 +779,8 @@ function flexWaterDropSamples(
 
     const direction = chordVector.clone().normalize();
 
+    // Clockwise normal: the curve takes space on the
+    // outside/fold side instead of passing through itself.
     const outward = new THREE.Vector3(
         direction.y,
         -direction.x,
@@ -791,6 +797,8 @@ function flexWaterDropSamples(
         const leftLength = P0.distanceTo(middle);
         const rightLength = middle.distanceTo(P3);
 
+        // Flexibility changes the curve profile while the
+        // solver preserves the requested developed length.
         const handleRatio =
             0.25 + (flexFlexibility/100)*0.40;
 
@@ -814,131 +822,35 @@ function flexWaterDropSamples(
         return {first,second};
     }
 
-    // Build the curve and apply a smooth barrier ceiling.
-    function buildConstrainedPath(curves,stepsPerCurve) {
-
-        const raw = [];
-        let rawLength = 0;
-        let previousRaw = null;
-
-        function collect(curve,steps) {
-
-            for (let i=0;i<=steps;i++) {
-
-                if (raw.length && i===0) continue;
-
-                const point = flexBezierPoint(
-                    curve.P0,curve.P1,curve.P2,curve.P3,i/steps
-                );
-
-                if (previousRaw) {
-                    rawLength += point.distanceTo(previousRaw);
-                }
-
-                raw.push({
-                    point:point.clone(),
-                    rawDistance:rawLength
-                });
-
-                previousRaw = point.clone();
-            }
-        }
-
-        collect(curves.first,stepsPerCurve);
-        collect(curves.second,stepsPerCurve);
-
-        const barrierLeft =
-            cdTopBarrier.position.x -
-            (W+cdTopBarrierExtraLength)/2;
-
-        const barrierRight =
-            cdTopBarrier.position.x +
-            (W+cdTopBarrierExtraLength)/2;
-
-        // OLED centreline limit accounts for half its thickness.
-        const barrierCentrelineLimit =
-            cdTopBarrier.position.y + 0.35 -
-            FLEX_THICKNESS/2 - 0.05;
-
-        // Smooth minimum: avoids a sharp kink at the ceiling.
-        const smoothMin = (a,b,softness) =>
-            0.5*(a+b-Math.sqrt(
-                (a-b)*(a-b)+softness*softness
-            ));
-
-        const projected = [];
-
-        for (let i=0;i<raw.length;i++) {
-
-            const item = raw[i];
-            const point = item.point.clone();
-
-            const progress = rawLength>0
-                ? item.rawDistance/rawLength
-                : 0;
-
-            // Last 14% blends into the CD attachment.
-            const attachmentT = Math.max(
-                0,Math.min(1,(progress-0.86)/0.14)
-            );
-
-            const attachmentBlend =
-                attachmentT*attachmentT*(3-2*attachmentT);
-
-            const allowedY =
-                barrierCentrelineLimit +
-                attachmentBlend*(P3.y-barrierCentrelineLimit);
-
-            if (
-                point.x>=barrierLeft &&
-                point.x<=barrierRight
-            ) {
-                point.y = smoothMin(
-                    point.y,allowedY,0.08
-                );
-            }
-
-            // Exact CD endpoint.
-            if (i===raw.length-1) {
-                point.copy(P3);
-            }
-
-            projected.push(point);
-        }
-
-        // Measure the actual constrained curve length.
-        let total = 0;
-        const lookup = [];
-
-        for (let i=0;i<projected.length;i++) {
-
-            if (i>0) {
-                total += projected[i].distanceTo(projected[i-1]);
-            }
-
-            lookup.push({
-                point:projected[i],
-                distance:total
-            });
-        }
-
-        return {lookup,total};
-    }
-
     function measure(curves) {
-        return buildConstrainedPath(curves,320).total;
+
+        return flexCurveLength(
+            curves.first.P0,
+            curves.first.P1,
+            curves.first.P2,
+            curves.first.P3,
+            500
+        ) + flexCurveLength(
+            curves.second.P0,
+            curves.second.P1,
+            curves.second.P2,
+            curves.second.P3,
+            500
+        );
     }
 
+    // Minimum curve length for the current endpoints.
     const minimumCurves = makeCurves(0);
     const minimumLength = measure(minimumCurves);
 
-    if (requestedLength < minimumLength-0.05) {
+    if (requestedLength < minimumLength - 0.05) {
         return {
             feasible:false,
             minimumLength
         };
     }
 
+    // Find the required water-drop depth.
     let low = 0;
     let high = Math.max(20,requestedLength*2);
 
@@ -949,81 +861,100 @@ function flexWaterDropSamples(
         high *= 2;
     }
 
-    if (
-        high>=10000 &&
-        measure(makeCurves(high))<requestedLength
-    ) {
+    if (high >= 10000 &&
+        measure(makeCurves(high)) < requestedLength) {
         return {
             feasible:false,
             minimumLength
         };
     }
 
-    // Solve height against the constrained developed length.
-    for (let i=0;i<48;i++) {
+    for (let i=0; i<48; i++) {
 
         const mid = (low+high)/2;
+        const length = measure(makeCurves(mid));
 
-        if (measure(makeCurves(mid))<requestedLength) {
-            low=mid;
+        if (length < requestedLength) {
+            low = mid;
         } else {
-            high=mid;
+            high = mid;
         }
     }
 
     const curves = makeCurves((low+high)/2);
-    const built = buildConstrainedPath(curves,900);
 
-    const lookup = built.lookup;
-    const total = built.total;
+    // Build one continuous arc-length lookup.
+    const lookup = [];
+    let total = 0;
+    let previous = null;
 
-    if (total<0.0001) {
-        return {feasible:false,minimumLength};
+    function addCurve(curve,steps) {
+
+        for (let i=0; i<=steps; i++) {
+
+            if (lookup.length && i===0) continue;
+
+            const t = i/steps;
+
+            const point = flexBezierPoint(
+                curve.P0,curve.P1,curve.P2,curve.P3,t
+            );
+
+            const tangent = flexBezierTangent(
+                curve.P0,curve.P1,curve.P2,curve.P3,t
+            );
+
+            if (previous) {
+                total += point.distanceTo(previous);
+            }
+
+            lookup.push({
+                point:point.clone(),
+                tangent:tangent.clone(),
+                distance:total
+            });
+
+            previous = point.clone();
+        }
     }
+
+    addCurve(curves.first,1000);
+    addCurve(curves.second,1000);
 
     const samples = [];
 
-    for (let i=0;i<=count;i++) {
+    for (let i=0; i<=count; i++) {
 
         const target = total*i/count;
 
-        let lo=0;
-        let hi=lookup.length-1;
+        let lo = 0;
+        let hi = lookup.length-1;
 
         while (hi-lo>1) {
 
-            const mid=Math.floor((lo+hi)/2);
+            const mid = Math.floor((lo+hi)/2);
 
-            if (lookup[mid].distance<target) {
-                lo=mid;
+            if (lookup[mid].distance < target) {
+                lo = mid;
             } else {
-                hi=mid;
+                hi = mid;
             }
         }
 
-        const a=lookup[lo];
-        const b=lookup[hi];
+        const a = lookup[lo];
+        const b = lookup[hi];
 
-        const span=b.distance-a.distance;
-        const ratio=span>0
+        const span = b.distance-a.distance;
+
+        const ratio = span>0
             ? (target-a.distance)/span
             : 0;
 
-        const point=a.point.clone().lerp(b.point,ratio);
+        const point = a.point.clone().lerp(b.point,ratio);
 
-        let tangent;
-
-        if (i===0) {
-            tangent=startTangent.clone().normalize();
-        } else if (i===count) {
-            tangent=endTangent.clone().normalize();
-        } else {
-            tangent=lookup[
-                Math.min(hi+1,lookup.length-1)
-            ].point.clone().sub(
-                lookup[Math.max(lo-1,0)].point
-            ).normalize();
-        }
+        const tangent = a.tangent.clone()
+            .lerp(b.tangent,ratio)
+            .normalize();
 
         samples.push({point,tangent});
     }
@@ -1033,8 +964,7 @@ function flexWaterDropSamples(
         samples,
         measuredLength:total,
         minimumLength,
-        waterDropDepth:(low+high)/2,
-        barrierConstrained:true
+        waterDropDepth:(low+high)/2
     };
 }
 
@@ -1242,6 +1172,10 @@ function updateModel(){
   halfSeparation,
   0
  );
+
+ // Update barrier in CD-local coordinates.
+ updateVisibleBarrier();
+
 
  // Points in local coordinates.
  const B = new THREE.Vector3(
