@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLUCKY PRIME — 3D OLED XPBD Lab</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101c;color:#e8f2ff;font:14px Arial,sans-serif}
+#app{height:100dvh;display:flex;flex-direction:column}header{height:48px;flex-shrink:0;padding:0 15px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #23354b;gap:10px}header b{font-size:12px;letter-spacing:.12em}header span{font-size:11px;color:#8da8c8}
+main{flex:1;min-height:0;display:flex;flex-direction:column}.stage{flex:1;min-height:220px;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{padding:12px 15px;background:#0c1726;border-top:1px solid #23354b;display:grid;grid-template-columns:1fr 1fr;gap:11px}.control label{display:flex;justify-content:space-between;font-size:11px;color:#a8bfd9;margin-bottom:6px}output{color:#fff}input{width:100%;accent-color:#56b5ff}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button{border:1px solid #315579;background:#173454;color:#eaf4ff;border-radius:8px;padding:9px 12px}.status{font-size:11px;line-height:1.5;color:#9ab1cd;grid-column:1/-1}.status strong{color:#8fe0ba}
+@media(min-width:760px){main{flex-direction:row}.stage{min-height:0}.panel{width:280px;display:flex;flex-direction:column;border-top:0;border-left:1px solid #23354b}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body><div id="app">
+<header><b>BLUCKY PRIME / 3D OLED PHYSICS LAB</b><span>XPBD · FLEXIBLE 3D SHEET</span></header>
+<main><section class="stage" id="stage"></section><section class="panel">
+<div class="control"><label>CD PLATE ANGLE <output id="angleOut">35°</output></label><input id="angle" type="range" min="0" max="135" value="35"></div>
+<div class="control"><label>BENDING STIFFNESS <output id="bendOut">0.88</output></label><input id="bend" type="range" min="0.3" max="0.99" step="0.01" value="0.88"></div>
+<div class="control"><label>SIMULATION SPEED <output id="speedOut">1.0×</output></label><input id="speed" type="range" min="0.25" max="2" step="0.05" value="1"></div>
+<div class="actions"><button id="pause">Pause</button><button id="reset">Reset</button><button id="home">View reset</button></div>
+<div class="status" id="status">Starting 3D XPBD simulation…</div>
+<div class="status">Blue = continuous OLED sheet · Red = rigid rotating barrier. Drag to orbit; pinch/scroll to zoom.</div>
+</section></main></div>
+<script type="module">
+import * as THREE from 'three';
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x081321);
+const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(.1,3.3,7.8);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xbad8ff,0x172338,2));
+const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-3,6,5);scene.add(key);
+const rim=new THREE.DirectionalLight(0x398dff,1.1);rim.position.set(3,2,-5);scene.add(rim);
+const grid=new THREE.GridHelper(12,24,0x29415d,0x17283c);grid.position.y=-1.35;scene.add(grid);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshStandardMaterial({color:0x0b1726,roughness:.92,metalness:.1}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.37;scene.add(floor);
+const pivot=new THREE.Vector3(.55,0,0),barrierLength=2.15,barrierThickness=.12,barrierWidth=1.55;
+const barrierGroup=new THREE.Group();barrierGroup.position.copy(pivot);scene.add(barrierGroup);
+const barrier=new THREE.Mesh(new THREE.BoxGeometry(barrierLength,barrierThickness,barrierWidth),new THREE.MeshStandardMaterial({color:0xff315d,transparent:true,opacity:.30,roughness:.32,metalness:.25,side:THREE.DoubleSide}));
+barrier.position.x=barrierLength/2-.18;barrierGroup.add(barrier);
+const edges=new THREE.LineSegments(new THREE.EdgesGeometry(barrier.geometry),new THREE.LineBasicMaterial({color:0xff5577}));edges.position.copy(barrier.position);barrierGroup.add(edges);
+const hinge=new THREE.Mesh(new THREE.SphereGeometry(.09,20,12),new THREE.MeshStandardMaterial({color:0xe5edf7,metalness:.8,roughness:.22}));hinge.position.copy(pivot);scene.add(hinge);
+const anchorMat=new THREE.MeshStandardMaterial({color:0xeaf4ff,metalness:.65,roughness:.25}),anchorGeo=new THREE.SphereGeometry(.055,16,12);
+const leftAnchor=new THREE.Mesh(anchorGeo,anchorMat),rightAnchor=new THREE.Mesh(anchorGeo,anchorMat);scene.add(leftAnchor,rightAnchor);
+const NX=49,NZ=9,COUNT=NX*NZ,ITER=12,THICK=.035,idx=(i,j)=>i*NZ+j;
+let pos=[],prev=[],restX=0,restZ=0,paused=false,last=0;
+const geometry=new THREE.BufferGeometry(),positions=new Float32Array(COUNT*3),uvs=[];
+for(let i=0;i<NX;i++)for(let j=0;j<NZ;j++)uvs.push(i/(NX-1),j/(NZ-1));
+geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+const indices=[];for(let i=0;i<NX-1;i++)for(let j=0;j<NZ-1;j++){const a=idx(i,j),b=idx(i+1,j),c=idx(i+1,j+1),d=idx(i,j+1);indices.push(a,b,d,b,c,d)}geometry.setIndex(indices);
+const oled=new THREE.Mesh(geometry,new THREE.MeshPhysicalMaterial({color:0x168cff,metalness:.38,roughness:.24,clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide}));scene.add(oled);
+const wire=new THREE.LineSegments(new THREE.WireframeGeometry(geometry),new THREE.LineBasicMaterial({color:0x9edcff,transparent:true,opacity:.13}));scene.add(wire);
+function rightPoint(){const a=barrierGroup.rotation.z;return new THREE.Vector3(pivot.x+Math.cos(a)*(barrierLength-.06),pivot.y+Math.sin(a)*(barrierLength-.06),0)}
+function anchorLeft(){return new THREE.Vector3(-2.35,-.05,0)}
+function setup(){const A=anchorLeft(),B=rightPoint();restX=A.distanceTo(B)/(NX-1);restZ=barrierWidth/(NZ-1);pos=[];prev=[];
+for(let i=0;i<NX;i++)for(let j=0;j<NZ;j++){const u=i/(NX-1),v=(j/(NZ-1)-.5)*barrierWidth;const q=new THREE.Vector3(THREE.MathUtils.lerp(A.x,B.x,u),THREE.MathUtils.lerp(A.y,B.y,u)-.16*Math.sin(Math.PI*u),v);pos.push(q);prev.push(q.clone())}
+leftAnchor.position.copy(A);rightAnchor.position.copy(B);syncGeometry()}
+function solveDistance(a,b,rest,compliance,dt,L,key){const pa=pos[a],pb=pos[b],delta=new THREE.Vector3().subVectors(pb,pa),d=delta.length()||1e-9,C=d-rest,wa=(a<NZ||a>=COUNT-NZ)?0:1,wb=(b<NZ||b>=COUNT-NZ)?0:1,alpha=compliance/(dt*dt),old=L[key]||0,dl=(-C-alpha*old)/(wa+wb+alpha);L[key]=old+dl;delta.multiplyScalar(1/d);if(wa)pa.addScaledVector(delta,-wa*dl);if(wb)pb.addScaledVector(delta,wb*dl)}
+const invBarrier=new THREE.Matrix4(),localV=new THREE.Vector3(),worldV=new THREE.Vector3();
+function collide(q){barrierGroup.updateMatrixWorld(true);invBarrier.copy(barrierGroup.matrixWorld).invert();localV.copy(q).applyMatrix4(invBarrier);const halfX=barrierLength/2-.18,halfY=barrierThickness/2+THICK/2,halfZ=barrierWidth/2;if(Math.abs(localV.x)<=halfX&&Math.abs(localV.z)<=halfZ&&localV.y>-halfY){localV.y=-halfY-.002;worldV.copy(localV).applyMatrix4(barrierGroup.matrixWorld);q.copy(worldV)}}
+function simulate(dt){const L={},stiff=+document.getElementById('bend').value,compliance=(1-stiff)*(1-stiff)*.000018;
+for(let i=0;i<NX;i++)for(let j=0;j<NZ;j++){const k=idx(i,j);if(i===0||i===NX-1)continue;const q=pos[k],o=prev[k],vel=q.clone().sub(o).multiplyScalar(.992);o.copy(q);q.add(vel);q.y-=.0018}
+barrierGroup.updateMatrixWorld(true);
+for(let it=0;it<ITER;it++){for(let i=0;i<NX;i++)for(let j=0;j<NZ;j++){const a=idx(i,j);if(i<NX-1)solveDistance(a,idx(i+1,j),restX,1e-8,dt,L,'x'+a);if(j<NZ-1)solveDistance(a,idx(i,j+1),restZ,1e-8,dt,L,'z'+a);if(i<NX-1&&j<NZ-1)solveDistance(a,idx(i+1,j+1),Math.hypot(restX,restZ),1e-7,dt,L,'s'+a);if(i<NX-2)solveDistance(a,idx(i+2,j),2*restX,compliance,dt,L,'bx'+a);if(j<NZ-2)solveDistance(a,idx(i,j+2),2*restZ,compliance,dt,L,'bz'+a)}
+for(let i=1;i<NX-1;i++)for(let j=0;j<NZ;j++)collide(pos[idx(i,j)]);
+const A=anchorLeft(),B=rightPoint();for(let j=0;j<NZ;j++){const z=THREE.MathUtils.lerp(-barrierWidth/2,barrierWidth/2,j/(NZ-1)),a=pos[idx(0,j)],b=pos[idx(NX-1,j)];a.set(A.x,A.y,z);b.set(B.x,B.y,z)}}
+leftAnchor.position.copy(anchorLeft());rightAnchor.position.copy(rightPoint())}
+function syncGeometry(){for(let k=0;k<COUNT;k++){positions[k*3]=pos[k].x;positions[k*3+1]=pos[k].y;positions[k*3+2]=pos[k].z}geometry.attributes.position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();const old=wire.geometry;wire.geometry=new THREE.WireframeGeometry(geometry);old.dispose()}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}
+let dragging=false,lastX=0,lastY=0,az=0,el=.35,dist=8;
+function cameraUpdate(){camera.position.set(dist*Math.sin(az)*Math.cos(el),dist*Math.sin(el)+1.2,dist*Math.cos(az)*Math.cos(el));camera.lookAt(0,-.1,0)}
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;az-=(e.clientX-lastX)*.006;el=Math.max(-.15,Math.min(1.15,el+(e.clientY-lastY)*.005));lastX=e.clientX;lastY=e.clientY;cameraUpdate()});
+renderer.domElement.addEventListener('pointerup',()=>dragging=false);
+renderer.domElement.addEventListener('wheel',e=>{dist=Math.max(4,Math.min(13,dist+e.deltaY*.006));cameraUpdate()},{passive:true});
+const angle=document.getElementById('angle'),angleOut=document.getElementById('angleOut');
+angle.addEventListener('input',()=>{angleOut.textContent=angle.value+'°';barrierGroup.rotation.z=-THREE.MathUtils.degToRad(+angle.value);barrierGroup.updateMatrixWorld(true);const B=rightPoint();for(let j=0;j<NZ;j++){const k=idx(NX-1,j);pos[k].set(B.x,B.y,THREE.MathUtils.lerp(-barrierWidth/2,barrierWidth/2,j/(NZ-1)));prev[k].copy(pos[k])}});
+document.getElementById('bend').addEventListener('input',e=>document.getElementById('bendOut').textContent=(+e.target.value).toFixed(2));
+document.getElementById('speed').addEventListener('input',e=>document.getElementById('speedOut').textContent=(+e.target.value).toFixed(1)+'×');
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+document.getElementById('reset').onclick=setup;document.getElementById('home').onclick=()=>{az=0;el=.35;dist=8;cameraUpdate()};
+function frame(t){if(!last)last=t;const elapsed=Math.min((t-last)/1000,.04);last=t;if(!paused){const steps=Math.max(1,Math.ceil(elapsed*60*(+document.getElementById('speed').value)));for(let i=0;i<steps;i++)simulate(1/60)}syncGeometry();renderer.render(scene,camera);document.getElementById('status').innerHTML='<strong>3D XPBD active</strong> · '+NX+' × '+NZ+' sheet particles · rigid barrier contact · fixed endpoints';requestAnimationFrame(frame)}
+barrierGroup.rotation.z=-THREE.MathUtils.degToRad(+angle.value);setup();cameraUpdate();resize();window.addEventListener('resize',resize);requestAnimationFrame(frame);
+</script></body></html>
