@@ -955,9 +955,11 @@ const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     map: displayTexture,
     side: THREE.DoubleSide,
     toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1
+
+    // The display is a visual overlay.
+    // Never let AB/CD plate depth hide the display.
+    depthTest: false,
+    depthWrite: false
 });
 
 
@@ -1060,7 +1062,8 @@ const continuousDisplayMesh = new THREE.Mesh(
 
 continuousDisplayMesh.name = "BP_CONTINUOUS_DISPLAY_SURFACE_V2";
 continuousDisplayMesh.frustumCulled = false;
-continuousDisplayMesh.renderOrder = 4;
+// Render the display after the physical model.
+continuousDisplayMesh.renderOrder = 1000;
 continuousDisplayMesh.visible = false;
 
 scene.add(continuousDisplayMesh);
@@ -2544,14 +2547,15 @@ window.getSheetState = ()=>({
    enabled:true,
    sameGeometry:true,
    materialSide:"DoubleSide",
-   rendering:"single mesh; shader face selection via gl_FrontFacing",
-   texture:"sharp displayTexture on front; blurred CanvasTexture sampled only on reverse face",
-   blurCanvasWidth:320,
-   blurCanvasHeight:180,
-   blurRadius:13,
-   effectiveFullResolutionBlurApproxMM:52,
-   updateEveryFrames:3,
-   frontImageRemainsSharp:true
+   rendering:"single continuous mesh; shader face selection via gl_FrontFacing",
+   texture:"same displayTexture on both sides; backside blur sampled directly in shader",
+   blurMethod:"9-tap weighted shader blur",
+   blurCanvasTexture:false,
+   frontImageRemainsSharp:true,
+   depthTest:false,
+   depthWrite:false,
+   renderOrder:1000,
+   plateOcclusionDisabled:true
   },
   pauseStopsAnimationOnly:true
  },
