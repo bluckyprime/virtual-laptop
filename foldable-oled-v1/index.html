@@ -110,7 +110,7 @@ button.active{background:#24558b;border-color:#6caeff}
  </div>
 
  <div class="row">
-  <button id="showLink" style="display:none">Show hidden links</button>
+  <button id="showLink">Show hidden links</button>
   <button id="reset">Reset camera</button>
   <button id="close">Close 0°</button>
   <button id="open">Open 135°</button>
@@ -428,6 +428,235 @@ scene.add(labels.X);
 movingGroup.add(labels.C);
 movingGroup.add(labels.D);
 
+
+
+// ============================================================
+// CONTINUOUS FLEXIBLE PLATE — FULL WIDTH
+// ============================================================
+
+const FLEX_SEGMENTS = 100;
+const FLEX_WIDTH_SEGMENTS = 24;
+
+// Same thickness and full width as rigid plates.
+const FLEX_THICKNESS = T;
+const FLEX_WIDTH = D;
+
+const flexibleMaterial = new THREE.MeshStandardMaterial({
+    color: 0x5595bd,
+    metalness: 0.38,
+    roughness: 0.31,
+    side: THREE.DoubleSide
+});
+
+const flexibleGeometry = new THREE.BufferGeometry();
+
+const flexiblePlate = new THREE.Mesh(
+    flexibleGeometry,
+    flexibleMaterial
+);
+
+flexiblePlate.frustumCulled = false;
+scene.add(flexiblePlate);
+
+
+// ------------------------------------------------------------
+// Build a continuous smooth flexible surface.
+//
+// The curve starts tangent to the fixed plate.
+// It ends tangent to the moving plate.
+// No V-shaped vertices or sharp hinge sections.
+// ------------------------------------------------------------
+
+function updateFlexiblePlate(B, Dworld, currentAngle) {
+
+    const segments = FLEX_SEGMENTS;
+    const widthSegments = FLEX_WIDTH_SEGMENTS;
+
+    const handle =
+        16 + (currentAngle / 135) * 44;
+
+    // Fixed plate tangent: outward along +X.
+    const startTangent = new THREE.Vector3(1, 0, 0);
+
+    // Moving plate inward direction, transformed by
+    // the EXISTING movingGroup rotation.
+    const endTangent = new THREE.Vector3(-1, 0, 0)
+        .applyEuler(movingGroup.rotation)
+        .normalize();
+
+    const P0 = B.clone();
+
+    const P1 = B.clone().add(
+        startTangent.clone().multiplyScalar(handle)
+    );
+
+    const P3 = Dworld.clone();
+
+    const P2 = Dworld.clone().sub(
+        endTangent.clone().multiplyScalar(handle)
+    );
+
+    const positions = [];
+
+    const indices = [];
+
+    const layerCount = 2;
+    const rowSize = widthSegments + 1;
+
+    function vertexIndex(layer, i, j) {
+        return layer * (segments + 1) * rowSize
+            + i * rowSize
+            + j;
+    }
+
+    // --------------------------------------------------------
+    // Generate both faces of the flexible plate.
+    // --------------------------------------------------------
+
+    for (let layer = 0; layer < layerCount; layer++) {
+
+        const thicknessOffset =
+            layer === 0
+                ? FLEX_THICKNESS / 2
+                : -FLEX_THICKNESS / 2;
+
+        for (let i = 0; i <= segments; i++) {
+
+            const t = i / segments;
+            const u = 1 - t;
+
+            // Cubic Bezier centreline.
+            const point = new THREE.Vector3()
+                .addScaledVector(P0, u*u*u)
+                .addScaledVector(P1, 3*u*u*t)
+                .addScaledVector(P2, 3*u*t*t)
+                .addScaledVector(P3, t*t*t);
+
+            // Continuous first derivative.
+            const tangent = new THREE.Vector3()
+                .subVectors(P1, P0)
+                .multiplyScalar(3*u*u)
+                .add(
+                    new THREE.Vector3()
+                    .subVectors(P2, P1)
+                    .multiplyScalar(6*u*t)
+                )
+                .add(
+                    new THREE.Vector3()
+                    .subVectors(P3, P2)
+                    .multiplyScalar(3*t*t)
+                )
+                .normalize();
+
+            // Normal in the bending plane.
+            const normal = new THREE.Vector3(
+                -tangent.y,
+                tangent.x,
+                0
+            ).normalize();
+
+            for (let j = 0; j <= widthSegments; j++) {
+
+                const z =
+                    -FLEX_WIDTH / 2
+                    + (j / widthSegments) * FLEX_WIDTH;
+
+                const vertex = point.clone()
+                    .addScaledVector(normal, thicknessOffset);
+
+                vertex.z = z;
+
+                positions.push(
+                    vertex.x,
+                    vertex.y,
+                    vertex.z
+                );
+            }
+        }
+    }
+
+    // --------------------------------------------------------
+    // Top and bottom surfaces.
+    // --------------------------------------------------------
+
+    for (let i = 0; i < segments; i++) {
+
+        for (let j = 0; j < widthSegments; j++) {
+
+            const a = vertexIndex(0, i, j);
+            const b = vertexIndex(0, i + 1, j);
+            const c = vertexIndex(0, i, j + 1);
+            const d = vertexIndex(0, i + 1, j + 1);
+
+            // First face.
+            indices.push(a, b, c, b, d, c);
+
+            const A = vertexIndex(1, i, j);
+            const Bv = vertexIndex(1, i + 1, j);
+            const C = vertexIndex(1, i, j + 1);
+            const Dv = vertexIndex(1, i + 1, j + 1);
+
+            // Opposite face.
+            indices.push(A, C, Bv, Bv, C, Dv);
+        }
+    }
+
+    // --------------------------------------------------------
+    // Side walls across the two width edges.
+    // --------------------------------------------------------
+
+    for (let i = 0; i < segments; i++) {
+
+        for (const j of [0, widthSegments]) {
+
+            const a = vertexIndex(0, i, j);
+            const b = vertexIndex(0, i + 1, j);
+            const c = vertexIndex(1, i, j);
+            const d = vertexIndex(1, i + 1, j);
+
+            indices.push(a, c, b, b, c, d);
+        }
+    }
+
+    // --------------------------------------------------------
+    // End walls.
+    // --------------------------------------------------------
+
+    for (const i of [0, segments]) {
+
+        for (let j = 0; j < widthSegments; j++) {
+
+            const a = vertexIndex(0, i, j);
+            const b = vertexIndex(0, i, j + 1);
+            const c = vertexIndex(1, i, j);
+            const d = vertexIndex(1, i, j + 1);
+
+            indices.push(a, b, c, b, d, c);
+        }
+    }
+
+    // Replace geometry only when controls change.
+    flexibleGeometry.dispose();
+
+    const nextGeometry = new THREE.BufferGeometry();
+
+    nextGeometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3)
+    );
+
+    nextGeometry.setIndex(indices);
+    nextGeometry.computeVertexNormals();
+
+    flexiblePlate.geometry = nextGeometry;
+}
+
+
+// ============================================================
+// END CONTINUOUS FLEXIBLE PLATE
+// ============================================================
+
+
 // ============================================================
 // MODEL UPDATE
 // ============================================================
@@ -474,6 +703,10 @@ function updateModel(){
   .applyEuler(movingGroup.rotation)
   .add(movingGroup.position);
 
+ // Update flexible plate without changing either rigid plate
+ // position, pivot axis or rotation calculation.
+ updateFlexiblePlate(B, Dworld, angle);
+
  // X is fixed in world space.
  const X = new THREE.Vector3(pivotX,0,0);
 
@@ -488,8 +721,8 @@ function updateModel(){
   Dlocal
  );
 
- baseLink.visible = false;
- movingLink.visible = false;
+ baseLink.visible = linksVisible;
+ movingLink.visible = linksVisible;
 
  // Axis and markers.
  axis.position.copy(X);
