@@ -112,6 +112,40 @@ button.active{background:#24558b;border-color:#6caeff}
 <div id="controls">
 
  <div class="row" id="displayVideoControls" style="padding:2px 0 6px"><button id="videoPlayPause" type="button" class="active">Pause video</button><span id="videoState">DISPLAY TEST VIDEO · PLAYING</span></div>
+
+  <details class="toolGroup" open id="groupBacksideBlur">
+   <summary>BACKSIDE BLUR — INDEPENDENT AXIS CONTROL</summary>
+   <div class="toolGroupBody">
+
+    <div class="row">
+     <div class="control">
+      <label>Length Blur — U axis / OLED developed length (px)</label>
+      <input id="bpBlurLengthRange" type="range"
+       min="0" max="360" step="5" value="280">
+     </div>
+     <input id="bpBlurLengthNumber" type="number"
+      min="0" max="360" step="5" value="280">
+    </div>
+
+    <div class="row">
+     <div class="control">
+      <label>Width Blur — V axis / shared OLED width (px)</label>
+      <input id="bpBlurWidthRange" type="range"
+       min="0" max="360" step="5" value="140">
+     </div>
+     <input id="bpBlurWidthNumber" type="number"
+      min="0" max="360" step="5" value="140">
+    </div>
+
+    <div class="small">
+     U controls blur along the developed OLED length.
+     V controls blur across the shared OLED width.
+     Both values are saved in STARTUP DEFAULTS.
+    </div>
+
+   </div>
+  </details>
+
   <details class="toolGroup" open id="groupGeometry">
   <summary>GEOMETRY — PLATE WIDTH & THICKNESS</summary>
   <div class="toolGroupBody">
@@ -951,6 +985,98 @@ scene.add(flexiblePlate);
 // One continuous display mesh.
 // Front face: original sharp display texture.
 // Reverse face: strongly blurred display texture.
+
+// ============================================================
+// BP_BACKSIDE_BLUR_AXIS_CONTROLS
+// ============================================================
+
+let bpBlurLengthPx = 280;
+let bpBlurWidthPx = 140;
+let bpBlurShaderUniforms = null;
+
+function bpBlurClamp(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(360, n));
+}
+
+function bpBlurUpdateUniforms() {
+    if (!bpBlurShaderUniforms) return;
+
+    if (bpBlurShaderUniforms.bpBlurLengthPx) {
+        bpBlurShaderUniforms.bpBlurLengthPx.value =
+            bpBlurLengthPx;
+    }
+
+    if (bpBlurShaderUniforms.bpBlurWidthPx) {
+        bpBlurShaderUniforms.bpBlurWidthPx.value =
+            bpBlurWidthPx;
+    }
+}
+
+function bpBlurSyncControls() {
+    const ids = [
+        ["bpBlurLengthRange", bpBlurLengthPx],
+        ["bpBlurLengthNumber", bpBlurLengthPx],
+        ["bpBlurWidthRange", bpBlurWidthPx],
+        ["bpBlurWidthNumber", bpBlurWidthPx]
+    ];
+
+    for (const [id, value] of ids) {
+        const el = document.getElementById(id);
+        if (el) el.value = String(value);
+    }
+
+    bpBlurUpdateUniforms();
+}
+
+function bpBlurSetLength(value) {
+    bpBlurLengthPx = bpBlurClamp(value);
+    bpBlurSyncControls();
+}
+
+function bpBlurSetWidth(value) {
+    bpBlurWidthPx = bpBlurClamp(value);
+    bpBlurSyncControls();
+}
+
+function bpBlurConnectControls() {
+    const lengthRange =
+        document.getElementById("bpBlurLengthRange");
+    const lengthNumber =
+        document.getElementById("bpBlurLengthNumber");
+
+    const widthRange =
+        document.getElementById("bpBlurWidthRange");
+    const widthNumber =
+        document.getElementById("bpBlurWidthNumber");
+
+    if (!lengthRange || !lengthNumber ||
+        !widthRange || !widthNumber) {
+        throw new Error("Backside blur controls are missing.");
+    }
+
+    // Length axis — both controls update each other.
+    lengthRange.addEventListener("input", function() {
+        bpBlurSetLength(lengthRange.value);
+    });
+
+    lengthNumber.addEventListener("input", function() {
+        bpBlurSetLength(lengthNumber.value);
+    });
+
+    // Width axis — both controls update each other.
+    widthRange.addEventListener("input", function() {
+        bpBlurSetWidth(widthRange.value);
+    });
+
+    widthNumber.addEventListener("input", function() {
+        bpBlurSetWidth(widthNumber.value);
+    });
+
+    bpBlurSyncControls();
+}
+
 const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     map: displayTexture,
     side: THREE.DoubleSide,
@@ -973,12 +1099,41 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
         );
     }
 
+
+    // Independent blur distances, measured in display pixels.
+    shader.uniforms.bpBlurLengthPx = {
+        value: bpBlurLengthPx
+    };
+
+    shader.uniforms.bpBlurWidthPx = {
+        value: bpBlurWidthPx
+    };
+
+    const commonChunk = "#include <common>";
+
+    if (!shader.fragmentShader.includes(commonChunk)) {
+        throw new Error(
+            "BP blur: shader common chunk missing."
+        );
+    }
+
+    shader.fragmentShader =
+        shader.fragmentShader.replace(
+            commonChunk,
+            commonChunk + `
+                uniform float bpBlurLengthPx;
+                uniform float bpBlurWidthPx;
+            `
+        );
+
+    bpBlurShaderUniforms = shader.uniforms;
+
     const blurChunk = `
         #ifdef USE_MAP
 
             vec2 bpBlurStep = vec2(
-                140.0 / 1280.0,
-                140.0 / 720.0
+                bpBlurLengthPx / 1280.0,
+                bpBlurWidthPx / 720.0
             );
 
             vec4 bpSharpSample =
@@ -1037,7 +1192,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
 };
 
 continuousDisplayMaterial.customProgramCacheKey = function() {
-    return "BP_SINGLE_TEXTURE_BACKSIDE_BLUR_V3_STRONG";
+    return "BP_SINGLE_TEXTURE_BACKSIDE_BLUR_V4_AXIS_CONTROLS";
 };
 
 
@@ -2424,6 +2579,12 @@ async function loadStartupDefaults(){
    if(Number.isFinite(c.barrierVerticalPositionMM))
     cdTopBarrierVerticalOffset = Math.max(-100,Math.min(100,c.barrierVerticalPositionMM));
 
+   if(Number.isFinite(c.backsideBlurLengthPixels))
+    bpBlurLengthPx = bpBlurClamp(c.backsideBlurLengthPixels);
+
+   if(Number.isFinite(c.backsideBlurWidthPixels))
+    bpBlurWidthPx = bpBlurClamp(c.backsideBlurWidthPixels);
+
    linksVisible = !!c.hiddenLinksVisible;
 
   barrierVisible = (
@@ -2472,6 +2633,7 @@ async function loadStartupDefaults(){
 // ============================================================
 
 await loadStartupDefaults();
+bpBlurConnectControls();
 updateRigidScreenUVs();
 updateModel();
 
@@ -2792,6 +2954,16 @@ function bpSSCreateReport(id, imageInfo) {
 
         sheet: state,
 
+        blurSettings: {
+            enabled: true,
+            lengthAxis: "U — developed OLED length",
+            widthAxis: "V — shared OLED width",
+            lengthSpreadPixels: bpBlurLengthPx,
+            widthSpreadPixels: bpBlurWidthPx,
+            kernel: "25-tap Gaussian-style 5x5",
+            sourceTexture: "Original shared displayTexture"
+        },
+
         errors: {
             count: bpSSErrors.length,
             items: bpSSErrors.slice()
@@ -2880,7 +3052,9 @@ async function bpSSSaveCurrentDefaults(){
     barrierExtraLengthTowardPivotX_MM:cdTopBarrierExtraLength,
     barrierVerticalPositionMM:cdTopBarrierVerticalOffset,
     hiddenLinksVisible:linksVisible,
-    barrierVisible:barrierVisible
+    barrierVisible:barrierVisible,
+    backsideBlurLengthPixels:bpBlurLengthPx,
+    backsideBlurWidthPixels:bpBlurWidthPx
    },
 
    view:{
