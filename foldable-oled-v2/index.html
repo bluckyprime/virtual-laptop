@@ -1007,25 +1007,55 @@ scene.add(flexiblePlate);
 // The physical OLED mesh and collision solver remain separate.
 // ============================================================
 
+// One continuous display mesh.
+// Front face: original sharp display texture.
+// Reverse face: strongly blurred display texture.
 const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     map: displayTexture,
-    side: THREE.BackSide,
+    side: THREE.DoubleSide,
     toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1
 });
 
+continuousDisplayMaterial.onBeforeCompile = function(shader) {
 
-// Back face: same geometry, separate strongly blurred texture.
-const continuousDisplayBackMaterial = new THREE.MeshBasicMaterial({
-    map: backsideBlurTexture,
-    side: THREE.FrontSide,
-    toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1
-});
+    shader.uniforms.bpBacksideBlurMap = {
+        value: backsideBlurTexture
+    };
+
+    const mapChunk = "#include <map_fragment>";
+
+    if (!shader.fragmentShader.includes(mapChunk)) {
+        throw new Error(
+            "BP backside blur: Three.js map_fragment chunk missing."
+        );
+    }
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+        "void main() {",
+        "uniform sampler2D bpBacksideBlurMap;\nvoid main() {"
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+        mapChunk,
+        `
+        #ifdef USE_MAP
+            vec4 sampledDiffuseColor = gl_FrontFacing
+                ? texture2D(bpBacksideBlurMap, vMapUv)
+                : texture2D(map, vMapUv);
+
+            sampledDiffuseColor *= diffuseColor;
+            diffuseColor = sampledDiffuseColor;
+        #endif
+        `
+    );
+};
+
+continuousDisplayMaterial.customProgramCacheKey = function() {
+    return "BP_SINGLE_MESH_BACKSIDE_BLUR_V1";
+};
 
 let continuousDisplayGeometry = new THREE.BufferGeometry();
 
@@ -1034,27 +1064,12 @@ const continuousDisplayMesh = new THREE.Mesh(
     continuousDisplayMaterial
 );
 
-continuousDisplayMesh.name = "BP_CONTINUOUS_DISPLAY_SURFACE_V1";
+continuousDisplayMesh.name = "BP_CONTINUOUS_DISPLAY_SURFACE_V2";
 continuousDisplayMesh.frustumCulled = false;
 continuousDisplayMesh.renderOrder = 4;
 continuousDisplayMesh.visible = false;
 
 scene.add(continuousDisplayMesh);
-
-
-// One shared geometry, separate backside material.
-// BackSide is rendered only when viewing the reverse face.
-const continuousDisplayBackMesh = new THREE.Mesh(
-    continuousDisplayGeometry,
-    continuousDisplayBackMaterial
-);
-
-continuousDisplayBackMesh.name = "BP_CONTINUOUS_DISPLAY_BACKSIDE_BLUR";
-continuousDisplayBackMesh.frustumCulled = false;
-continuousDisplayBackMesh.renderOrder = 4;
-continuousDisplayBackMesh.visible = false;
-
-scene.add(continuousDisplayBackMesh);
 
 
 // Rebuild one continuous display mesh from the exact
@@ -1252,10 +1267,7 @@ function updateContinuousDisplaySurface(samples) {
     const oldGeometry = continuousDisplayMesh.geometry;
 
     continuousDisplayMesh.geometry = nextGeometry;
-    continuousDisplayBackMesh.geometry = nextGeometry;
-
     continuousDisplayMesh.visible = true;
-    continuousDisplayBackMesh.visible = true;
 
     if (oldGeometry) {
         oldGeometry.dispose();
@@ -2536,14 +2548,15 @@ window.getSheetState = ()=>({
   backside:{
    enabled:true,
    sameGeometry:true,
-   materialSide:"BackSide",
-   texture:"separate blurred CanvasTexture",
+   materialSide:"DoubleSide",
+   rendering:"single mesh; shader face selection via gl_FrontFacing",
+   texture:"sharp displayTexture on front; blurred CanvasTexture sampled only on reverse face",
    blurCanvasWidth:320,
    blurCanvasHeight:180,
    blurRadius:13,
    effectiveFullResolutionBlurApproxMM:52,
    updateEveryFrames:3,
-   frontImageRemainsSharp:true
+   frontImageRemainsSharp:true:true
   },
   pauseStopsAnimationOnly:true
  },
