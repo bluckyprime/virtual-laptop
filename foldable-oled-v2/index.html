@@ -445,103 +445,137 @@ let displayVideoPlaying=true;
 let displayVideoTime=0;
 let displayLastFrameTime=performance.now();
 
+
 function drawDisplayVideo(t){
  const c=displayContext;
  const w=displayCanvas.width;
  const h=displayCanvas.height;
 
+ // Bright warm-white background
  const bg=c.createLinearGradient(0,0,w,h);
- bg.addColorStop(0,"#020713");
- bg.addColorStop(.48,"#071a32");
- bg.addColorStop(1,"#030814");
+ bg.addColorStop(0,"#ffffff");
+ bg.addColorStop(.48,"#fffbea");
+ bg.addColorStop(1,"#effff1");
 
  c.fillStyle=bg;
  c.fillRect(0,0,w,h);
 
- // Technical grid
- c.strokeStyle="rgba(70,155,230,.15)";
- c.lineWidth=1;
-
- for(let x=0;x<=w;x+=40){
-  c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();
- }
- for(let y=0;y<=h;y+=40){
-  c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();
- }
-
- // Moving blue light ribbons
- for(let i=0;i<7;i++){
-  const x=(i*230+t*155)%(w+500)-250;
-  const g=c.createLinearGradient(x-150,0,x+150,0);
-
-  g.addColorStop(0,"rgba(0,120,255,0)");
-  g.addColorStop(.5,"rgba(36,190,255,.48)");
-  g.addColorStop(1,"rgba(0,120,255,0)");
-
+ // Large soft colorful light fields
+ function glow(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);
+  g.addColorStop(1,"rgba(255,255,255,0)");
   c.fillStyle=g;
-  c.save();
-  c.translate(x,h/2);
-  c.rotate(-.23);
-  c.fillRect(-150,-h,300,h*2);
-  c.restore();
+  c.fillRect(x-r,y-r,r*2,r*2);
  }
 
- // Orbital arcs
- c.save();
- c.translate(w/2,h/2);
+ glow(230,230,330,"rgba(255,40,55,.42)");
+ glow(1000,180,340,"rgba(255,210,0,.48)");
+ glow(720,570,380,"rgba(20,210,90,.38)");
 
- for(let i=0;i<5;i++){
+ // Colorful flowing ribbons
+ const ribbons=[
+  {color:"#ff2638",y:210,phase:0,amp:85},
+  {color:"#ffd400",y:350,phase:2,amp:75},
+  {color:"#14c957",y:490,phase:4,amp:95}
+ ];
+
+ ribbons.forEach((r,i)=>{
   c.beginPath();
-  c.ellipse(
-   0,0,150+i*75,75+i*39,
-   t*.12+i*.22,0,Math.PI*2
-  );
-  c.strokeStyle="rgba(65,185,255,"+(.34-i*.045)+")";
-  c.lineWidth=2;
+  for(let x=0;x<=w;x+=8){
+   const y=r.y+
+    Math.sin(x*.006+t*.8+r.phase)*r.amp+
+    Math.sin(x*.013-t*.5)*25;
+   if(x===0)c.moveTo(x,y);
+   else c.lineTo(x,y);
+  }
+  c.lineWidth=65;
+  c.lineCap="round";
+  c.strokeStyle=r.color;
+  c.globalAlpha=.78;
   c.stroke();
- }
+  c.globalAlpha=1;
+ });
 
- for(let i=0;i<18;i++){
-  const a=t*.42+i*Math.PI*2/18;
-  const r=190+(i%4)*48;
+ // Bright translucent glass-like circles
+ const shapes=[
+  {x:250,y:350,r:105,color:"#ff2638"},
+  {x:520,y:235,r:90,color:"#ffd400"},
+  {x:790,y:390,r:120,color:"#16c95a"},
+  {x:1050,y:250,r:100,color:"#ff7a24"}
+ ];
+
+ shapes.forEach((s,i)=>{
+  const x=s.x+Math.sin(t*.65+i)*22;
+  const y=s.y+Math.cos(t*.55+i)*16;
+
+  const g=c.createRadialGradient(
+   x-s.r*.35,y-s.r*.4,5,x,y,s.r
+  );
+  g.addColorStop(0,"#ffffff");
+  g.addColorStop(.2,s.color);
+  g.addColorStop(1,s.color);
+
+  c.save();
+  c.shadowColor=s.color;
+  c.shadowBlur=24;
+  c.beginPath();
+  c.arc(x,y,s.r,0,Math.PI*2);
+  c.fillStyle=g;
+  c.fill();
+  c.restore();
+
+  // White highlight
+  c.beginPath();
+  c.arc(x-s.r*.28,y-s.r*.32,s.r*.13,0,Math.PI*2);
+  c.fillStyle="rgba(255,255,255,.72)";
+  c.fill();
+ });
+
+ // Small bright moving particles
+ for(let i=0;i<65;i++){
+  const x=(i*197+t*48)%(w+40)-20;
+  const y=(i*113)%h;
+  const colors=["#ff2638","#ffd400","#12bd50","#ff7a24"];
 
   c.beginPath();
-  c.arc(
-   Math.cos(a)*r,
-   Math.sin(a)*r*.52,
-   3+i%3,0,Math.PI*2
-  );
-
-  c.fillStyle="#8ceaff";
-  c.shadowColor="#28aaff";
-  c.shadowBlur=18;
+  c.arc(x,y,3+(i%4),0,Math.PI*2);
+  c.fillStyle=colors[i%colors.length];
+  c.globalAlpha=.75;
   c.fill();
+  c.globalAlpha=1;
  }
- c.restore();
 
- // Moving scan line
- const x=(t*230)%(w+260)-130;
- const g=c.createLinearGradient(x-80,0,x+80,0);
+ // Fine white highlights
+ const shine=(t*260)%(w+300)-150;
+ const sg=c.createLinearGradient(shine-100,0,shine+100,0);
+ sg.addColorStop(0,"rgba(255,255,255,0)");
+ sg.addColorStop(.5,"rgba(255,255,255,.75)");
+ sg.addColorStop(1,"rgba(255,255,255,0)");
+ c.fillStyle=sg;
+ c.fillRect(shine-100,0,200,h);
 
- g.addColorStop(0,"rgba(0,190,255,0)");
- g.addColorStop(.5,"rgba(130,235,255,.95)");
- g.addColorStop(1,"rgba(0,190,255,0)");
+ // Branding
+ c.textAlign="left";
+ c.fillStyle="#183b25";
+ c.font="bold 42px Arial";
+ c.letterSpacing="7px";
+ c.fillText("BLUCKY PRIME",64,82);
 
- c.fillStyle=g;
- c.fillRect(x-80,0,160,h);
+ c.fillStyle="#536b57";
+ c.font="20px Arial";
+ c.letterSpacing="4px";
+ c.fillText("VIVID FLEX DISPLAY TEST",68,116);
 
- c.fillStyle="rgba(224,246,255,.9)";
- c.font="600 34px Arial";
- c.letterSpacing="9px";
- c.fillText("BLUCKY PRIME",64,96);
-
- c.fillStyle="rgba(117,205,255,.7)";
- c.font="18px Arial";
- c.letterSpacing="5px";
- c.fillText("CONTINUOUS FLEX DISPLAY TEST",68,130);
+ c.textAlign="right";
+ c.fillStyle="rgba(25,65,35,.7)";
+ c.font="16px Arial";
+ c.letterSpacing="3px";
+ c.fillText("RED  /  YELLOW  /  GREEN",w-65,h-48);
 
  displayTexture.needsUpdate=true;
 }
+
 
 drawDisplayVideo(0);
 
