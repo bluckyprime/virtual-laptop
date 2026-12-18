@@ -441,6 +441,68 @@ const displayTexture=new THREE.CanvasTexture(displayCanvas);
 displayTexture.colorSpace=THREE.SRGBColorSpace;
 displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 
+
+// ============================================================
+// BP_BACKSIDE_STRONG_BLUR_V1
+//
+// Separate low-resolution blur texture.
+// The original displayCanvas and displayTexture remain sharp.
+// ============================================================
+
+const backsideBlurCanvas = document.createElement("canvas");
+backsideBlurCanvas.width = 320;
+backsideBlurCanvas.height = 180;
+
+const backsideBlurContext =
+    backsideBlurCanvas.getContext("2d", {alpha:false});
+
+const backsideBlurTexture =
+    new THREE.CanvasTexture(backsideBlurCanvas);
+
+backsideBlurTexture.colorSpace = THREE.SRGBColorSpace;
+backsideBlurTexture.generateMipmaps = true;
+backsideBlurTexture.minFilter = THREE.LinearMipmapLinearFilter;
+backsideBlurTexture.magFilter = THREE.LinearFilter;
+
+let backsideBlurFrameCounter = 0;
+const BACKSIDE_BLUR_RADIUS = 13;
+
+function updateBacksideBlurTexture(force=false) {
+
+    backsideBlurFrameCounter++;
+
+    // Update every third frame to reduce mobile GPU/CPU work.
+    if (!force && backsideBlurFrameCounter % 3 !== 0) {
+        return;
+    }
+
+    const ctx = backsideBlurContext;
+
+    ctx.save();
+    ctx.filter = "none";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(
+        0, 0,
+        backsideBlurCanvas.width,
+        backsideBlurCanvas.height
+    );
+
+    // Strong blur on a smaller canvas.
+    ctx.filter = "blur(" + BACKSIDE_BLUR_RADIUS + "px)";
+
+    ctx.drawImage(
+        displayCanvas,
+        0, 0,
+        backsideBlurCanvas.width,
+        backsideBlurCanvas.height
+    );
+
+    ctx.restore();
+
+    backsideBlurTexture.needsUpdate = true;
+}
+
+
 let displayVideoPlaying=true;
 let displayVideoTime=0;
 let displayLastFrameTime=performance.now();
@@ -574,10 +636,14 @@ function drawDisplayVideo(t){
  c.fillText("RED  /  YELLOW  /  GREEN",w-65,h-48);
 
  displayTexture.needsUpdate=true;
+
+ // Keep the backside synchronized with the same image.
+ updateBacksideBlurTexture();
 }
 
 
 drawDisplayVideo(0);
+updateBacksideBlurTexture(true);
 
 function updateDisplayVideoControl(){
  const b=document.getElementById("videoPlayPause");
@@ -943,7 +1009,18 @@ scene.add(flexiblePlate);
 
 const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     map: displayTexture,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+});
+
+
+// Back face: same geometry, separate strongly blurred texture.
+const continuousDisplayBackMaterial = new THREE.MeshBasicMaterial({
+    map: backsideBlurTexture,
+    side: THREE.BackSide,
     toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -963,6 +1040,21 @@ continuousDisplayMesh.renderOrder = 4;
 continuousDisplayMesh.visible = false;
 
 scene.add(continuousDisplayMesh);
+
+
+// One shared geometry, separate backside material.
+// BackSide is rendered only when viewing the reverse face.
+const continuousDisplayBackMesh = new THREE.Mesh(
+    continuousDisplayGeometry,
+    continuousDisplayBackMaterial
+);
+
+continuousDisplayBackMesh.name = "BP_CONTINUOUS_DISPLAY_BACKSIDE_BLUR";
+continuousDisplayBackMesh.frustumCulled = false;
+continuousDisplayBackMesh.renderOrder = 4;
+continuousDisplayBackMesh.visible = false;
+
+scene.add(continuousDisplayBackMesh);
 
 
 // Rebuild one continuous display mesh from the exact
@@ -1160,7 +1252,10 @@ function updateContinuousDisplaySurface(samples) {
     const oldGeometry = continuousDisplayMesh.geometry;
 
     continuousDisplayMesh.geometry = nextGeometry;
+    continuousDisplayBackMesh.geometry = nextGeometry;
+
     continuousDisplayMesh.visible = true;
+    continuousDisplayBackMesh.visible = true;
 
     if (oldGeometry) {
         oldGeometry.dispose();
@@ -2438,6 +2533,18 @@ window.getSheetState = ()=>({
   uvMapping:"one developed-length U coordinate and one shared-width V coordinate",
   surfaceRowCount:169,
   surfaceWidthSegments:FLEX_WIDTH_SEGMENTS,
+  backside:{
+   enabled:true,
+   sameGeometry:true,
+   materialSide:"BackSide",
+   texture:"separate blurred CanvasTexture",
+   blurCanvasWidth:320,
+   blurCanvasHeight:180,
+   blurRadius:13,
+   effectiveFullResolutionBlurApproxMM:52,
+   updateEveryFrames:3,
+   frontImageRemainsSharp:true
+  },
   pauseStopsAnimationOnly:true
  },
 
