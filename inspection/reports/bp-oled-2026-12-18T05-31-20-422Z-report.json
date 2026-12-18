@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "BLUCKY PRIME 3D Rigid Plate Pivot Lab",
+    "repository": "bluckyprime/virtual-laptop",
+    "source": "foldable-oled-v1/index.html",
+    "website": "https://bluckyprime.github.io/virtual-laptop/foldable-oled-v1/",
+    "pageTitle": "BLUCKY PRIME — 3D Rigid Plate Pivot Lab"
+  },
+  "capture": {
+    "id": "bp-oled-2026-12-18T05-31-20-422Z",
+    "timestamp": "2026-12-18T05:31:20.425Z",
+    "screenshot": {
+      "filename": "bp-oled-2026-12-18T05-31-20-422Z.png",
+      "format": "image/png",
+      "width": null,
+      "height": null,
+      "bytes": 36462,
+      "scope": "User-selected crop from full visible webpage"
+    },
+    "scope": "User-selected crop from full webpage",
+    "pageScreenshot": {
+      "width": 719,
+      "height": 1268
+    },
+    "crop": {
+      "x": 111,
+      "y": 330,
+      "width": 608,
+      "height": 156,
+      "sourceWidth": 719,
+      "sourceHeight": 1268
+    }
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+    "language": "en-GB",
+    "viewportWidth": 423,
+    "viewportHeight": 746,
+    "devicePixelRatio": 1.7000000476837158
+  },
+  "simulator": {
+    "version": "BLUCKY 3D Rigid Plate Pivot V2",
+    "model": "Two rigid 16:10 plates connected through offset pivot links",
+    "solver": "Minimum bending-energy curvature distribution",
+    "physicsNote": "3D rigid-body kinematic prototype; not a validated mechanical design."
+  },
+  "sheet": {
+    "model": "BLUCKY_3D_RIGID_PLATE_PIVOT_V2_PLATES_ONLY",
+    "plateRatio": "16:10",
+    "plateWidthMM": 320,
+    "plateDepthMM": 200,
+    "plateThicknessMM": 3,
+    "fixedPlate": "AB",
+    "movingPlate": "CD",
+    "points": {
+      "A": "left edge of AB",
+      "B": "right edge of AB",
+      "C": "left edge of CD",
+      "D": "right edge of CD",
+      "X": "offset pivot axis"
+    },
+    "pivotAxis": "parallel_to_BD",
+    "pivotOffsetFromBD_MM": 91,
+    "rotationDegrees": 0,
+    "links": {
+      "BX": "hidden rigid connector",
+      "XD": "hidden rigid connector",
+      "visible": false
+    },
+    "assumptions": "X is centered across plate depth. Offset is measured outward from BD. This is a geometric kinematic prototype, not a physical joint validation."
+  },
+  "errors": {
+    "count": 0,
+    "items": []
+  }
+}
