@@ -977,8 +977,8 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
         #ifdef USE_MAP
 
             vec2 bpBlurStep = vec2(
-                42.0 / 1280.0,
-                42.0 / 720.0
+                140.0 / 1280.0,
+                140.0 / 720.0
             );
 
             vec4 bpSharpSample =
@@ -986,52 +986,40 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
 
             vec4 bpBlurSample =
 
-                texture2D(
-                    map,
-                    vMapUv + vec2(-bpBlurStep.x, -bpBlurStep.y)
-                ) * 1.0 +
+                texture2D(map, vMapUv + vec2(-2.0 * bpBlurStep.x, -2.0 * bpBlurStep.y)) * 1.0 +
+                texture2D(map, vMapUv + vec2(-1.0 * bpBlurStep.x, -2.0 * bpBlurStep.y)) * 4.0 +
+                texture2D(map, vMapUv + vec2( 0.0, -2.0 * bpBlurStep.y)) * 6.0 +
+                texture2D(map, vMapUv + vec2( 1.0 * bpBlurStep.x, -2.0 * bpBlurStep.y)) * 4.0 +
+                texture2D(map, vMapUv + vec2( 2.0 * bpBlurStep.x, -2.0 * bpBlurStep.y)) * 1.0 +
 
-                texture2D(
-                    map,
-                    vMapUv + vec2(0.0, -bpBlurStep.y)
-                ) * 2.0 +
+                texture2D(map, vMapUv + vec2(-2.0 * bpBlurStep.x, -1.0 * bpBlurStep.y)) * 4.0 +
+                texture2D(map, vMapUv + vec2(-1.0 * bpBlurStep.x, -1.0 * bpBlurStep.y)) * 16.0 +
+                texture2D(map, vMapUv + vec2( 0.0, -1.0 * bpBlurStep.y)) * 24.0 +
+                texture2D(map, vMapUv + vec2( 1.0 * bpBlurStep.x, -1.0 * bpBlurStep.y)) * 16.0 +
+                texture2D(map, vMapUv + vec2( 2.0 * bpBlurStep.x, -1.0 * bpBlurStep.y)) * 4.0 +
 
-                texture2D(
-                    map,
-                    vMapUv + vec2(bpBlurStep.x, -bpBlurStep.y)
-                ) * 1.0 +
+                texture2D(map, vMapUv + vec2(-2.0 * bpBlurStep.x, 0.0)) * 6.0 +
+                texture2D(map, vMapUv + vec2(-1.0 * bpBlurStep.x, 0.0)) * 24.0 +
+                texture2D(map, vMapUv) * 36.0 +
+                texture2D(map, vMapUv + vec2( 1.0 * bpBlurStep.x, 0.0)) * 24.0 +
+                texture2D(map, vMapUv + vec2( 2.0 * bpBlurStep.x, 0.0)) * 6.0 +
 
-                texture2D(
-                    map,
-                    vMapUv + vec2(-bpBlurStep.x, 0.0)
-                ) * 2.0 +
+                texture2D(map, vMapUv + vec2(-2.0 * bpBlurStep.x, 1.0 * bpBlurStep.y)) * 4.0 +
+                texture2D(map, vMapUv + vec2(-1.0 * bpBlurStep.x, 1.0 * bpBlurStep.y)) * 16.0 +
+                texture2D(map, vMapUv + vec2( 0.0, 1.0 * bpBlurStep.y)) * 24.0 +
+                texture2D(map, vMapUv + vec2( 1.0 * bpBlurStep.x, 1.0 * bpBlurStep.y)) * 16.0 +
+                texture2D(map, vMapUv + vec2( 2.0 * bpBlurStep.x, 1.0 * bpBlurStep.y)) * 4.0 +
 
-                texture2D(map, vMapUv) * 4.0 +
+                texture2D(map, vMapUv + vec2(-2.0 * bpBlurStep.x, 2.0 * bpBlurStep.y)) * 1.0 +
+                texture2D(map, vMapUv + vec2(-1.0 * bpBlurStep.x, 2.0 * bpBlurStep.y)) * 4.0 +
+                texture2D(map, vMapUv + vec2( 0.0, 2.0 * bpBlurStep.y)) * 6.0 +
+                texture2D(map, vMapUv + vec2( 1.0 * bpBlurStep.x, 2.0 * bpBlurStep.y)) * 4.0 +
+                texture2D(map, vMapUv + vec2( 2.0 * bpBlurStep.x, 2.0 * bpBlurStep.y)) * 1.0;
 
-                texture2D(
-                    map,
-                    vMapUv + vec2(bpBlurStep.x, 0.0)
-                ) * 2.0 +
-
-                texture2D(
-                    map,
-                    vMapUv + vec2(-bpBlurStep.x, bpBlurStep.y)
-                ) * 1.0 +
-
-                texture2D(
-                    map,
-                    vMapUv + vec2(0.0, bpBlurStep.y)
-                ) * 2.0 +
-
-                texture2D(
-                    map,
-                    vMapUv + vec2(bpBlurStep.x, bpBlurStep.y)
-                ) * 1.0;
-
-            bpBlurSample /= 16.0;
+            bpBlurSample /= 256.0;
 
             // Front remains sharp.
-            // Reverse side uses the same texture with blur.
+            // Reverse side uses strong Gaussian-style blur.
             vec4 sampledDiffuseColor = gl_FrontFacing
                 ? bpBlurSample
                 : bpSharpSample;
@@ -1049,7 +1037,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
 };
 
 continuousDisplayMaterial.customProgramCacheKey = function() {
-    return "BP_SINGLE_TEXTURE_BACKSIDE_BLUR_V2";
+    return "BP_SINGLE_TEXTURE_BACKSIDE_BLUR_V3_STRONG";
 };
 
 
@@ -2549,7 +2537,8 @@ window.getSheetState = ()=>({
    materialSide:"DoubleSide",
    rendering:"single continuous mesh; shader face selection via gl_FrontFacing",
    texture:"same displayTexture on both sides; backside blur sampled directly in shader",
-   blurMethod:"9-tap weighted shader blur",
+   blurMethod:"25-tap Gaussian-style 5x5 shader blur",
+    blurSpreadPixels:140,
    blurCanvasTexture:false,
    frontImageRemainsSharp:true,
    depthTest:false,
