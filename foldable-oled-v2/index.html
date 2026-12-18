@@ -114,7 +114,7 @@ button.active{background:#24558b;border-color:#6caeff}
  <div class="row" id="displayVideoControls" style="padding:2px 0 6px"><button id="videoPlayPause" type="button" class="active">Pause video</button><span id="videoState">DISPLAY TEST VIDEO · PLAYING</span></div>
 
   <details class="toolGroup" open id="groupBacksideBlur">
-   <summary>BACKSIDE BLUR — INDEPENDENT AXIS CONTROL</summary>
+   <summary>BACKSIDE FROSTED GLASS — BLUR CONTROLS</summary>
    <div class="toolGroupBody">
 
     <div class="row">
@@ -140,7 +140,9 @@ button.active{background:#24558b;border-color:#6caeff}
     <div class="small">
      U controls blur along the developed OLED length.
      V controls blur across the shared OLED width.
-     Both values are saved in STARTUP DEFAULTS.
+     U and V control the Gaussian blur spread.
+     The reverse surface uses a soft frosted-glass tint.
+     Blur values and frost strength are saved in STARTUP DEFAULTS.
     </div>
 
    </div>
@@ -992,6 +994,11 @@ scene.add(flexiblePlate);
 
 let bpBlurLengthPx = 280;
 let bpBlurWidthPx = 140;
+
+// Frosted-glass diffusion strength.
+// Range: 0.00 - 0.35
+let bpBlurFrostStrength = 0.18;
+
 let bpBlurShaderUniforms = null;
 
 function bpBlurClamp(value) {
@@ -1011,6 +1018,11 @@ function bpBlurUpdateUniforms() {
     if (bpBlurShaderUniforms.bpBlurWidthPx) {
         bpBlurShaderUniforms.bpBlurWidthPx.value =
             bpBlurWidthPx;
+    }
+
+    if (bpBlurShaderUniforms.bpBlurFrostStrength) {
+        bpBlurShaderUniforms.bpBlurFrostStrength.value =
+            bpBlurFrostStrength;
     }
 }
 
@@ -1109,6 +1121,10 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
         value: bpBlurWidthPx
     };
 
+    shader.uniforms.bpBlurFrostStrength = {
+        value: bpBlurFrostStrength
+    };
+
     const commonChunk = "#include <common>";
 
     if (!shader.fragmentShader.includes(commonChunk)) {
@@ -1123,6 +1139,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
             commonChunk + `
                 uniform float bpBlurLengthPx;
                 uniform float bpBlurWidthPx;
+                uniform float bpBlurFrostStrength;
             `
         );
 
@@ -1173,11 +1190,52 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
 
             bpBlurSample /= 256.0;
 
-            // Front remains sharp.
-            // Reverse side uses strong Gaussian-style blur.
+            // ------------------------------------------------
+            // BP FROSTED GLASS REVERSE DISPLAY
+            //
+            // Front-facing side:
+            // Original sharp display texture.
+            //
+            // Reverse-facing side:
+            // Gaussian blur + subtle milky diffusion.
+            // ------------------------------------------------
+
+            vec3 bpFrostTint = vec3(
+                0.84,
+                0.89,
+                0.96
+            );
+
+            // Blend the blurred image with a cool frosted tint.
+            vec3 bpFrostedColor = mix(
+                bpBlurSample.rgb,
+                bpFrostTint,
+                bpBlurFrostStrength
+            );
+
+            // Slight desaturation for a soft glass appearance.
+            float bpFrostLuma = dot(
+                bpFrostedColor,
+                vec3(0.299, 0.587, 0.114)
+            );
+
+            bpFrostedColor = mix(
+                vec3(bpFrostLuma),
+                bpFrostedColor,
+                0.88
+            );
+
+            vec4 bpFrostedSample = vec4(
+                bpFrostedColor,
+                bpBlurSample.a
+            );
+
+            // CORRECT FACE MAPPING:
+            // Front = sharp.
+            // Back  = frosted blur.
             vec4 sampledDiffuseColor = gl_FrontFacing
-                ? bpBlurSample
-                : bpSharpSample;
+                ? bpSharpSample
+                : bpFrostedSample;
 
             sampledDiffuseColor *= diffuseColor;
             diffuseColor = sampledDiffuseColor;
@@ -1192,7 +1250,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
 };
 
 continuousDisplayMaterial.customProgramCacheKey = function() {
-    return "BP_SINGLE_TEXTURE_BACKSIDE_BLUR_V4_AXIS_CONTROLS";
+    return "BP_SINGLE_TEXTURE_FROSTED_GLASS_V1";
 };
 
 
@@ -2585,6 +2643,12 @@ async function loadStartupDefaults(){
    if(Number.isFinite(c.backsideBlurWidthPixels))
     bpBlurWidthPx = bpBlurClamp(c.backsideBlurWidthPixels);
 
+   if(Number.isFinite(c.backsideFrostStrength))
+    bpBlurFrostStrength = Math.max(
+     0,
+     Math.min(0.35,c.backsideFrostStrength)
+    );
+
    linksVisible = !!c.hiddenLinksVisible;
 
   barrierVisible = (
@@ -2956,12 +3020,32 @@ function bpSSCreateReport(id, imageInfo) {
 
         blurSettings: {
             enabled: true,
+
+            style: "FROSTED_GLASS",
+
+            frontFace: "Original sharp display texture",
+            reverseFace: "Gaussian blur with frosted diffusion",
+
+            faceMapping: {
+                front: "Sharp",
+                back: "Frosted Gaussian blur"
+            },
+
             lengthAxis: "U — developed OLED length",
             widthAxis: "V — shared OLED width",
+
             lengthSpreadPixels: bpBlurLengthPx,
             widthSpreadPixels: bpBlurWidthPx,
-            kernel: "25-tap Gaussian-style 5x5",
-            sourceTexture: "Original shared displayTexture"
+
+            frostStrength: bpBlurFrostStrength,
+            frostTint: "#D6E2F5",
+            saturationRetention: 0.88,
+
+            kernel: "5x5 factorized binomial Gaussian-style kernel",
+            sourceTexture: "Original shared displayTexture",
+
+            physicsSolver: "Unchanged",
+            collisionSystem: "Unchanged"
         },
 
         errors: {
@@ -3054,7 +3138,10 @@ async function bpSSSaveCurrentDefaults(){
     hiddenLinksVisible:linksVisible,
     barrierVisible:barrierVisible,
     backsideBlurLengthPixels:bpBlurLengthPx,
-    backsideBlurWidthPixels:bpBlurWidthPx
+    backsideBlurWidthPixels:bpBlurWidthPx,
+
+    backsideBlurStyle:"FROSTED_GLASS",
+    backsideFrostStrength:bpBlurFrostStrength
    },
 
    view:{
