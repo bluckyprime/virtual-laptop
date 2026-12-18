@@ -695,13 +695,16 @@ function flexWaterDropSamples(
 
     const direction = chordVector.clone().normalize();
 
-    // Clockwise normal: the curve takes space on the
-    // outside/fold side instead of passing through itself.
-    const outward = new THREE.Vector3(
-        direction.y,
-        -direction.x,
-        0
-    ).normalize();
+    // FIXED GLOBAL INVISIBLE BARRIER:
+    // Captured from CD's upper surface in its original 0-degree pose.
+    // It deliberately does NOT rotate with movingGroup.
+    const flexBarrierTopY = (GAP + T) / 2 + T / 2;
+    const flexBarrierCenterY =
+        flexBarrierTopY - FLEX_THICKNESS / 2;
+
+    // Water-drop bulge takes additional space downward
+    // in fixed world coordinates.
+    const outward = new THREE.Vector3(0, -1, 0);
 
     function makeCurves(height) {
 
@@ -709,6 +712,13 @@ function flexWaterDropSamples(
             .add(P3)
             .multiplyScalar(0.5)
             .addScaledVector(outward,height);
+
+        // The central water-drop section stays below
+        // the fixed global ceiling.
+        middle.y = Math.min(
+            middle.y,
+            flexBarrierCenterY - 0.25
+        );
 
         const leftLength = P0.distanceTo(middle);
         const rightLength = middle.distanceTo(P3);
@@ -721,17 +731,48 @@ function flexWaterDropSamples(
         const h1 = Math.max(0.001,leftLength*handleRatio);
         const h2 = Math.max(0.001,rightLength*handleRatio);
 
+        const firstP1 =
+            P0.clone().addScaledVector(startTangent,h1);
+
+        const firstP2 =
+            middle.clone().addScaledVector(direction,-h1);
+
+        const secondP1 =
+            middle.clone().addScaledVector(direction,h2);
+
+        const secondP2 =
+            P3.clone().addScaledVector(endTangent,-h2);
+
+        // Invisible barrier constraints.
+        // All free Bezier handles stay below the original
+        // flat-pose CD ceiling. P3 remains attached to CD.
+        firstP1.y = Math.min(
+            firstP1.y, flexBarrierCenterY
+        );
+
+        firstP2.y = Math.min(
+            firstP2.y, flexBarrierCenterY
+        );
+
+        secondP1.y = Math.min(
+            secondP1.y, flexBarrierCenterY
+        );
+
+        secondP2.y = Math.min(
+            secondP2.y, flexBarrierCenterY
+        );
+
         const first = {
             P0:P0.clone(),
-            P1:P0.clone().addScaledVector(startTangent,h1),
-            P2:middle.clone().addScaledVector(direction,-h1),
+            P1:firstP1,
+            P2:firstP2,
             P3:middle.clone()
         };
 
         const second = {
             P0:middle.clone(),
-            P1:middle.clone().addScaledVector(direction,h2),
-            P2:P3.clone().addScaledVector(endTangent,-h2),
+            P1:secondP1,
+            P2:secondP2,
             P3:P3.clone()
         };
 
@@ -1377,10 +1418,20 @@ window.getSheetState = ()=>({
   bezierHandleRatio:0.25+(flexFlexibility/100)*0.40,
   widthMM:FLEX_WIDTH,
   thicknessMM:FLEX_THICKNESS,
-  curveType:"continuous-water-drop",
+  curveType:"continuous-water-drop-under-fixed-global-barrier",
   breakEffect:false,
   selfCrossingCurve:false,
   waterDropGeometry:true,
+
+  barrier:{
+   type:"invisible-fixed-global-horizontal-ceiling",
+   capturedFromCDFlatTop:true,
+   worldY:(GAP+T)/2+T/2,
+   rotatesWithCD:false,
+   movingAttachmentTransitionAllowed:true,
+   freeCurveConstrainedBelow:true
+  },
+
   lengthFeasible:flexLengthFeasible
  },
 
