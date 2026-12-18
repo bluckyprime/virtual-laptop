@@ -1009,7 +1009,7 @@ scene.add(flexiblePlate);
 
 const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     map: displayTexture,
-    side: THREE.FrontSide,
+    side: THREE.BackSide,
     toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -1020,7 +1020,7 @@ const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
 // Back face: same geometry, separate strongly blurred texture.
 const continuousDisplayBackMaterial = new THREE.MeshBasicMaterial({
     map: backsideBlurTexture,
-    side: THREE.BackSide,
+    side: THREE.FrontSide,
     toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
