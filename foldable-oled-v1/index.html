@@ -779,26 +779,56 @@ function flexWaterDropSamples(
 
     const direction = chordVector.clone().normalize();
 
-    // Clockwise normal: the curve takes space on the
-    // outside/fold side instead of passing through itself.
+    // Original water-drop outward direction is preserved.
     const outward = new THREE.Vector3(
         direction.y,
         -direction.x,
         0
     ).normalize();
 
-    function makeCurves(height) {
+    // The red barrier is evaluated in CD-local coordinates.
+    // OLED is allowed to pass only underneath its lower face.
+    const inverseRotation = new THREE.Quaternion()
+        .setFromEuler(movingGroup.rotation)
+        .invert();
+
+    const barrierHalfX =
+        (W * cdTopBarrier.scale.x) / 2;
+
+    const barrierMinX =
+        cdTopBarrier.position.x - barrierHalfX;
+
+    const barrierMaxX =
+        cdTopBarrier.position.x + barrierHalfX;
+
+    const barrierBottom =
+        cdTopBarrier.position.y - 0.35;
+
+    // Include OLED half-thickness and a small safety clearance.
+    const safeBottom =
+        barrierBottom - FLEX_THICKNESS/2 - 0.20;
+
+    // Push direction is CD-local -Y: toward the AB/base side.
+    const pushDirection = new THREE.Vector3(0,-1,0)
+        .applyEuler(movingGroup.rotation)
+        .normalize();
+
+    function makeCurves(height, push) {
 
         const middle = P0.clone()
             .add(P3)
             .multiplyScalar(0.5)
             .addScaledVector(outward,height);
 
+        // Move only the inner control region.
+        // Endpoints and endpoint tangents remain unchanged.
+        const shift = pushDirection.clone().multiplyScalar(push);
+
+        middle.add(shift);
+
         const leftLength = P0.distanceTo(middle);
         const rightLength = middle.distanceTo(P3);
 
-        // Flexibility changes the curve profile while the
-        // solver preserves the requested developed length.
         const handleRatio =
             0.25 + (flexFlexibility/100)*0.40;
 
@@ -808,16 +838,24 @@ function flexWaterDropSamples(
         const first = {
             P0:P0.clone(),
             P1:P0.clone().addScaledVector(startTangent,h1),
-            P2:middle.clone().addScaledVector(direction,-h1),
+            P2:middle.clone()
+                .addScaledVector(direction,-h1),
             P3:middle.clone()
         };
 
         const second = {
             P0:middle.clone(),
-            P1:middle.clone().addScaledVector(direction,h2),
-            P2:P3.clone().addScaledVector(endTangent,-h2),
+            P1:middle.clone()
+                .addScaledVector(direction,h2),
+            P2:P3.clone().sub(
+                endTangent.clone().multiplyScalar(h2)
+            ),
             P3:P3.clone()
         };
+
+        // Shift the two inner handles by the same amount.
+        first.P2.add(shift);
+        second.P1.add(shift);
 
         return {first,second};
     }
@@ -839,51 +877,158 @@ function flexWaterDropSamples(
         );
     }
 
-    // Minimum curve length for the current endpoints.
-    const minimumCurves = makeCurves(0);
-    const minimumLength = measure(minimumCurves);
+    function isClear(curves) {
 
-    if (requestedLength < minimumLength - 0.05) {
-        return {
-            feasible:false,
-            minimumLength
-        };
-    }
+        const steps = 240;
 
-    // Find the required water-drop depth.
-    let low = 0;
-    let high = Math.max(20,requestedLength*2);
+        for (const curve of [curves.first,curves.second]) {
 
-    while (
-        measure(makeCurves(high)) < requestedLength &&
-        high < 10000
-    ) {
-        high *= 2;
-    }
+            for (let i=0; i<=steps; i++) {
 
-    if (high >= 10000 &&
-        measure(makeCurves(high)) < requestedLength) {
-        return {
-            feasible:false,
-            minimumLength
-        };
-    }
+                const t = i/steps;
 
-    for (let i=0; i<48; i++) {
+                const point = flexBezierPoint(
+                    curve.P0,curve.P1,curve.P2,curve.P3,t
+                );
 
-        const mid = (low+high)/2;
-        const length = measure(makeCurves(mid));
+                const localPoint = point.clone()
+                    .sub(movingGroup.position)
+                    .applyQuaternion(inverseRotation);
 
-        if (length < requestedLength) {
-            low = mid;
-        } else {
-            high = mid;
+                const insideBarrierX =
+                    localPoint.x >= barrierMinX &&
+                    localPoint.x <= barrierMaxX;
+
+                const insideBarrierZ =
+                    Math.abs(localPoint.z) <= D/2 + 0.01;
+
+                if (
+                    insideBarrierX &&
+                    insideBarrierZ &&
+                    localPoint.y > safeBottom
+                ) {
+                    return false;
+                }
+            }
         }
+
+        return true;
     }
 
-    const curves = makeCurves((low+high)/2);
+    // For each push amount, solve the original requested
+    // material length again. Never stretch the OLED length.
+    function solveAtPush(push) {
 
-    // Build one continuous arc-length lookup.
+        const minimumCurves = makeCurves(0,push);
+        const minimumLength = measure(minimumCurves);
+
+        if (requestedLength < minimumLength - 0.05) {
+            return null;
+        }
+
+        let low = 0;
+        let high = Math.max(20,requestedLength*2);
+
+        while (
+            measure(makeCurves(high,push)) < requestedLength &&
+            high < 10000
+        ) {
+            high *= 2;
+        }
+
+        if (
+            high >= 10000 &&
+            measure(makeCurves(high,push)) < requestedLength
+        ) {
+            return null;
+        }
+
+        for (let i=0; i<44; i++) {
+
+            const mid = (low+high)/2;
+            const length = measure(makeCurves(mid,push));
+
+            if (length < requestedLength) {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+
+        const curves = makeCurves((low+high)/2,push);
+
+        return {
+            curves,
+            measuredLength:measure(curves),
+            waterDropDepth:(low+high)/2,
+            push
+        };
+    }
+
+    // First preserve the original curve exactly when no
+    // collision exists.
+    let solution = solveAtPush(0);
+
+    if (!solution) {
+        return {
+            feasible:false,
+            minimumLength:chord,
+            reason:"Requested OLED length is infeasible."
+        };
+    }
+
+    if (!isClear(solution.curves)) {
+
+        // Find a collision-free push while retaining length.
+        let low = 0;
+        let high = 1;
+        let clearSolution = null;
+
+        while (high <= 512) {
+
+            const candidate = solveAtPush(high);
+
+            if (!candidate) break;
+
+            if (isClear(candidate.curves)) {
+                clearSolution = candidate;
+                break;
+            }
+
+            low = high;
+            high *= 2;
+        }
+
+        if (!clearSolution) {
+            return {
+                feasible:false,
+                minimumLength:chord,
+                reason:
+                    "No collision-free curve found within the " +
+                    "available fixed OLED length."
+            };
+        }
+
+        // Find the smallest push that clears the barrier.
+        for (let i=0; i<24; i++) {
+
+            const mid = (low+high)/2;
+            const candidate = solveAtPush(mid);
+
+            if (candidate && isClear(candidate.curves)) {
+                high = mid;
+                clearSolution = candidate;
+            } else {
+                low = mid;
+            }
+        }
+
+        solution = clearSolution;
+    }
+
+    const curves = solution.curves;
+
+    // Build the same continuous arc-length lookup as before.
     const lookup = [];
     let total = 0;
     let previous = null;
@@ -963,11 +1108,13 @@ function flexWaterDropSamples(
         feasible:true,
         samples,
         measuredLength:total,
-        minimumLength,
-        waterDropDepth:(low+high)/2
+        minimumLength:chord,
+        waterDropDepth:solution.waterDropDepth,
+        barrierPush:solution.push,
+        curveType:"continuous-water-drop-barrier-constrained",
+        broken:false
     };
 }
-
 
 // ============================================================
 // MAIN FLEXIBLE PLATE UPDATE
