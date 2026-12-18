@@ -301,11 +301,12 @@ let D = 457.2;      // shared AB/CD/OLED width
 let T = 3;          // shared AB/CD/OLED thickness
 const BASE_D = 457.2;
 const BASE_T = 3;
-const GAP = 1.5;    // separation between stacked boards
+const GAP = 0;      // AB and CD touch at 0 degrees
 
 let offset = 40;
 let angle = 0;
 let linksVisible = false;
+let barrierVisible = true;
 
 // Flexible plate material length, measured along
 // its neutral centreline.
@@ -1492,6 +1493,11 @@ function updateModel(){
  baseLink.visible = linksVisible;
  movingLink.visible = linksVisible;
 
+ // Visual hiding only.
+ // The barrier remains part of the OLED collision calculation.
+ cdTopBarrier.visible = barrierVisible;
+ cdTopBarrierEdges.visible = barrierVisible;
+
  // Axis and markers.
  axis.position.copy(X);
  xDot.position.copy(X);
@@ -1723,17 +1729,32 @@ barrierVerticalNumber.addEventListener(
  "change",e=>setBarrierVertical(e.target.value)
 );
 
+function updateHelperVisibilityButton(){
+
+ const button = document.getElementById("showLink");
+ const anyVisible = linksVisible || barrierVisible;
+
+ button.classList.toggle("active",anyVisible);
+
+ button.textContent = anyVisible
+  ? (linksVisible
+     ? "Hide hidden links + red barrier"
+     : "Hide red barrier")
+  : "Show hidden links + red barrier";
+}
+
 document.getElementById("showLink").addEventListener(
- "click",e=>{
+ "click",()=>{
 
-  linksVisible = !linksVisible;
+  // Hide or show both visual helpers together.
+  // Physics collision remains enabled.
 
-  e.target.classList.toggle("active",linksVisible);
+  const show = !(linksVisible || barrierVisible);
 
-  e.target.textContent = linksVisible
-   ? "Hide hidden links"
-   : "Show hidden links";
+  linksVisible = show;
+  barrierVisible = show;
 
+  updateHelperVisibilityButton();
   updateModel();
  }
 );
@@ -1800,6 +1821,12 @@ async function loadStartupDefaults(){
     cdTopBarrierVerticalOffset = Math.max(-100,Math.min(100,c.barrierVerticalPositionMM));
 
    linksVisible = !!c.hiddenLinksVisible;
+
+  barrierVisible = (
+   c.barrierVisible === undefined
+    ? true
+    : !!c.barrierVisible
+  );
   }
 
   widthRange.value = widthNumber.value = D;
@@ -1814,9 +1841,7 @@ async function loadStartupDefaults(){
   barrierLengthRange.value = barrierLengthNumber.value = cdTopBarrierExtraLength;
   barrierVerticalRange.value = barrierVerticalNumber.value = cdTopBarrierVerticalOffset;
 
-  const linkButton = document.getElementById("showLink");
-  linkButton.classList.toggle("active",linksVisible);
-  linkButton.textContent = linksVisible ? "Hide hidden links" : "Show hidden links";
+  updateHelperVisibilityButton();
 
   if(s.view){
    if(Array.isArray(s.view.cameraPosition) && s.view.cameraPosition.length===3)
@@ -1929,6 +1954,12 @@ window.getSheetState = ()=>({
   scale:bpSSVector(cdTopBarrier.scale),
   position:bpSSVector(cdTopBarrier.position),
   thicknessMM:0.7
+ },
+
+ visualHelpers:{
+  hiddenLinksVisible:linksVisible,
+  redBarrierVisible:barrierVisible,
+  redBarrierStillParticipatesInOLEDContact:true
  },
 
  flexiblePlate:{
@@ -2204,7 +2235,8 @@ async function bpSSSaveCurrentDefaults(){
     flexiblePlateFlexibilityPercent:flexFlexibility,
     barrierExtraLengthTowardPivotX_MM:cdTopBarrierExtraLength,
     barrierVerticalPositionMM:cdTopBarrierVerticalOffset,
-    hiddenLinksVisible:linksVisible
+    hiddenLinksVisible:linksVisible,
+    barrierVisible:barrierVisible
    },
 
    view:{
