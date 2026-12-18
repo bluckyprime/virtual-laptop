@@ -1,0 +1,209 @@
+{
+  "schemaVersion": "3.0",
+  "project": {
+    "name": "BLUCKY PRIME 3D Rigid Plate Pivot Lab",
+    "repository": "bluckyprime/virtual-laptop",
+    "source": "foldable-oled-v2/index.html",
+    "website": "https://bluckyprime.github.io/virtual-laptop/foldable-oled-v2/",
+    "pageTitle": "BLUCKY PRIME — 3D Rigid Plate Pivot Lab"
+  },
+  "capture": {
+    "id": "bp-oled-2026-12-18T13-53-41-981Z",
+    "timestamp": "2026-12-18T13:53:41.996Z",
+    "screenshot": {
+      "filename": "bp-oled-2026-12-18T13-53-41-981Z.png",
+      "format": "image/png",
+      "width": null,
+      "height": null,
+      "bytes": 35714,
+      "scope": "User-selected crop from full visible webpage"
+    },
+    "scope": "User-selected crop from full webpage",
+    "pageScreenshot": {
+      "width": 719,
+      "height": 1268
+    },
+    "crop": {
+      "x": 49,
+      "y": 65,
+      "width": 560,
+      "height": 166,
+      "sourceWidth": 719,
+      "sourceHeight": 1268
+    }
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+    "language": "en-GB",
+    "viewportWidth": 423,
+    "viewportHeight": 746,
+    "devicePixelRatio": 1.7000000476837158
+  },
+  "simulator": {
+    "version": "BLUCKY 3D Rigid Plate Pivot V2",
+    "model": "Two rigid plates with one continuous flexible OLED sheet",
+    "solver": "Continuous two-section water-drop Bezier curve",
+    "physicsNote": "3D rigid-body kinematic prototype; not a validated mechanical design."
+  },
+  "sheet": {
+    "model": "BLUCKY_3D_RIGID_PLATE_PIVOT_V2_CONTINUOUS_FLEXIBLE_OLED",
+    "projectVersion": "V2",
+    "dimensions": {
+      "panelLengthMM": 215.625,
+      "sharedPanelWidthMM": 426,
+      "plateThicknessMM": 0.5,
+      "oledWidthMM": 426,
+      "oledThicknessMM": 0.5,
+      "baseGapMM": 1.5,
+      "widthScale": 0.931759,
+      "thicknessScale": 0.166667
+    },
+    "plates": {
+      "fixed": "AB",
+      "moving": "CD",
+      "fixedPosition": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      },
+      "movingPosition": {
+        "x": -127.8125,
+        "y": 1,
+        "z": 0
+      },
+      "fixedRotationDegrees": 0,
+      "movingRotationDegrees": 0,
+      "fixedScale": {
+        "x": 1,
+        "y": 0.16667,
+        "z": 1
+      },
+      "movingScale": {
+        "x": 1,
+        "y": 0.16667,
+        "z": 1
+      }
+    },
+    "pivot": {
+      "axis": "parallel_to_BD",
+      "offsetFromBD_MM": 20,
+      "worldX": 127.8125,
+      "rotationDegrees": 0
+    },
+    "controls": {
+      "pivotOffsetXFromBD_MM": 20,
+      "cdPlateRotationDegrees": 0,
+      "flexiblePlateDevelopedLengthMM": 100,
+      "flexiblePlateFlexibilityPercent": 17,
+      "barrierExtraLengthTowardPivotX_MM": 0,
+      "barrierVerticalPositionMM": 0,
+      "sharedPlateWidthMM": 426,
+      "sharedPlateThicknessMM": 0.5,
+      "hiddenLinksVisible": false
+    },
+    "barrier": {
+      "attachedTo": "movingGroup / CD plate",
+      "rotatesWithCD": true,
+      "extraLengthTowardPivotXMM": 0,
+      "verticalOffsetMM": 0,
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "position": {
+        "x": -127.8125,
+        "y": 1.6,
+        "z": 0
+      },
+      "thicknessMM": 0.7
+    },
+    "flexiblePlate": {
+      "developedLengthMM": 100,
+      "flexibilityPercent": 17,
+      "bezierHandleRatio": 0.318,
+      "widthMM": 426,
+      "thicknessMM": 0.5,
+      "curveType": "water-drop",
+      "breakEffect": false,
+      "selfCrossingCurve": false,
+      "waterDropGeometry": true,
+      "lengthFeasible": false,
+      "curveLengthLocked": false,
+      "minimumRequiredLengthMM": 2,
+      "failureReason": "No collision-free curve found within the available fixed OLED length.",
+      "solverResult": {
+        "feasible": false,
+        "minimum": 2,
+        "reason": "No collision-free curve found within the available fixed OLED length.",
+        "curveType": "water-drop"
+      }
+    },
+    "links": {
+      "BX": "hidden rigid connector",
+      "XD": "hidden rigid connector",
+      "visible": false,
+      "BXLengthMM": 20.024984394500787,
+      "DXLengthMM": 20.024984394500787
+    },
+    "camera": {
+      "position": {
+        "x": 111.30128,
+        "y": -0.11646,
+        "z": 250.13167
+      },
+      "orbitTarget": {
+        "x": 102.50189,
+        "y": -42.89601,
+        "z": 5.25478
+      },
+      "zoom": 1
+    },
+    "interface": {
+      "readoutText": "",
+      "toolGroups": [
+        {
+          "id": "groupGeometry",
+          "title": "GEOMETRY — PLATE WIDTH & THICKNESS",
+          "open": true
+        },
+        {
+          "id": "groupMotion",
+          "title": "MOVEMENT & PIVOT",
+          "open": true
+        },
+        {
+          "id": "groupOLED",
+          "title": "FLEXIBLE OLED — LENGTH & FLEXIBILITY",
+          "open": true
+        },
+        {
+          "id": "groupBarrier",
+          "title": "RED BARRIER — POSITION & LENGTH",
+          "open": false
+        },
+        {
+          "id": "groupDefaults",
+          "title": "STARTUP DEFAULTS — GITHUB",
+          "open": false
+        },
+        {
+          "id": "groupReadout",
+          "title": "LIVE TECHNICAL READOUT",
+          "open": false
+        },
+        {
+          "id": "groupInspection",
+          "title": "INSPECTION & SCREENSHOT",
+          "open": true
+        }
+      ]
+    },
+    "errorsSnapshotCount": 0,
+    "assumptions": "AB is fixed. CD and the red barrier rotate together. OLED is one continuous fixed-developed-length flexible sheet. This is a geometric kinematic prototype, not validated mechanical engineering."
+  },
+  "errors": {
+    "count": 0,
+    "items": []
+  }
+}
