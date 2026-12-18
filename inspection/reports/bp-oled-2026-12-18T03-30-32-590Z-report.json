@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "BLUCKY PRIME Flexible OLED Lab",
+    "repository": "bluckyprime/virtual-laptop",
+    "source": "foldable-oled-v1/index.html",
+    "website": "https://bluckyprime.github.io/virtual-laptop/foldable-oled-v1/?utm_source=chatgpt.com",
+    "pageTitle": "BLUCKY PRIME — Rigid Plate Pivot Lab"
+  },
+  "capture": {
+    "id": "bp-oled-2026-12-18T03-30-32-590Z",
+    "timestamp": "2026-12-18T03:30:32.598Z",
+    "screenshot": {
+      "filename": "bp-oled-2026-12-18T03-30-32-590Z.png",
+      "format": "image/png",
+      "width": null,
+      "height": null,
+      "bytes": 200007,
+      "scope": "User-selected crop from full visible webpage"
+    },
+    "scope": "User-selected crop from full webpage",
+    "pageScreenshot": {
+      "width": 720,
+      "height": 1365
+    },
+    "crop": {
+      "x": 83,
+      "y": 250,
+      "width": 550,
+      "height": 344,
+      "sourceWidth": 720,
+      "sourceHeight": 1365
+    }
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+    "language": "en-GB",
+    "viewportWidth": 424,
+    "viewportHeight": 803,
+    "devicePixelRatio": 1.7000000476837158
+  },
+  "simulator": {
+    "version": "BLUCKY Discrete Elastica V2",
+    "model": "Discrete elastica with finite-thickness ribbon rendering",
+    "solver": "Minimum bending-energy curvature distribution",
+    "physicsNote": "Reduced 2D model; not a validated OLED material simulation."
+  },
+  "sheet": {
+    "model": "BLUCKY_RIGID_PLATE_PIVOT_V1",
+    "plateRatio": "16:10",
+    "plateWidthMM": 320,
+    "plateDepthMM": 200,
+    "plateThicknessMM": 3,
+    "fixedPlate": "AB",
+    "rotatingPlate": "CD",
+    "pivot": "X",
+    "pivotOffsetMM": 30,
+    "rotationDegrees": 0,
+    "pivotAxis": "parallel_to_BD",
+    "connector": "DX_rigid_link",
+    "connectorVisible": false
+  },
+  "errors": {
+    "count": 0,
+    "items": []
+  }
+}
