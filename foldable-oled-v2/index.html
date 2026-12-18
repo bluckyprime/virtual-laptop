@@ -201,8 +201,8 @@ import { OrbitControls } from
 // DIMENSIONS
 // ============================================================
 
-const W = 320;      // plate width, mm
-const D = 200;      // plate depth, mm (16:10)
+const W = 215.625;  // panel length (10-side), mm
+const D = 345;      // OLED-connected panel width (16-side), mm
 const T = 3;        // plate thickness, mm
 const GAP = 1.5;    // separation between stacked boards
 
@@ -1417,7 +1417,7 @@ function updateModel(){
 
  document.getElementById("status").innerHTML =
   "AB fixed · CD rotating · <b>16:10</b><br>" +
-  "Plate: <b>"+W+" × "+D+" × "+T+" mm</b><br>" +
+  "Plate: <b>"+D+" × "+W+" × "+T+" mm</b><br>" +
   "X offset: <b>"+offset.toFixed(1)+" mm</b> · " +
   "Angle: <b>"+angle.toFixed(1)+"°</b><br>" +
   "Flexible length: <b>"+flexLength.toFixed(1)+" mm</b><br>" +
@@ -1653,8 +1653,8 @@ window.getSheetState = ()=>({
  model:"BLUCKY_3D_RIGID_PLATE_PIVOT_V2_PLATES_ONLY",
 
  plateRatio:"16:10",
- plateWidthMM:W,
- plateDepthMM:D,
+ plateWidthMM:D,
+ plateLengthMM:W,
  plateThicknessMM:T,
 
  fixedPlate:"AB",
