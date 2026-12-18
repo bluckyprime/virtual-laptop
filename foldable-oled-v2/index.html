@@ -93,10 +93,10 @@ button.active{background:#24558b;border-color:#6caeff}
   <div class="control">
    <label>Pivot offset X from BD — mm (0 = BD, + = outward)</label>
    <input id="offsetRange" type="range"
-    min="-50" max="150" step="1" value="30">
+    min="-50" max="150" step="1" value="40">
   </div>
   <input id="offsetNumber" type="number"
-   min="-50" max="150" step="1" value="30">
+   min="-50" max="150" step="1" value="40">
  </div>
 
  <div class="row">
@@ -114,20 +114,20 @@ button.active{background:#24558b;border-color:#6caeff}
   <div class="control">
    <label>Flexible plate developed length — mm</label>
    <input id="flexLengthRange" type="range"
-    min="20" max="500" step="1" value="80">
+    min="20" max="500" step="1" value="116">
   </div>
   <input id="flexLengthNumber" type="number"
-   min="20" max="500" step="1" value="80">
+   min="20" max="500" step="1" value="116">
  </div>
 
  <div class="row">
   <div class="control">
    <label>Flexible plate flexibility — % (low = tighter, high = softer)</label>
    <input id="flexFlexRange" type="range"
-    min="0" max="100" step="1" value="50">
+    min="0" max="100" step="1" value="31">
   </div>
   <input id="flexFlexNumber" type="number"
-   min="0" max="100" step="1" value="50">
+   min="0" max="100" step="1" value="31">
  </div>
 
  <div class="row">
@@ -201,25 +201,25 @@ import { OrbitControls } from
 // DIMENSIONS
 // ============================================================
 
-const W = 215.625;  // panel length (10-side), mm
-const D = 345;      // OLED-connected panel width (16-side), mm
+const W = 215.625;  // panel length, mm
+const D = 457.2;    // OLED-connected width: 18 inches, mm
 const T = 3;        // plate thickness, mm
 const GAP = 1.5;    // separation between stacked boards
 
-let offset = 30;
+let offset = 40;
 let angle = 0;
 let linksVisible = false;
 
 // Flexible plate material length, measured along
 // its neutral centreline.
-let flexLength = 80;
+let flexLength = 116;
 let flexLengthFeasible = true;
 let flexMinimumLength = 0;
 let flexFailureReason = "";
 
 // Independent water-drop shape flexibility.
 // 0 = tighter curve, 100 = softer/wider curve.
-let flexFlexibility = 50;
+let flexFlexibility = 31;
 
 
 // ============================================================
