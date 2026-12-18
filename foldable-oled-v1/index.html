@@ -131,6 +131,26 @@ button.active{background:#24558b;border-color:#6caeff}
  </div>
 
  <div class="row">
+  <div class="control">
+   <label>Barrier extra length toward pivot X — mm</label>
+   <input id="barrierLengthRange" type="range"
+    min="0" max="600" step="1" value="0">
+  </div>
+  <input id="barrierLengthNumber" type="number"
+   min="0" max="600" step="1" value="0">
+ </div>
+
+ <div class="row">
+  <div class="control">
+   <label>Barrier vertical position — mm (+ up / − down)</label>
+   <input id="barrierVerticalRange" type="range"
+    min="-100" max="100" step="0.5" value="0">
+  </div>
+  <input id="barrierVerticalNumber" type="number"
+   min="-100" max="100" step="0.5" value="0">
+ </div>
+
+ <div class="row">
   <button id="showLink">Show hidden links</button>
   <button id="reset">Reset camera</button>
   <button id="close">Close 0°</button>
@@ -334,7 +354,9 @@ movingGroup.add(movingPlate);
 // Does NOT modify or constrain flexible OLED geometry.
 // ============================================================
 
-const cdTopBarrierY = (GAP+T)/2 + T/2 + 0.35;
+const cdTopBarrierBaseY = (GAP+T)/2 + T/2 + 0.35;
+let cdTopBarrierExtraLength = 0;
+let cdTopBarrierVerticalOffset = 0;
 
 const cdTopBarrier = new THREE.Mesh(
  new THREE.BoxGeometry(W,0.7,D),
@@ -361,6 +383,29 @@ const cdTopBarrierEdges = new THREE.LineSegments(
 
 cdTopBarrierEdges.position.copy(cdTopBarrier.position);
 scene.add(cdTopBarrierEdges);
+
+function updateVisibleBarrier(){
+
+ const scaleX =
+  (W + cdTopBarrierExtraLength) / W;
+
+ cdTopBarrier.scale.x = scaleX;
+ cdTopBarrierEdges.scale.x = scaleX;
+
+ // Original -X edge stays fixed.
+ // Extra length extends only toward +X / pivot side.
+ cdTopBarrier.position.x =
+  cdTopBarrierExtraLength / 2;
+
+ cdTopBarrier.position.y =
+  cdTopBarrierBaseY + cdTopBarrierVerticalOffset;
+
+ cdTopBarrierEdges.position.copy(
+  cdTopBarrier.position
+ );
+}
+
+updateVisibleBarrier();
 
 // ============================================================
 // PIVOT AXIS X
@@ -1233,6 +1278,16 @@ const flexLengthNumber = document.getElementById("flexLengthNumber");
 const flexFlexRange = document.getElementById("flexFlexRange");
 const flexFlexNumber = document.getElementById("flexFlexNumber");
 
+const barrierLengthRange =
+ document.getElementById("barrierLengthRange");
+const barrierLengthNumber =
+ document.getElementById("barrierLengthNumber");
+
+const barrierVerticalRange =
+ document.getElementById("barrierVerticalRange");
+const barrierVerticalNumber =
+ document.getElementById("barrierVerticalNumber");
+
 function setOffset(value){
 
  offset = Math.max(-50,Math.min(150,Number(value)||0));
@@ -1261,6 +1316,33 @@ function setFlexLength(value){
  flexLengthNumber.value = flexLength;
 
  updateModel();
+}
+
+function setBarrierLength(value){
+
+ cdTopBarrierExtraLength = Math.max(
+  0,Math.min(600,Number(value)||0)
+ );
+
+ barrierLengthRange.value = cdTopBarrierExtraLength;
+ barrierLengthNumber.value = cdTopBarrierExtraLength;
+
+ updateVisibleBarrier();
+}
+
+function setBarrierVertical(value){
+
+ const n = Number(value);
+
+ cdTopBarrierVerticalOffset = Math.max(
+  -100,
+  Math.min(100,Number.isFinite(n)?n:0)
+ );
+
+ barrierVerticalRange.value = cdTopBarrierVerticalOffset;
+ barrierVerticalNumber.value = cdTopBarrierVerticalOffset;
+
+ updateVisibleBarrier();
 }
 
 function setFlexFlexibility(value){
@@ -1311,6 +1393,22 @@ flexFlexNumber.addEventListener(
  "change",e=>setFlexFlexibility(e.target.value)
 );
 
+
+barrierLengthRange.addEventListener(
+ "input",e=>setBarrierLength(e.target.value)
+);
+
+barrierLengthNumber.addEventListener(
+ "change",e=>setBarrierLength(e.target.value)
+);
+
+barrierVerticalRange.addEventListener(
+ "input",e=>setBarrierVertical(e.target.value)
+);
+
+barrierVerticalNumber.addEventListener(
+ "change",e=>setBarrierVertical(e.target.value)
+);
 
 document.getElementById("showLink").addEventListener(
  "click",e=>{
