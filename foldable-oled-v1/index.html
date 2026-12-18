@@ -121,16 +121,6 @@ button.active{background:#24558b;border-color:#6caeff}
  </div>
 
  <div class="row">
-  <div class="control">
-   <label>Flexible plate minimum bend radius — mm</label>
-   <input id="flexBendRange" type="range"
-    min="3" max="60" step="0.5" value="8">
-  </div>
-  <input id="flexBendNumber" type="number"
-   min="3" max="60" step="0.5" value="8">
- </div>
-
- <div class="row">
   <button id="showLink">Show hidden links</button>
   <button id="reset">Reset camera</button>
   <button id="close">Close 0°</button>
@@ -196,13 +186,6 @@ let flexLength = 80;
 let flexLengthFeasible = true;
 let flexMinimumLength = 0;
 
-// Flexible plate bending failure simulation.
-let flexBendLimit = 8;
-let flexMinRadius = Infinity;
-let flexBroken = false;
-let flexBreakIndex = -1;
-let flexBreakStart = -1;
-let flexBreakEnd = -1;
 
 // ============================================================
 // SCENE
@@ -679,21 +662,221 @@ function flexEqualArcSamples(P0,P1,P2,P3,count) {
 
 
 // Main flexible plate update.
-function updateFlexiblePlate(B, Dworld, currentAngle) {
 
-    flexMinRadius = Infinity;
-    flexBroken = false;
-    flexBreakIndex = -1;
-    flexBreakStart = -1;
-    flexBreakEnd = -1;
+// ============================================================
+// CONTINUOUS WATER-DROP FLEXIBLE PLATE
+// Two smooth Bezier sections with a shared tangent.
+// No fracture, no missing geometry, no self-crossing loop.
+// ============================================================
+
+function flexWaterDropSamples(
+    P0, P3, startTangent, endTangent,
+    requestedLength, count
+) {
+
+    const chordVector = new THREE.Vector3().subVectors(P3,P0);
+    const chord = chordVector.length();
+
+    if (chord < 0.0001) return null;
+
+    const direction = chordVector.clone().normalize();
+
+    // Clockwise normal: the curve takes space on the
+    // outside/fold side instead of passing through itself.
+    const outward = new THREE.Vector3(
+        direction.y,
+        -direction.x,
+        0
+    ).normalize();
+
+    function makeCurves(height) {
+
+        const middle = P0.clone()
+            .add(P3)
+            .multiplyScalar(0.5)
+            .addScaledVector(outward,height);
+
+        const leftLength = P0.distanceTo(middle);
+        const rightLength = middle.distanceTo(P3);
+
+        const h1 = Math.max(0.001,leftLength*0.45);
+        const h2 = Math.max(0.001,rightLength*0.45);
+
+        const first = {
+            P0:P0.clone(),
+            P1:P0.clone().addScaledVector(startTangent,h1),
+            P2:middle.clone().addScaledVector(direction,-h1),
+            P3:middle.clone()
+        };
+
+        const second = {
+            P0:middle.clone(),
+            P1:middle.clone().addScaledVector(direction,h2),
+            P2:P3.clone().addScaledVector(endTangent,-h2),
+            P3:P3.clone()
+        };
+
+        return {first,second};
+    }
+
+    function measure(curves) {
+
+        return flexCurveLength(
+            curves.first.P0,
+            curves.first.P1,
+            curves.first.P2,
+            curves.first.P3,
+            500
+        ) + flexCurveLength(
+            curves.second.P0,
+            curves.second.P1,
+            curves.second.P2,
+            curves.second.P3,
+            500
+        );
+    }
+
+    // Minimum curve length for the current endpoints.
+    const minimumCurves = makeCurves(0);
+    const minimumLength = measure(minimumCurves);
+
+    if (requestedLength < minimumLength - 0.05) {
+        return {
+            feasible:false,
+            minimumLength
+        };
+    }
+
+    // Find the required water-drop depth.
+    let low = 0;
+    let high = Math.max(20,requestedLength*2);
+
+    while (
+        measure(makeCurves(high)) < requestedLength &&
+        high < 10000
+    ) {
+        high *= 2;
+    }
+
+    if (high >= 10000 &&
+        measure(makeCurves(high)) < requestedLength) {
+        return {
+            feasible:false,
+            minimumLength
+        };
+    }
+
+    for (let i=0; i<48; i++) {
+
+        const mid = (low+high)/2;
+        const length = measure(makeCurves(mid));
+
+        if (length < requestedLength) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+
+    const curves = makeCurves((low+high)/2);
+
+    // Build one continuous arc-length lookup.
+    const lookup = [];
+    let total = 0;
+    let previous = null;
+
+    function addCurve(curve,steps) {
+
+        for (let i=0; i<=steps; i++) {
+
+            if (lookup.length && i===0) continue;
+
+            const t = i/steps;
+
+            const point = flexBezierPoint(
+                curve.P0,curve.P1,curve.P2,curve.P3,t
+            );
+
+            const tangent = flexBezierTangent(
+                curve.P0,curve.P1,curve.P2,curve.P3,t
+            );
+
+            if (previous) {
+                total += point.distanceTo(previous);
+            }
+
+            lookup.push({
+                point:point.clone(),
+                tangent:tangent.clone(),
+                distance:total
+            });
+
+            previous = point.clone();
+        }
+    }
+
+    addCurve(curves.first,1000);
+    addCurve(curves.second,1000);
+
+    const samples = [];
+
+    for (let i=0; i<=count; i++) {
+
+        const target = total*i/count;
+
+        let lo = 0;
+        let hi = lookup.length-1;
+
+        while (hi-lo>1) {
+
+            const mid = Math.floor((lo+hi)/2);
+
+            if (lookup[mid].distance < target) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+
+        const a = lookup[lo];
+        const b = lookup[hi];
+
+        const span = b.distance-a.distance;
+
+        const ratio = span>0
+            ? (target-a.distance)/span
+            : 0;
+
+        const point = a.point.clone().lerp(b.point,ratio);
+
+        const tangent = a.tangent.clone()
+            .lerp(b.tangent,ratio)
+            .normalize();
+
+        samples.push({point,tangent});
+    }
+
+    return {
+        feasible:true,
+        samples,
+        measuredLength:total,
+        minimumLength,
+        waterDropDepth:(low+high)/2
+    };
+}
+
+
+// ============================================================
+// MAIN FLEXIBLE PLATE UPDATE
+// ============================================================
+
+function updateFlexiblePlate(B,Dworld,currentAngle) {
 
     const P0 = B.clone();
     const P3 = Dworld.clone();
 
-    // Fixed endpoint tangent on AB.
     const startTangent = new THREE.Vector3(1,0,0);
 
-    // Endpoint tangent follows the existing rotating plate.
     const endTangent = new THREE.Vector3(-1,0,0)
         .applyEuler(movingGroup.rotation)
         .normalize();
@@ -702,120 +885,66 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
 
     flexMinimumLength = chord;
 
-    const controls = solveFlexHandle(
+    const sampled = flexWaterDropSamples(
         P0,
         P3,
         startTangent,
         endTangent,
-        flexLength
+        flexLength,
+        FLEX_SEGMENTS
     );
 
-    if (!controls) {
+    if (!sampled || !sampled.feasible) {
 
         flexLengthFeasible = false;
         flexiblePlate.visible = false;
 
         return {
             feasible:false,
-            minimum:chord
+            minimum:sampled?.minimumLength ?? chord,
+            curveType:"water-drop"
         };
     }
 
     flexLengthFeasible = true;
     flexiblePlate.visible = true;
 
-    const sampled = flexEqualArcSamples(
-        P0,
-        controls.P1,
-        controls.P2,
-        P3,
-        FLEX_SEGMENTS
-    );
-
-
-    // --------------------------------------------------------
-    // LOCAL BENDING RADIUS TEST
-    // --------------------------------------------------------
-
-    for (let i = 1; i < FLEX_SEGMENTS; i++) {
-
-        const p0 = sampled.samples[i-1].point;
-        const p1 = sampled.samples[i].point;
-        const p2 = sampled.samples[i+1].point;
-
-        const a = p0.distanceTo(p1);
-        const b = p1.distanceTo(p2);
-        const c = p0.distanceTo(p2);
-
-        const cross = new THREE.Vector3()
-            .subVectors(p1,p0)
-            .cross(
-                new THREE.Vector3().subVectors(p2,p0)
-            ).length();
-
-        if (cross > 1e-9) {
-
-            const radius = (a*b*c)/(2*cross);
-
-            if (radius < flexMinRadius) {
-                flexMinRadius = radius;
-                flexBreakIndex = i;
-            }
-        }
-    }
-
-    // Break if the local radius is below the selected limit.
-    if (
-        Number.isFinite(flexMinRadius) &&
-        flexMinRadius < flexBendLimit &&
-        flexBreakIndex > 2
-    ) {
-        flexBroken = true;
-        flexBreakStart = Math.max(1,flexBreakIndex-1);
-        flexBreakEnd = Math.min(
-            FLEX_SEGMENTS-1,
-            flexBreakIndex+1
-        );
-    }
-
     const positions = [];
     const indices = [];
 
-    const rowSize = FLEX_WIDTH_SEGMENTS + 1;
+    const rowSize = FLEX_WIDTH_SEGMENTS+1;
 
     function vertexIndex(layer,i,j) {
 
-        return layer * (FLEX_SEGMENTS+1) * rowSize
-            + i * rowSize
+        return layer*(FLEX_SEGMENTS+1)*rowSize
+            + i*rowSize
             + j;
     }
 
-    // Two thickness surfaces.
-    for (let layer = 0; layer < 2; layer++) {
+    // Full thickness surfaces.
+    for (let layer=0; layer<2; layer++) {
 
         const thicknessOffset =
-            layer === 0
+            layer===0
                 ? FLEX_THICKNESS/2
                 : -FLEX_THICKNESS/2;
 
-        for (let i = 0; i <= FLEX_SEGMENTS; i++) {
+        for (let i=0; i<=FLEX_SEGMENTS; i++) {
 
             const item = sampled.samples[i];
 
             const point = item.point;
             const tangent = item.tangent;
 
-            // Bend-plane normal. No twist across width.
             const normal = new THREE.Vector3(
                 -tangent.y,
                 tangent.x,
                 0
             ).normalize();
 
-            for (let j = 0; j <= FLEX_WIDTH_SEGMENTS; j++) {
+            for (let j=0; j<=FLEX_WIDTH_SEGMENTS; j++) {
 
-                const z =
-                    -FLEX_WIDTH/2
+                const z = -FLEX_WIDTH/2
                     + (j/FLEX_WIDTH_SEGMENTS)*FLEX_WIDTH;
 
                 const vertex = point.clone()
@@ -823,21 +952,19 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
 
                 vertex.z = z;
 
-                positions.push(vertex.x,vertex.y,vertex.z);
+                positions.push(
+                    vertex.x,
+                    vertex.y,
+                    vertex.z
+                );
             }
         }
     }
 
-    // Top and bottom surfaces.
-    for (let i = 0; i < FLEX_SEGMENTS; i++) {
+    // Top and bottom surfaces — no break gaps.
+    for (let i=0; i<FLEX_SEGMENTS; i++) {
 
-        if (
-            flexBroken &&
-            i >= flexBreakStart &&
-            i < flexBreakEnd
-        ) continue;
-
-        for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
+        for (let j=0; j<FLEX_WIDTH_SEGMENTS; j++) {
 
             const a = vertexIndex(0,i,j);
             const b = vertexIndex(0,i+1,j);
@@ -856,13 +983,7 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
     }
 
     // Both width side walls.
-    for (let i = 0; i < FLEX_SEGMENTS; i++) {
-
-        if (
-            flexBroken &&
-            i >= flexBreakStart &&
-            i < flexBreakEnd
-        ) continue;
+    for (let i=0; i<FLEX_SEGMENTS; i++) {
 
         for (const j of [0,FLEX_WIDTH_SEGMENTS]) {
 
@@ -875,31 +996,10 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
         }
     }
 
-
-    // Exposed faces at the two ends of the break.
-    if (flexBroken) {
-
-        for (const i of [flexBreakStart,flexBreakEnd]) {
-
-            for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
-
-                const topA = vertexIndex(0,i,j);
-                const topB = vertexIndex(0,i,j+1);
-                const bottomA = vertexIndex(1,i,j);
-                const bottomB = vertexIndex(1,i,j+1);
-
-                indices.push(
-                    topA,bottomA,topB,
-                    topB,bottomA,bottomB
-                );
-            }
-        }
-    }
-
-    // Both end walls.
+    // Two normal end walls.
     for (const i of [0,FLEX_SEGMENTS]) {
 
-        for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
+        for (let j=0; j<FLEX_WIDTH_SEGMENTS; j++) {
 
             const a = vertexIndex(0,i,j);
             const b = vertexIndex(0,i,j+1);
@@ -927,12 +1027,12 @@ function updateFlexiblePlate(B, Dworld, currentAngle) {
         feasible:true,
         minimum:chord,
         measuredLength:sampled.measuredLength,
-        minimumBendRadius:flexMinRadius,
-        bendLimit:flexBendLimit,
-        broken:flexBroken,
-        breakIndex:flexBreakIndex
+        curveType:"continuous-water-drop",
+        waterDropDepth:sampled.waterDropDepth,
+        broken:false
     };
 }
+
 
 
 // ============================================================
@@ -1054,14 +1154,7 @@ function updateModel(){
   "X offset: <b>"+offset.toFixed(1)+" mm</b> · " +
   "Angle: <b>"+angle.toFixed(1)+"°</b><br>" +
   "Flexible length: <b>"+flexLength.toFixed(1)+" mm</b><br>" +
-  "Minimum bend radius: <b>" +
-    (Number.isFinite(flexMinRadius)
-      ? flexMinRadius.toFixed(2)+" mm"
-      : "—") +
-    "</b> · Limit: <b>"+flexBendLimit.toFixed(1)+" mm</b><br>" +
-  (flexBroken
-    ? "<b style='color:#ff806f'>BROKEN — bend limit exceeded</b><br>"
-    : "<b style='color:#80d7a8'>FLEXIBLE PLATE INTACT</b><br>") +
+  "<b style='color:#80d7a8'>CONTINUOUS WATER-DROP CURVE</b><br>" +
   (flexLengthFeasible
     ? "Curve length locked<br>"
     : "<b style='color:#ff9b83'>Length too short — minimum chord: "
@@ -1082,9 +1175,6 @@ const angleNumber = document.getElementById("angleNumber");
 
 const flexLengthRange = document.getElementById("flexLengthRange");
 const flexLengthNumber = document.getElementById("flexLengthNumber");
-
-const flexBendRange = document.getElementById("flexBendRange");
-const flexBendNumber = document.getElementById("flexBendNumber");
 
 function setOffset(value){
 
@@ -1117,21 +1207,6 @@ function setFlexLength(value){
 }
 
 
-function setFlexBendLimit(value){
-
- const n = Number(value);
-
- flexBendLimit = Math.max(
-  3,
-  Math.min(60,Number.isFinite(n) ? n : 8)
- );
-
- flexBendRange.value = flexBendLimit;
- flexBendNumber.value = flexBendLimit;
-
- updateModel();
-}
-
 offsetRange.addEventListener(
  "input",e=>setOffset(e.target.value)
 );
@@ -1156,14 +1231,6 @@ flexLengthNumber.addEventListener(
  "change",e=>setFlexLength(e.target.value)
 );
 
-
-flexBendRange.addEventListener(
- "input",e=>setFlexBendLimit(e.target.value)
-);
-
-flexBendNumber.addEventListener(
- "change",e=>setFlexBendLimit(e.target.value)
-);
 
 document.getElementById("showLink").addEventListener(
  "click",e=>{
@@ -1262,11 +1329,10 @@ window.getSheetState = ()=>({
   developedLengthMM:flexLength,
   widthMM:FLEX_WIDTH,
   thicknessMM:FLEX_THICKNESS,
-  minimumBendRadiusLimitMM:flexBendLimit,
-  measuredMinimumBendRadiusMM:
-   Number.isFinite(flexMinRadius) ? flexMinRadius : null,
-  broken:flexBroken,
-  breakIndex:flexBreakIndex,
+  curveType:"continuous-water-drop",
+  breakEffect:false,
+  selfCrossingCurve:false,
+  waterDropGeometry:true,
   lengthFeasible:flexLengthFeasible
  },
 
@@ -1413,7 +1479,7 @@ function bpSSCreateReport(id, imageInfo) {
         simulator: {
             version: "BLUCKY 3D Rigid Plate Pivot V2",
             model: "Two rigid 16:10 plates connected through offset pivot links",
-            solver: "Minimum bending-energy curvature distribution",
+            solver: "Continuous two-section water-drop Bezier curve",
             physicsNote:
                 "3D rigid-body kinematic prototype; not a validated mechanical design."
         },
