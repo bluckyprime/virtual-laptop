@@ -334,7 +334,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080e18);
 
 const camera = new THREE.PerspectiveCamera(
- 38, sceneBox.clientWidth / sceneBox.clientHeight, 0.1, 4000
+ 38, sceneBox.clientWidth / sceneBox.clientHeight, 5, 2500
 );
 
 camera.position.set(470,360,560);
@@ -443,65 +443,7 @@ displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 
 
 // ============================================================
-// BP_BACKSIDE_STRONG_BLUR_V1
-//
-// Separate low-resolution blur texture.
-// The original displayCanvas and displayTexture remain sharp.
-// ============================================================
-
-const backsideBlurCanvas = document.createElement("canvas");
-backsideBlurCanvas.width = 320;
-backsideBlurCanvas.height = 180;
-
-const backsideBlurContext =
-    backsideBlurCanvas.getContext("2d", {alpha:false});
-
-const backsideBlurTexture =
-    new THREE.CanvasTexture(backsideBlurCanvas);
-
-backsideBlurTexture.colorSpace = THREE.SRGBColorSpace;
-backsideBlurTexture.generateMipmaps = true;
-backsideBlurTexture.minFilter = THREE.LinearMipmapLinearFilter;
-backsideBlurTexture.magFilter = THREE.LinearFilter;
-
-let backsideBlurFrameCounter = 0;
-const BACKSIDE_BLUR_RADIUS = 13;
-
-function updateBacksideBlurTexture(force=false) {
-
-    backsideBlurFrameCounter++;
-
-    // Update every third frame to reduce mobile GPU/CPU work.
-    if (!force && backsideBlurFrameCounter % 3 !== 0) {
-        return;
-    }
-
-    const ctx = backsideBlurContext;
-
-    ctx.save();
-    ctx.filter = "none";
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(
-        0, 0,
-        backsideBlurCanvas.width,
-        backsideBlurCanvas.height
-    );
-
-    // Strong blur on a smaller canvas.
-    ctx.filter = "blur(" + BACKSIDE_BLUR_RADIUS + "px)";
-
-    ctx.drawImage(
-        displayCanvas,
-        0, 0,
-        backsideBlurCanvas.width,
-        backsideBlurCanvas.height
-    );
-
-    ctx.restore();
-
-    backsideBlurTexture.needsUpdate = true;
-}
-
+// Backside blur uses the original displayTexture directly.
 
 let displayVideoPlaying=true;
 let displayVideoTime=0;
@@ -638,12 +580,11 @@ function drawDisplayVideo(t){
  displayTexture.needsUpdate=true;
 
  // Keep the backside synchronized with the same image.
- updateBacksideBlurTexture();
+ // Backside shader samples displayTexture directly.
 }
 
 
 drawDisplayVideo(0);
-updateBacksideBlurTexture(true);
 
 function updateDisplayVideoControl(){
  const b=document.getElementById("videoPlayPause");
@@ -1019,43 +960,96 @@ const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     polygonOffsetUnits: -1
 });
 
-continuousDisplayMaterial.onBeforeCompile = function(shader) {
 
-    shader.uniforms.bpBacksideBlurMap = {
-        value: backsideBlurTexture
-    };
+continuousDisplayMaterial.onBeforeCompile = function(shader) {
 
     const mapChunk = "#include <map_fragment>";
 
     if (!shader.fragmentShader.includes(mapChunk)) {
         throw new Error(
-            "BP backside blur: Three.js map_fragment chunk missing."
+            "BP shared-texture blur: map_fragment chunk missing."
         );
     }
 
-    shader.fragmentShader = shader.fragmentShader.replace(
-        "void main() {",
-        "uniform sampler2D bpBacksideBlurMap;\nvoid main() {"
-    );
-
-    shader.fragmentShader = shader.fragmentShader.replace(
-        mapChunk,
-        `
+    const blurChunk = `
         #ifdef USE_MAP
+
+            vec2 bpBlurStep = vec2(
+                42.0 / 1280.0,
+                42.0 / 720.0
+            );
+
+            vec4 bpSharpSample =
+                texture2D(map, vMapUv);
+
+            vec4 bpBlurSample =
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(-bpBlurStep.x, -bpBlurStep.y)
+                ) * 1.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(0.0, -bpBlurStep.y)
+                ) * 2.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(bpBlurStep.x, -bpBlurStep.y)
+                ) * 1.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(-bpBlurStep.x, 0.0)
+                ) * 2.0 +
+
+                texture2D(map, vMapUv) * 4.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(bpBlurStep.x, 0.0)
+                ) * 2.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(-bpBlurStep.x, bpBlurStep.y)
+                ) * 1.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(0.0, bpBlurStep.y)
+                ) * 2.0 +
+
+                texture2D(
+                    map,
+                    vMapUv + vec2(bpBlurStep.x, bpBlurStep.y)
+                ) * 1.0;
+
+            bpBlurSample /= 16.0;
+
+            // Front remains sharp.
+            // Reverse side uses the same texture with blur.
             vec4 sampledDiffuseColor = gl_FrontFacing
-                ? texture2D(bpBacksideBlurMap, vMapUv)
-                : texture2D(map, vMapUv);
+                ? bpBlurSample
+                : bpSharpSample;
 
             sampledDiffuseColor *= diffuseColor;
             diffuseColor = sampledDiffuseColor;
+
         #endif
-        `
+    `;
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+        mapChunk,
+        blurChunk
     );
 };
 
 continuousDisplayMaterial.customProgramCacheKey = function() {
-    return "BP_SINGLE_MESH_BACKSIDE_BLUR_V1";
+    return "BP_SINGLE_TEXTURE_BACKSIDE_BLUR_V2";
 };
+
 
 let continuousDisplayGeometry = new THREE.BufferGeometry();
 
@@ -1856,10 +1850,9 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
         // Preserve the last successfully generated OLED mesh.
         // Never destroy or hide a valid sheet just because
         // the next solver attempt failed.
-        const hasPreviousGeometry =
-            !!flexiblePlate.geometry?.attributes?.position?.count;
-
-        flexiblePlate.visible = hasPreviousGeometry;
+        // Keep physical solver geometry, but render only the
+        // continuous double-sided display skin.
+        flexiblePlate.visible = false;
         continuousDisplayMesh.visible = false;
 
         return {
@@ -1872,7 +1865,9 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
 
     flexLengthFeasible = true;
     flexFailureReason = "";
-    flexiblePlate.visible = true;
+    // Physical mesh remains available to the solver.
+    // The continuous display skin is the visible OLED surface.
+    flexiblePlate.visible = false;
 
     const positions = [];
     const indices = [];
