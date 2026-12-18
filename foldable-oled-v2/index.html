@@ -52,6 +52,26 @@ button.active{background:#24558b;border-color:#6caeff}
  border-top:1px solid #25364c;padding-top:6px;margin-top:6px
 }
 .small{font-size:9px;color:#839ab5}
+.toolGroup{
+ margin:7px 0;border:1px solid #263d58;
+ border-radius:9px;background:#101d2e;overflow:hidden
+}
+.toolGroup>summary{
+ list-style:none;cursor:pointer;padding:10px 12px;
+ color:#bcd8f5;font-size:11px;font-weight:bold;
+ letter-spacing:.5px;display:flex;align-items:center;
+ justify-content:space-between
+}
+.toolGroup>summary::-webkit-details-marker{display:none}
+.toolGroup>summary:after{
+ content:"＋";color:#75baff;font-size:14px
+}
+.toolGroup[open]>summary:after{content:"−"}
+.toolGroupBody{padding:4px 10px 9px}
+.toolGroup .row{margin:7px 0}
+#defaultSaveStatus{
+ font-size:10px;color:#8fbfff;padding:4px 2px
+}
 @media(max-width:600px){
  header{height:40px}
  #controls{max-height:36vh}
@@ -89,83 +109,157 @@ button.active{background:#24558b;border-color:#6caeff}
 
 <div id="controls">
 
- <div class="row">
-  <div class="control">
-   <label>Pivot offset X from BD — mm (0 = BD, + = outward)</label>
-   <input id="offsetRange" type="range"
-    min="-50" max="150" step="1" value="40">
+ <details class="toolGroup" open id="groupGeometry">
+  <summary>GEOMETRY — PLATE WIDTH & THICKNESS</summary>
+  <div class="toolGroupBody">
+   <div class="row">
+    <div class="control">
+     <label>AB + CD plate width / OLED width — mm</label>
+     <input id="widthRange" type="range"
+      min="200" max="600" step="0.1" value="457.2">
+    </div>
+    <input id="widthNumber" type="number"
+     min="200" max="600" step="0.1" value="457.2">
+   </div>
+
+   <div class="row">
+    <div class="control">
+     <label>AB + CD + OLED thickness — mm</label>
+     <input id="thicknessRange" type="range"
+      min="0.5" max="12" step="0.1" value="3">
+    </div>
+    <input id="thicknessNumber" type="number"
+     min="0.5" max="12" step="0.1" value="3">
+   </div>
+
+   <div class="small">
+    Both rigid plates change together.
+    The continuous OLED follows the same width and thickness.
+   </div>
   </div>
-  <input id="offsetNumber" type="number"
-   min="-50" max="150" step="1" value="40">
- </div>
+ </details>
 
- <div class="row">
-  <div class="control">
-   <label>CD plate rotation — degrees</label>
-   <input id="angleRange" type="range"
-    min="0" max="135" step="1" value="0">
+ <details class="toolGroup" open id="groupMotion">
+  <summary>MOVEMENT & PIVOT</summary>
+  <div class="toolGroupBody">
+
+   <div class="row">
+    <div class="control">
+     <label>Pivot offset X from BD — mm (0 = BD, + = outward)</label>
+     <input id="offsetRange" type="range"
+      min="-50" max="150" step="1" value="40">
+    </div>
+    <input id="offsetNumber" type="number"
+     min="-50" max="150" step="1" value="40">
+   </div>
+
+   <div class="row">
+    <div class="control">
+     <label>CD plate rotation — degrees</label>
+     <input id="angleRange" type="range"
+      min="0" max="135" step="1" value="0">
+    </div>
+    <input id="angleNumber" type="number"
+     min="0" max="135" step="1" value="0">
+   </div>
+
+   <div class="row">
+    <button id="showLink">Show hidden links</button>
+    <button id="reset">Reset camera</button>
+    <button id="close">Close 0°</button>
+    <button id="open">Open 135°</button>
+   </div>
+
   </div>
-  <input id="angleNumber" type="number"
-   min="0" max="135" step="1" value="0">
- </div>
+ </details>
 
+ <details class="toolGroup" id="groupOLED">
+  <summary>FLEXIBLE OLED — LENGTH & FLEXIBILITY</summary>
+  <div class="toolGroupBody">
 
- <div class="row">
-  <div class="control">
-   <label>Flexible plate developed length — mm</label>
-   <input id="flexLengthRange" type="range"
-    min="20" max="500" step="1" value="116">
+   <div class="row">
+    <div class="control">
+     <label>Flexible plate developed length — mm</label>
+     <input id="flexLengthRange" type="range"
+      min="20" max="500" step="1" value="116">
+    </div>
+    <input id="flexLengthNumber" type="number"
+     min="20" max="500" step="1" value="116">
+   </div>
+
+   <div class="row">
+    <div class="control">
+     <label>Flexible plate flexibility — % (low = tighter, high = softer)</label>
+     <input id="flexFlexRange" type="range"
+      min="0" max="100" step="1" value="31">
+    </div>
+    <input id="flexFlexNumber" type="number"
+     min="0" max="100" step="1" value="31">
+   </div>
+
   </div>
-  <input id="flexLengthNumber" type="number"
-   min="20" max="500" step="1" value="116">
- </div>
+ </details>
 
- <div class="row">
-  <div class="control">
-   <label>Flexible plate flexibility — % (low = tighter, high = softer)</label>
-   <input id="flexFlexRange" type="range"
-    min="0" max="100" step="1" value="31">
+ <details class="toolGroup" id="groupBarrier">
+  <summary>RED BARRIER — POSITION & LENGTH</summary>
+  <div class="toolGroupBody">
+
+   <div class="row">
+    <div class="control">
+     <label>Barrier extra length toward pivot X — mm</label>
+     <input id="barrierLengthRange" type="range"
+      min="0" max="600" step="1" value="0">
+    </div>
+    <input id="barrierLengthNumber" type="number"
+     min="0" max="600" step="1" value="0">
+   </div>
+
+   <div class="row">
+    <div class="control">
+     <label>Barrier vertical position — mm (+ up / − down)</label>
+     <input id="barrierVerticalRange" type="range"
+      min="-100" max="100" step="0.5" value="0">
+    </div>
+    <input id="barrierVerticalNumber" type="number"
+     min="-100" max="100" step="0.5" value="0">
+   </div>
+
   </div>
-  <input id="flexFlexNumber" type="number"
-   min="0" max="100" step="1" value="31">
- </div>
+ </details>
 
- <div class="row">
-  <div class="control">
-   <label>Barrier extra length toward pivot X — mm</label>
-   <input id="barrierLengthRange" type="range"
-    min="0" max="600" step="1" value="0">
+ <details class="toolGroup" id="groupDefaults">
+  <summary>STARTUP DEFAULTS — GITHUB</summary>
+  <div class="toolGroupBody">
+   <div class="small">
+    Save the complete current model settings as the next startup state.
+    Uses the same temporary GitHub token as screenshot upload.
+   </div>
+   <div class="row">
+    <button id="saveDefaults" type="button">
+     SET DEFAULT — SAVE CURRENT MODEL
+    </button>
+   </div>
+   <div id="defaultSaveStatus" role="status">
+    No new default settings saved yet.
+   </div>
   </div>
-  <input id="barrierLengthNumber" type="number"
-   min="0" max="600" step="1" value="0">
- </div>
+ </details>
 
- <div class="row">
-  <div class="control">
-   <label>Barrier vertical position — mm (+ up / − down)</label>
-   <input id="barrierVerticalRange" type="range"
-    min="-100" max="100" step="0.5" value="0">
+ <details class="toolGroup" id="groupReadout">
+  <summary>LIVE TECHNICAL READOUT</summary>
+  <div class="toolGroupBody">
+   <div id="readout">
+    <div id="status">Building model...</div>
+    <div class="small">
+     Drag = orbit · Pinch = zoom · Two fingers = pan
+    </div>
+   </div>
   </div>
-  <input id="barrierVerticalNumber" type="number"
-   min="-100" max="100" step="0.5" value="0">
- </div>
-
- <div class="row">
-  <button id="showLink">Show hidden links</button>
-  <button id="reset">Reset camera</button>
-  <button id="close">Close 0°</button>
-  <button id="open">Open 135°</button>
- </div>
-
- <div id="readout">
-  <div id="status">Building model...</div>
-  <div class="small">
-   Drag = orbit · Pinch = zoom · Two fingers = pan
-  </div>
- </div>
+ </details>
 
 </div>
 
+<details class="toolGroup" id="groupInspection"><summary>INSPECTION & SCREENSHOT</summary>
 <div id="bpSSCapturePanel"
  style="padding:8px 12px;background:#0a1320;
  border-top:1px solid #263a54;font-size:11px">
@@ -188,6 +282,7 @@ button.active{background:#24558b;border-color:#6caeff}
   Screenshot workflow ready.
  </div>
 </div>
+</details>
 
 </div>
 
@@ -201,9 +296,11 @@ import { OrbitControls } from
 // DIMENSIONS
 // ============================================================
 
-const W = 215.625;  // panel length, mm
-const D = 457.2;    // OLED-connected width: 18 inches, mm
-const T = 3;        // plate thickness, mm
+const W = 215.625;  // panel length — unchanged
+let D = 457.2;      // shared AB/CD/OLED width
+let T = 3;          // shared AB/CD/OLED thickness
+const BASE_D = 457.2;
+const BASE_T = 3;
 const GAP = 1.5;    // separation between stacked boards
 
 let offset = 40;
@@ -220,6 +317,7 @@ let flexFailureReason = "";
 // Independent water-drop shape flexibility.
 // 0 = tighter curve, 100 = softer/wider curve.
 let flexFlexibility = 31;
+let lastModelMetrics = { BX:null, DX:null, flexResult:null };
 
 
 // ============================================================
@@ -554,8 +652,8 @@ movingGroup.add(labels.D);
 
 const FLEX_SEGMENTS = 120;
 const FLEX_WIDTH_SEGMENTS = 24;
-const FLEX_THICKNESS = T;
-const FLEX_WIDTH = D;
+let FLEX_THICKNESS = T;
+let FLEX_WIDTH = D;
 
 const flexibleMaterial = new THREE.MeshStandardMaterial({
     color: 0x5595bd,
@@ -1313,6 +1411,24 @@ function updateModel(){
 
  const halfSeparation = (GAP+T)/2;
 
+ // Shared live geometry controls.
+ const widthScale = D / BASE_D;
+ const thicknessScale = T / BASE_T;
+
+ fixedGroup.scale.z = widthScale;
+ movingGroup.scale.z = widthScale;
+
+ axis.scale.y = widthScale;
+
+ fixedPlate.scale.y = thicknessScale;
+ movingPlate.scale.y = thicknessScale;
+
+ FLEX_WIDTH = D;
+ FLEX_THICKNESS = T;
+
+ fixedPlate.position.y = -halfSeparation;
+
+
  // X lies to the right of the common BD edge.
  const pivotX = W/2 + offset;
 
@@ -1414,9 +1530,10 @@ function updateModel(){
  // Link dimensions.
  const BX = B.distanceTo(X);
  const DX = Dlocal.length();
+ lastModelMetrics = { BX, DX, flexResult };
 
  document.getElementById("status").innerHTML =
-  "AB fixed · CD rotating · <b>16:10</b><br>" +
+  "AB fixed · CD rotating · <b>18-inch adjustable width</b><br>" +
   "Plate: <b>"+D+" × "+W+" × "+T+" mm</b><br>" +
   "X offset: <b>"+offset.toFixed(1)+" mm</b> · " +
   "Angle: <b>"+angle.toFixed(1)+"°</b><br>" +
@@ -1434,6 +1551,11 @@ function updateModel(){
 // ============================================================
 // INPUT CONTROLS
 // ============================================================
+
+const widthRange = document.getElementById("widthRange");
+const widthNumber = document.getElementById("widthNumber");
+const thicknessRange = document.getElementById("thicknessRange");
+const thicknessNumber = document.getElementById("thicknessNumber");
 
 const offsetRange = document.getElementById("offsetRange");
 const offsetNumber = document.getElementById("offsetNumber");
@@ -1456,6 +1578,22 @@ const barrierVerticalRange =
  document.getElementById("barrierVerticalRange");
 const barrierVerticalNumber =
  document.getElementById("barrierVerticalNumber");
+
+function setWidth(value){
+ const n = Number(value);
+ D = Math.max(200,Math.min(600,Number.isFinite(n)?n:BASE_D));
+ widthRange.value = D;
+ widthNumber.value = D;
+ updateModel();
+}
+
+function setThickness(value){
+ const n = Number(value);
+ T = Math.max(0.5,Math.min(12,Number.isFinite(n)?n:BASE_T));
+ thicknessRange.value = T;
+ thicknessNumber.value = T;
+ updateModel();
+}
 
 function setOffset(value){
 
@@ -1529,6 +1667,12 @@ function setFlexFlexibility(value){
  updateModel();
 }
 
+
+widthRange.addEventListener("input",e=>setWidth(e.target.value));
+widthNumber.addEventListener("change",e=>setWidth(e.target.value));
+
+thicknessRange.addEventListener("input",e=>setThickness(e.target.value));
+thicknessNumber.addEventListener("change",e=>setThickness(e.target.value));
 
 offsetRange.addEventListener(
  "input",e=>setOffset(e.target.value)
@@ -1612,9 +1756,93 @@ document.getElementById("open").addEventListener(
 );
 
 // ============================================================
+// LOAD SAVED GITHUB STARTUP DEFAULTS
+// ============================================================
+
+async function loadStartupDefaults(){
+ try{
+  const url =
+   "https://raw.githubusercontent.com/bluckyprime/virtual-laptop/main/foldable-oled-v2/default-settings.json";
+
+  const response = await fetch(url,{cache:"no-store"});
+  if(!response.ok) return;
+
+  const s = await response.json();
+  if(s.schemaVersion !== 1) return;
+
+  if(s.dimensions){
+   if(Number.isFinite(s.dimensions.panelWidthMM))
+    D = Math.max(200,Math.min(600,s.dimensions.panelWidthMM));
+
+   if(Number.isFinite(s.dimensions.plateThicknessMM))
+    T = Math.max(0.5,Math.min(12,s.dimensions.plateThicknessMM));
+  }
+
+  if(s.controls){
+   const c = s.controls;
+
+   if(Number.isFinite(c.pivotOffsetXFromBD_MM))
+    offset = Math.max(-50,Math.min(150,c.pivotOffsetXFromBD_MM));
+
+   if(Number.isFinite(c.cdPlateRotationDegrees))
+    angle = Math.max(0,Math.min(135,c.cdPlateRotationDegrees));
+
+   if(Number.isFinite(c.flexiblePlateDevelopedLengthMM))
+    flexLength = Math.max(20,Math.min(500,c.flexiblePlateDevelopedLengthMM));
+
+   if(Number.isFinite(c.flexiblePlateFlexibilityPercent))
+    flexFlexibility = Math.max(0,Math.min(100,c.flexiblePlateFlexibilityPercent));
+
+   if(Number.isFinite(c.barrierExtraLengthTowardPivotX_MM))
+    cdTopBarrierExtraLength = Math.max(0,Math.min(600,c.barrierExtraLengthTowardPivotX_MM));
+
+   if(Number.isFinite(c.barrierVerticalPositionMM))
+    cdTopBarrierVerticalOffset = Math.max(-100,Math.min(100,c.barrierVerticalPositionMM));
+
+   linksVisible = !!c.hiddenLinksVisible;
+  }
+
+  widthRange.value = widthNumber.value = D;
+  thicknessRange.value = thicknessNumber.value = T;
+
+  offsetRange.value = offsetNumber.value = offset;
+  angleRange.value = angleNumber.value = angle;
+
+  flexLengthRange.value = flexLengthNumber.value = flexLength;
+  flexFlexRange.value = flexFlexNumber.value = flexFlexibility;
+
+  barrierLengthRange.value = barrierLengthNumber.value = cdTopBarrierExtraLength;
+  barrierVerticalRange.value = barrierVerticalNumber.value = cdTopBarrierVerticalOffset;
+
+  const linkButton = document.getElementById("showLink");
+  linkButton.classList.toggle("active",linksVisible);
+  linkButton.textContent = linksVisible ? "Hide hidden links" : "Show hidden links";
+
+  if(s.view){
+   if(Array.isArray(s.view.cameraPosition) && s.view.cameraPosition.length===3)
+    camera.position.fromArray(s.view.cameraPosition);
+
+   if(Array.isArray(s.view.orbitTarget) && s.view.orbitTarget.length===3)
+    orbit.target.fromArray(s.view.orbitTarget);
+
+   if(Array.isArray(s.view.openToolGroups)){
+    for(const group of document.querySelectorAll("#controls details, #groupInspection"))
+     group.open = s.view.openToolGroups.includes(group.id);
+   }
+
+   orbit.update();
+  }
+
+ }catch(error){
+  console.warn("Could not load saved defaults; using built-in defaults.",error);
+ }
+}
+
+// ============================================================
 // RESIZE + RENDER
 // ============================================================
 
+await loadStartupDefaults();
 updateModel();
 
 function resize(){
@@ -1649,28 +1877,59 @@ animate();
 window.renderSheetNow = ()=>renderer.render(scene,camera);
 
 window.getSheetState = ()=>({
+ model:"BLUCKY_3D_RIGID_PLATE_PIVOT_V2_CONTINUOUS_FLEXIBLE_OLED",
+ projectVersion:"V2",
 
- model:"BLUCKY_3D_RIGID_PLATE_PIVOT_V2_PLATES_ONLY",
-
- plateRatio:"16:10",
- plateWidthMM:D,
- plateLengthMM:W,
- plateThicknessMM:T,
-
- fixedPlate:"AB",
- movingPlate:"CD",
-
- points:{
-  A:"left edge of AB",
-  B:"right edge of AB",
-  C:"left edge of CD",
-  D:"right edge of CD",
-  X:"offset pivot axis"
+ dimensions:{
+  panelLengthMM:W,
+  sharedPanelWidthMM:D,
+  plateThicknessMM:T,
+  oledWidthMM:FLEX_WIDTH,
+  oledThicknessMM:FLEX_THICKNESS,
+  baseGapMM:GAP,
+  widthScale:Number((D/BASE_D).toFixed(6)),
+  thicknessScale:Number((T/BASE_T).toFixed(6))
  },
 
- pivotAxis:"parallel_to_BD",
- pivotOffsetFromBD_MM:offset,
- rotationDegrees:angle,
+ plates:{
+  fixed:"AB",
+  moving:"CD",
+  fixedPosition:bpSSVector(fixedPlate.position),
+  movingPosition:bpSSVector(movingPlate.position),
+  fixedRotationDegrees:0,
+  movingRotationDegrees:angle,
+  fixedScale:bpSSVector(fixedPlate.scale),
+  movingScale:bpSSVector(movingPlate.scale)
+ },
+
+ pivot:{
+  axis:"parallel_to_BD",
+  offsetFromBD_MM:offset,
+  worldX:Number((W/2+offset).toFixed(5)),
+  rotationDegrees:angle
+ },
+
+ controls:{
+  pivotOffsetXFromBD_MM:offset,
+  cdPlateRotationDegrees:angle,
+  flexiblePlateDevelopedLengthMM:flexLength,
+  flexiblePlateFlexibilityPercent:flexFlexibility,
+  barrierExtraLengthTowardPivotX_MM:cdTopBarrierExtraLength,
+  barrierVerticalPositionMM:cdTopBarrierVerticalOffset,
+  sharedPlateWidthMM:D,
+  sharedPlateThicknessMM:T,
+  hiddenLinksVisible:linksVisible
+ },
+
+ barrier:{
+  attachedTo:"movingGroup / CD plate",
+  rotatesWithCD:true,
+  extraLengthTowardPivotXMM:cdTopBarrierExtraLength,
+  verticalOffsetMM:cdTopBarrierVerticalOffset,
+  scale:bpSSVector(cdTopBarrier.scale),
+  position:bpSSVector(cdTopBarrier.position),
+  thicknessMM:0.7
+ },
 
  flexiblePlate:{
   developedLengthMM:flexLength,
@@ -1678,28 +1937,51 @@ window.getSheetState = ()=>({
   bezierHandleRatio:0.25+(flexFlexibility/100)*0.40,
   widthMM:FLEX_WIDTH,
   thicknessMM:FLEX_THICKNESS,
-  curveType:"continuous-water-drop",
+  curveType:lastModelMetrics.flexResult?.curveType || "continuous-water-drop",
   breakEffect:false,
   selfCrossingCurve:false,
   waterDropGeometry:true,
-  lengthFeasible:flexLengthFeasible
+  lengthFeasible:flexLengthFeasible,
+  curveLengthLocked:flexLengthFeasible,
+  minimumRequiredLengthMM:flexMinimumLength,
+  failureReason:flexFailureReason || null,
+  solverResult:lastModelMetrics.flexResult || null
  },
 
  links:{
   BX:"hidden rigid connector",
   XD:"hidden rigid connector",
-  visible:false
+  visible:linksVisible,
+  BXLengthMM:lastModelMetrics.BX,
+  DXLengthMM:lastModelMetrics.DX
  },
 
+ camera:{
+  position:bpSSVector(camera.position),
+  orbitTarget:bpSSVector(orbit.target),
+  zoom:camera.zoom
+ },
+
+ interface:{
+  readoutText:document.getElementById("status")?.innerText || "",
+  toolGroups:Array.from(
+   document.querySelectorAll("#controls details, #groupInspection")
+  ).map(el=>({
+   id:el.id,
+   title:el.querySelector("summary")?.innerText || "",
+   open:el.open
+  }))
+ },
+
+ errorsSnapshotCount:bpSSErrors.length,
+
  assumptions:
-  "X is centered across plate depth. " +
-  "Offset is measured outward from BD. " +
-  "This is a geometric kinematic prototype, not a physical joint validation."
+  "AB is fixed. CD and the red barrier rotate together. OLED is one continuous fixed-developed-length flexible sheet. This is a geometric kinematic prototype, not validated mechanical engineering."
 });
 
-
 // SCREENSHOT WORKFLOW FOLLOWS
-// BLUCKY OLED V1 SS INSPECTION
+// SCREENSHOT WORKFLOW FOLLOWS
+// BLUCKY OLED V2 FULL TECHNICAL INSPECTION
 // ============================================================
 
 const bpSSButton = document.getElementById("bpSSButton");
@@ -1800,12 +2082,12 @@ function bpSSCreateReport(id, imageInfo) {
     const state = window.getSheetState();
 
     return {
-        schemaVersion: "2.0",
+        schemaVersion: "3.0",
 
         project: {
             name: "BLUCKY PRIME 3D Rigid Plate Pivot Lab",
             repository: "bluckyprime/virtual-laptop",
-            source: "foldable-oled-v1/index.html",
+            source: "foldable-oled-v2/index.html",
             website: location.href,
             pageTitle: document.title
         },
@@ -1827,7 +2109,7 @@ function bpSSCreateReport(id, imageInfo) {
 
         simulator: {
             version: "BLUCKY 3D Rigid Plate Pivot V2",
-            model: "Two rigid 16:10 plates connected through offset pivot links",
+            model: "Two rigid plates with one continuous flexible OLED sheet",
             solver: "Continuous two-section water-drop Bezier curve",
             physicsNote:
                 "3D rigid-body kinematic prototype; not a validated mechanical design."
@@ -1851,6 +2133,121 @@ const bpSSForget = document.getElementById("bpSSForget");
 
 let bpSSCachedToken = "";
 let bpSSBusy = false;
+
+async function bpSSUploadOrUpdate(token,path,content,message){
+ const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+ const url = "https://api.github.com/repos/bluckyprime/virtual-laptop/contents/" + encodedPath;
+
+ const existing = await fetch(url+"?ref=main",{
+  method:"GET",
+  headers:bpSSHeaders(token)
+ });
+
+ let existingSha = null;
+
+ if(existing.ok){
+  const data = await existing.json();
+  existingSha = data.sha;
+ }else if(existing.status !== 404){
+  const data = await existing.json().catch(()=>({}));
+  throw new Error(data.message || "Could not inspect defaults file.");
+ }
+
+ const body = {message,content,branch:"main"};
+ if(existingSha) body.sha = existingSha;
+
+ const response = await fetch(url,{
+  method:"PUT",
+  headers:bpSSHeaders(token),
+  body:JSON.stringify(body)
+ });
+
+ const data = await response.json().catch(()=>({}));
+
+ if(!response.ok){
+  throw new Error(data.message || ("GitHub HTTP "+response.status));
+ }
+
+ return data;
+}
+
+async function bpSSSaveCurrentDefaults(){
+ const status = document.getElementById("defaultSaveStatus");
+ const button = document.getElementById("saveDefaults");
+
+ if(!bpSSCachedToken){
+  status.textContent =
+   "Use the GitHub token in the Inspection & Screenshot group first.";
+  document.getElementById("bpSSToken").focus();
+  return;
+ }
+
+ button.disabled = true;
+ status.textContent = "Saving current model settings to GitHub...";
+
+ try{
+  const settings = {
+   schemaVersion:1,
+   project:"BLUCKY PRIME Virtual Laptop V2",
+   savedAt:new Date().toISOString(),
+
+   dimensions:{
+    panelLengthMM:W,
+    panelWidthMM:D,
+    plateThicknessMM:T
+   },
+
+   controls:{
+    pivotOffsetXFromBD_MM:offset,
+    cdPlateRotationDegrees:angle,
+    flexiblePlateDevelopedLengthMM:flexLength,
+    flexiblePlateFlexibilityPercent:flexFlexibility,
+    barrierExtraLengthTowardPivotX_MM:cdTopBarrierExtraLength,
+    barrierVerticalPositionMM:cdTopBarrierVerticalOffset,
+    hiddenLinksVisible:linksVisible
+   },
+
+   view:{
+    cameraPosition:camera.position.toArray(),
+    orbitTarget:orbit.target.toArray(),
+    openToolGroups:Array.from(
+     document.querySelectorAll("#controls details, #groupInspection")
+    ).filter(el=>el.open).map(el=>el.id)
+   }
+  };
+
+  const blob = new Blob(
+   [JSON.stringify(settings,null,2)],
+   {type:"application/json"}
+  );
+
+  const encoded = await bpSSBlobToBase64(blob);
+
+  await bpSSUploadOrUpdate(
+   bpSSCachedToken,
+   "foldable-oled-v2/default-settings.json",
+   encoded,
+   "Save V2 startup model defaults"
+  );
+
+  status.textContent =
+   "SUCCESS — current model saved as startup defaults. Refresh V2 to load them.";
+  status.style.color = "#80d7a8";
+
+ }catch(error){
+  status.textContent =
+   "Default save failed: " + String(error?.message || error).slice(0,350);
+  status.style.color = "#ff9b83";
+
+ }finally{
+  button.disabled = false;
+ }
+}
+
+document.getElementById("saveDefaults").addEventListener(
+ "click",
+ bpSSSaveCurrentDefaults
+);
 
 function bpSSSetStatus(message) {
     bpSSStatus.textContent = message;
@@ -2112,7 +2509,7 @@ async function bpSSTakeScreenshot() {
             + String(error?.message || error).slice(0, 500)
         );
 
-        console.error("OLED V1 screenshot error:", error);
+        console.error("OLED V2 screenshot error:", error);
 
     } finally {
 
