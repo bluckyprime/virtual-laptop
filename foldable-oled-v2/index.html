@@ -653,6 +653,7 @@ const fixedScreen=makeRigidScreen(
  0,W/(W*2+flexLength)
 );
 fixedPlate.add(fixedScreen);
+fixedScreen.visible = false;
 
 // ============================================================
 // PLATE CD — ROTATING
@@ -670,6 +671,7 @@ const movingScreen=makeRigidScreen(
  true
 );
 movingPlate.add(movingScreen);
+movingScreen.visible = false;
 
 function updateRigidScreenUVs(){
  const total=W*2+flexLength;
@@ -904,11 +906,13 @@ let FLEX_THICKNESS = T;
 let FLEX_WIDTH = D;
 
 
+// Physical OLED sheet material.
+// The actual display image is rendered by the single
+// continuous display surface above this physical sheet.
 const flexibleMaterial = new THREE.MeshStandardMaterial({
- color:0xffffff,
- map:displayTexture,
- metalness:.05,
- roughness:.48,
+ color:0xdce8ed,
+ metalness:.08,
+ roughness:.38,
  side:THREE.DoubleSide
 });
 
@@ -920,8 +924,249 @@ const flexiblePlate = new THREE.Mesh(
     flexibleMaterial
 );
 
+
 flexiblePlate.frustumCulled = false;
 scene.add(flexiblePlate);
+
+
+// ============================================================
+// BP_CONTINUOUS_DISPLAY_SURFACE_V1
+//
+// One continuous UV-mapped display surface.
+//
+// Developed path:
+// AB top -> flexible OLED top -> CD underside
+//
+// This is a visual overlay only.
+// The physical OLED mesh and collision solver remain separate.
+// ============================================================
+
+const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
+    map: displayTexture,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+});
+
+let continuousDisplayGeometry = new THREE.BufferGeometry();
+
+const continuousDisplayMesh = new THREE.Mesh(
+    continuousDisplayGeometry,
+    continuousDisplayMaterial
+);
+
+continuousDisplayMesh.name = "BP_CONTINUOUS_DISPLAY_SURFACE_V1";
+continuousDisplayMesh.frustumCulled = false;
+continuousDisplayMesh.renderOrder = 4;
+continuousDisplayMesh.visible = false;
+
+scene.add(continuousDisplayMesh);
+
+
+// Rebuild one continuous display mesh from the exact
+// same equal-arc OLED samples used by the physical solver.
+function updateContinuousDisplaySurface(samples) {
+
+    if (!samples || samples.length !== FLEX_SEGMENTS + 1) {
+        continuousDisplayMesh.visible = false;
+        throw new Error(
+            "Continuous display: invalid OLED sample count."
+        );
+    }
+
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
+    const widthSegments = FLEX_WIDTH_SEGMENTS;
+    const abSegments = 24;
+    const cdSegments = 24;
+
+    const totalDevelopedLength = W + flexLength + W;
+
+    const rows = [];
+
+    // --------------------------------------------------------
+    // A. AB TOP SURFACE
+    // Travel from A (left edge) to B (right edge).
+    // --------------------------------------------------------
+
+    const abTopY =
+        fixedPlate.position.y + T / 2 + 0.12;
+
+    for (let i = 0; i <= abSegments; i++) {
+
+        const f = i / abSegments;
+
+        rows.push({
+            x: -W / 2 + W * f,
+            y: abTopY,
+            z: 0,
+            distance: W * f
+        });
+    }
+
+
+    // --------------------------------------------------------
+    // B. FLEXIBLE OLED SURFACE
+    // Use the exact physical solver samples.
+    // Offset to the same visible side as the OLED top face.
+    // First sample is skipped because AB already ends at B.
+    // --------------------------------------------------------
+
+    for (let i = 1; i <= FLEX_SEGMENTS; i++) {
+
+        const item = samples[i];
+
+        const normal = new THREE.Vector3(
+            -item.tangent.y,
+            item.tangent.x,
+            0
+        ).normalize();
+
+        const point = item.point.clone().addScaledVector(
+            normal,
+            FLEX_THICKNESS / 2 + 0.12
+        );
+
+        rows.push({
+            x: point.x,
+            y: point.y,
+            z: 0,
+            distance: W + flexLength * (i / FLEX_SEGMENTS)
+        });
+    }
+
+
+    // --------------------------------------------------------
+    // C. CD UNDERSIDE
+    //
+    // The flexible sheet approaches the underside of CD.
+    // Therefore the display continues along the underside,
+    // not on a separate top-side screen plane.
+    //
+    // Travel from D (right edge) to C (left edge).
+    // --------------------------------------------------------
+
+    const cdUndersideY =
+        movingPlate.position.y - T / 2 - 0.12;
+
+    for (let i = 1; i <= cdSegments; i++) {
+
+        const f = i / cdSegments;
+
+        const localPoint = new THREE.Vector3(
+            movingPlate.position.x + W / 2 - W * f,
+            cdUndersideY,
+            0
+        );
+
+        const worldPoint = localPoint
+            .applyEuler(movingGroup.rotation)
+            .add(movingGroup.position);
+
+        rows.push({
+            x: worldPoint.x,
+            y: worldPoint.y,
+            z: 0,
+            distance: W + flexLength + W * f
+        });
+    }
+
+
+    // --------------------------------------------------------
+    // D. BUILD ONE CONNECTED GRID
+    //
+    // U = developed length from A to C.
+    // V = shared width from one side to the other.
+    // --------------------------------------------------------
+
+    const rowSize = widthSegments + 1;
+
+    for (let i = 0; i < rows.length; i++) {
+
+        const row = rows[i];
+
+        const u = row.distance / totalDevelopedLength;
+
+        for (let j = 0; j <= widthSegments; j++) {
+
+            const vAcross = j / widthSegments;
+
+            const z =
+                -D / 2 + D * vAcross;
+
+            positions.push(
+                row.x,
+                row.y,
+                row.z + z
+            );
+
+            // Same orientation across every section.
+            uvs.push(
+                u,
+                1 - vAcross
+            );
+        }
+    }
+
+
+    // --------------------------------------------------------
+    // E. CONNECT ALL ROWS WITH TRIANGLES
+    // No separate AB / OLED / CD texture meshes.
+    // --------------------------------------------------------
+
+    for (let i = 0; i < rows.length - 1; i++) {
+
+        for (let j = 0; j < widthSegments; j++) {
+
+            const a = i * rowSize + j;
+            const b = (i + 1) * rowSize + j;
+            const c = i * rowSize + j + 1;
+            const d = (i + 1) * rowSize + j + 1;
+
+            indices.push(
+                a, b, c,
+                b, d, c
+            );
+        }
+    }
+
+
+    // --------------------------------------------------------
+    // F. COMMIT NEW GEOMETRY
+    // --------------------------------------------------------
+
+    const nextGeometry = new THREE.BufferGeometry();
+
+    nextGeometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3)
+    );
+
+    nextGeometry.setAttribute(
+        "uv",
+        new THREE.Float32BufferAttribute(uvs, 2)
+    );
+
+    nextGeometry.setIndex(indices);
+
+    nextGeometry.computeVertexNormals();
+    nextGeometry.computeBoundingBox();
+    nextGeometry.computeBoundingSphere();
+
+    const oldGeometry = continuousDisplayMesh.geometry;
+
+    continuousDisplayMesh.geometry = nextGeometry;
+    continuousDisplayMesh.visible = true;
+
+    if (oldGeometry) {
+        oldGeometry.dispose();
+    }
+}
+
 
 
 // Cubic Bezier point.
@@ -1508,6 +1753,7 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
             !!flexiblePlate.geometry?.attributes?.position?.count;
 
         flexiblePlate.visible = hasPreviousGeometry;
+        continuousDisplayMesh.visible = false;
 
         return {
             feasible:false,
@@ -1645,6 +1891,9 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
 
     flexiblePlate.geometry.dispose();
     flexiblePlate.geometry = nextGeometry;
+
+    // The display uses the exact same physical curve samples.
+    updateContinuousDisplaySurface(sampled.samples);
 
     return {
         feasible:true,
@@ -2180,10 +2429,15 @@ window.getSheetState = ()=>({
  projectVersion:"V2",
 
  displayTest:{
-  source:"single animated CanvasTexture",
+  source:"single animated CanvasTexture on one continuous UV-mapped BufferGeometry",
   playing:displayVideoPlaying,
   elapsedSeconds:Number(displayVideoTime.toFixed(3)),
   sharedTextureAcrossAB_OLED_CD:true,
+  continuousSurfaceMesh:true,
+  continuousSurfacePath:"AB top -> flexible OLED top -> CD underside",
+  uvMapping:"one developed-length U coordinate and one shared-width V coordinate",
+  surfaceRowCount:169,
+  surfaceWidthSegments:FLEX_WIDTH_SEGMENTS,
   pauseStopsAnimationOnly:true
  },
 
