@@ -169,7 +169,7 @@ const camera = new THREE.PerspectiveCamera(
 );
 camera.position.set(430, 330, 500);
 
-const renderer = new THREE.WebGLRenderer({antialias:true});
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(sceneBox.clientWidth, sceneBox.clientHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
