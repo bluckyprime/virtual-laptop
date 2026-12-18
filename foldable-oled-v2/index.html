@@ -439,15 +439,7 @@ const displayContext=displayCanvas.getContext("2d",{alpha:false});
 const displayTexture=new THREE.CanvasTexture(displayCanvas);
 
 displayTexture.colorSpace=THREE.SRGBColorSpace;
-
-// Stable texture sampling for mobile and desktop.
-displayTexture.generateMipmaps = true;
-displayTexture.minFilter = THREE.LinearMipmapLinearFilter;
-displayTexture.magFilter = THREE.LinearFilter;
-displayTexture.anisotropy = Math.min(
-    renderer.capabilities.getMaxAnisotropy(),
-    8
-);
+displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 
 
 // ============================================================
@@ -471,10 +463,6 @@ backsideBlurTexture.colorSpace = THREE.SRGBColorSpace;
 backsideBlurTexture.generateMipmaps = true;
 backsideBlurTexture.minFilter = THREE.LinearMipmapLinearFilter;
 backsideBlurTexture.magFilter = THREE.LinearFilter;
-backsideBlurTexture.anisotropy = Math.min(
-    renderer.capabilities.getMaxAnisotropy(),
-    4
-);
 
 let backsideBlurFrameCounter = 0;
 const BACKSIDE_BLUR_RADIUS = 13;
@@ -1019,49 +1007,25 @@ scene.add(flexiblePlate);
 // The physical OLED mesh and collision solver remain separate.
 // ============================================================
 
-// ONE MATERIAL / ONE MESH.
-// Face orientation selects sharp or blurred texture.
-// The generated surface winding faces -Y on the AB top.
-// Therefore the non-front-facing side is the sharp display.
-
 const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     map: displayTexture,
-    side: THREE.DoubleSide,
+    side: THREE.BackSide,
     toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1
 });
 
-continuousDisplayMaterial.onBeforeCompile = function(shader) {
 
-    shader.uniforms.backsideMap = {
-        value: backsideBlurTexture
-    };
-
-    const originalMapSample =
-        "vec4 sampledDiffuseColor = texture2D( map, vMapUv );";
-
-    const dualFaceMapSample =
-        "vec4 sampledDiffuseColor = gl_FrontFacing"
-        + " ? texture2D( backsideMap, vMapUv)"
-        + " : texture2D( map, vMapUv );";
-
-    if (!shader.fragmentShader.includes(originalMapSample)) {
-        throw new Error(
-            "BP display shader: expected map sampling code not found."
-        );
-    }
-
-    shader.fragmentShader = shader.fragmentShader.replace(
-        originalMapSample,
-        dualFaceMapSample
-    );
-};
-
-continuousDisplayMaterial.customProgramCacheKey = function() {
-    return "BP_SINGLE_MESH_DUAL_FACE_TEXTURE_V1";
-};
+// Back face: same geometry, separate strongly blurred texture.
+const continuousDisplayBackMaterial = new THREE.MeshBasicMaterial({
+    map: backsideBlurTexture,
+    side: THREE.FrontSide,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+});
 
 let continuousDisplayGeometry = new THREE.BufferGeometry();
 
@@ -1078,8 +1042,19 @@ continuousDisplayMesh.visible = false;
 scene.add(continuousDisplayMesh);
 
 
-// BP_SINGLE_MESH_RENDERING_V1
-// Reverse-face blur is handled by the same mesh shader.
+// One shared geometry, separate backside material.
+// BackSide is rendered only when viewing the reverse face.
+const continuousDisplayBackMesh = new THREE.Mesh(
+    continuousDisplayGeometry,
+    continuousDisplayBackMaterial
+);
+
+continuousDisplayBackMesh.name = "BP_CONTINUOUS_DISPLAY_BACKSIDE_BLUR";
+continuousDisplayBackMesh.frustumCulled = false;
+continuousDisplayBackMesh.renderOrder = 4;
+continuousDisplayBackMesh.visible = false;
+
+scene.add(continuousDisplayBackMesh);
 
 
 // Rebuild one continuous display mesh from the exact
@@ -1277,7 +1252,10 @@ function updateContinuousDisplaySurface(samples) {
     const oldGeometry = continuousDisplayMesh.geometry;
 
     continuousDisplayMesh.geometry = nextGeometry;
+    continuousDisplayBackMesh.geometry = nextGeometry;
+
     continuousDisplayMesh.visible = true;
+    continuousDisplayBackMesh.visible = true;
 
     if (oldGeometry) {
         oldGeometry.dispose();
@@ -2555,22 +2533,15 @@ window.getSheetState = ()=>({
   uvMapping:"one developed-length U coordinate and one shared-width V coordinate",
   surfaceRowCount:169,
   surfaceWidthSegments:FLEX_WIDTH_SEGMENTS,
-  renderingArchitecture:"single mesh / DoubleSide / gl_FrontFacing texture selection",
-  singleDisplayMesh:true,
-  duplicateDisplayMeshRemoved:true,
-  frontTexture:"sharp animated CanvasTexture",
-  frontTextureMinFilter:"LinearMipmapLinearFilter",
-  frontTextureMagFilter:"LinearFilter",
-  frontTextureMaxAnisotropy:8,
   backside:{
    enabled:true,
    sameGeometry:true,
-   materialSide:"shader gl_FrontFacing selection",
+   materialSide:"BackSide",
    texture:"separate blurred CanvasTexture",
    blurCanvasWidth:320,
    blurCanvasHeight:180,
    blurRadius:13,
-   effectiveFullResolutionBlurApproxPx:52,
+   effectiveFullResolutionBlurApproxMM:52,
    updateEveryFrames:3,
    frontImageRemainsSharp:true
   },
