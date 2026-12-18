@@ -109,6 +109,17 @@ button.active{background:#24558b;border-color:#6caeff}
    min="0" max="135" step="1" value="0">
  </div>
 
+
+ <div class="row">
+  <div class="control">
+   <label>Flexible plate developed length — mm</label>
+   <input id="flexLengthRange" type="range"
+    min="20" max="500" step="1" value="80">
+  </div>
+  <input id="flexLengthNumber" type="number"
+   min="20" max="500" step="1" value="80">
+ </div>
+
  <div class="row">
   <button id="showLink">Show hidden links</button>
   <button id="reset">Reset camera</button>
@@ -168,6 +179,12 @@ const GAP = 1.5;    // separation between stacked boards
 let offset = 30;
 let angle = 0;
 let linksVisible = false;
+
+// Flexible plate material length, measured along
+// its neutral centreline.
+let flexLength = 80;
+let flexLengthFeasible = true;
+let flexMinimumLength = 0;
 
 // ============================================================
 // SCENE
@@ -431,13 +448,13 @@ movingGroup.add(labels.D);
 
 
 // ============================================================
-// CONTINUOUS FLEXIBLE PLATE — FULL WIDTH
+
+// ============================================================
+// FIXED-LENGTH CONTINUOUS FLEXIBLE PLATE
 // ============================================================
 
-const FLEX_SEGMENTS = 100;
+const FLEX_SEGMENTS = 120;
 const FLEX_WIDTH_SEGMENTS = 24;
-
-// Same thickness and full width as rigid plates.
 const FLEX_THICKNESS = T;
 const FLEX_WIDTH = D;
 
@@ -448,7 +465,7 @@ const flexibleMaterial = new THREE.MeshStandardMaterial({
     side: THREE.DoubleSide
 });
 
-const flexibleGeometry = new THREE.BufferGeometry();
+let flexibleGeometry = new THREE.BufferGeometry();
 
 const flexiblePlate = new THREE.Mesh(
     flexibleGeometry,
@@ -459,201 +476,362 @@ flexiblePlate.frustumCulled = false;
 scene.add(flexiblePlate);
 
 
-// ------------------------------------------------------------
-// Build a continuous smooth flexible surface.
-//
-// The curve starts tangent to the fixed plate.
-// It ends tangent to the moving plate.
-// No V-shaped vertices or sharp hinge sections.
-// ------------------------------------------------------------
+// Cubic Bezier point.
+function flexBezierPoint(P0, P1, P2, P3, t) {
 
+    const u = 1 - t;
+
+    return new THREE.Vector3()
+        .addScaledVector(P0, u*u*u)
+        .addScaledVector(P1, 3*u*u*t)
+        .addScaledVector(P2, 3*u*t*t)
+        .addScaledVector(P3, t*t*t);
+}
+
+
+// Cubic Bezier tangent.
+function flexBezierTangent(P0, P1, P2, P3, t) {
+
+    const u = 1 - t;
+
+    return new THREE.Vector3()
+        .subVectors(P1, P0)
+        .multiplyScalar(3*u*u)
+        .add(
+            new THREE.Vector3()
+                .subVectors(P2, P1)
+                .multiplyScalar(6*u*t)
+        )
+        .add(
+            new THREE.Vector3()
+                .subVectors(P3, P2)
+                .multiplyScalar(3*t*t)
+        )
+        .normalize();
+}
+
+
+// Approximate curve length using dense sampling.
+function flexCurveLength(P0, P1, P2, P3, steps=800) {
+
+    let length = 0;
+    let previous = P0.clone();
+
+    for (let i = 1; i <= steps; i++) {
+
+        const t = i / steps;
+        const point = flexBezierPoint(P0,P1,P2,P3,t);
+
+        length += point.distanceTo(previous);
+        previous.copy(point);
+    }
+
+    return length;
+}
+
+
+// Find a Bezier handle that gives the requested
+// neutral-centreline material length.
+function solveFlexHandle(P0, P3, startTangent,
+                         endTangent, requestedLength) {
+
+    const chord = P0.distanceTo(P3);
+
+    if (requestedLength <= chord + 0.001) {
+        return null;
+    }
+
+    function makeControls(h) {
+
+        return {
+            P1: P0.clone().addScaledVector(startTangent,h),
+            P2: P3.clone().sub(
+                endTangent.clone().multiplyScalar(h)
+            )
+        };
+    }
+
+    let low = 0.001;
+    let high = 10000;
+
+    let test = makeControls(high);
+
+    let maxLength = flexCurveLength(
+        P0,test.P1,test.P2,P3
+    );
+
+    if (maxLength < requestedLength) {
+        return null;
+    }
+
+    for (let i = 0; i < 48; i++) {
+
+        const mid = (low + high) / 2;
+        const controls = makeControls(mid);
+
+        const length = flexCurveLength(
+            P0,controls.P1,controls.P2,P3
+        );
+
+        if (length < requestedLength) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+
+    return makeControls((low+high)/2);
+}
+
+
+// Create equal arc-length samples.
+// This avoids stretching the material when the curve changes.
+function flexEqualArcSamples(P0,P1,P2,P3,count) {
+
+    const lookupSteps = 1600;
+
+    const lookup = [];
+    let cumulative = [0];
+    let total = 0;
+
+    let previous = P0.clone();
+
+    lookup.push({
+        t:0,
+        point:previous.clone()
+    });
+
+    for (let i = 1; i <= lookupSteps; i++) {
+
+        const t = i / lookupSteps;
+        const point = flexBezierPoint(P0,P1,P2,P3,t);
+
+        total += point.distanceTo(previous);
+
+        lookup.push({
+            t:t,
+            point:point.clone()
+        });
+
+        cumulative.push(total);
+        previous.copy(point);
+    }
+
+    const samples = [];
+
+    for (let i = 0; i <= count; i++) {
+
+        const target = total * i / count;
+
+        let low = 0;
+        let high = cumulative.length - 1;
+
+        while (high-low > 1) {
+
+            const mid = Math.floor((low+high)/2);
+
+            if (cumulative[mid] < target) {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+
+        const span = cumulative[high] - cumulative[low];
+
+        const ratio = span > 0
+            ? (target-cumulative[low])/span
+            : 0;
+
+        const t =
+            lookup[low].t * (1-ratio)
+            + lookup[high].t * ratio;
+
+        samples.push({
+            point:flexBezierPoint(P0,P1,P2,P3,t),
+            tangent:flexBezierTangent(P0,P1,P2,P3,t)
+        });
+    }
+
+    return {
+        samples,
+        measuredLength:total
+    };
+}
+
+
+// Main flexible plate update.
 function updateFlexiblePlate(B, Dworld, currentAngle) {
 
-    const segments = FLEX_SEGMENTS;
-    const widthSegments = FLEX_WIDTH_SEGMENTS;
+    const P0 = B.clone();
+    const P3 = Dworld.clone();
 
-    const handle =
-        16 + (currentAngle / 135) * 44;
+    // Fixed endpoint tangent on AB.
+    const startTangent = new THREE.Vector3(1,0,0);
 
-    // Fixed plate tangent: outward along +X.
-    const startTangent = new THREE.Vector3(1, 0, 0);
-
-    // Moving plate inward direction, transformed by
-    // the EXISTING movingGroup rotation.
-    const endTangent = new THREE.Vector3(-1, 0, 0)
+    // Endpoint tangent follows the existing rotating plate.
+    const endTangent = new THREE.Vector3(-1,0,0)
         .applyEuler(movingGroup.rotation)
         .normalize();
 
-    const P0 = B.clone();
+    const chord = P0.distanceTo(P3);
 
-    const P1 = B.clone().add(
-        startTangent.clone().multiplyScalar(handle)
+    flexMinimumLength = chord;
+
+    const controls = solveFlexHandle(
+        P0,
+        P3,
+        startTangent,
+        endTangent,
+        flexLength
     );
 
-    const P3 = Dworld.clone();
+    if (!controls) {
 
-    const P2 = Dworld.clone().sub(
-        endTangent.clone().multiplyScalar(handle)
+        flexLengthFeasible = false;
+        flexiblePlate.visible = false;
+
+        return {
+            feasible:false,
+            minimum:chord
+        };
+    }
+
+    flexLengthFeasible = true;
+    flexiblePlate.visible = true;
+
+    const sampled = flexEqualArcSamples(
+        P0,
+        controls.P1,
+        controls.P2,
+        P3,
+        FLEX_SEGMENTS
     );
 
     const positions = [];
-
     const indices = [];
 
-    const layerCount = 2;
-    const rowSize = widthSegments + 1;
+    const rowSize = FLEX_WIDTH_SEGMENTS + 1;
 
-    function vertexIndex(layer, i, j) {
-        return layer * (segments + 1) * rowSize
+    function vertexIndex(layer,i,j) {
+
+        return layer * (FLEX_SEGMENTS+1) * rowSize
             + i * rowSize
             + j;
     }
 
-    // --------------------------------------------------------
-    // Generate both faces of the flexible plate.
-    // --------------------------------------------------------
-
-    for (let layer = 0; layer < layerCount; layer++) {
+    // Two thickness surfaces.
+    for (let layer = 0; layer < 2; layer++) {
 
         const thicknessOffset =
             layer === 0
-                ? FLEX_THICKNESS / 2
-                : -FLEX_THICKNESS / 2;
+                ? FLEX_THICKNESS/2
+                : -FLEX_THICKNESS/2;
 
-        for (let i = 0; i <= segments; i++) {
+        for (let i = 0; i <= FLEX_SEGMENTS; i++) {
 
-            const t = i / segments;
-            const u = 1 - t;
+            const item = sampled.samples[i];
 
-            // Cubic Bezier centreline.
-            const point = new THREE.Vector3()
-                .addScaledVector(P0, u*u*u)
-                .addScaledVector(P1, 3*u*u*t)
-                .addScaledVector(P2, 3*u*t*t)
-                .addScaledVector(P3, t*t*t);
+            const point = item.point;
+            const tangent = item.tangent;
 
-            // Continuous first derivative.
-            const tangent = new THREE.Vector3()
-                .subVectors(P1, P0)
-                .multiplyScalar(3*u*u)
-                .add(
-                    new THREE.Vector3()
-                    .subVectors(P2, P1)
-                    .multiplyScalar(6*u*t)
-                )
-                .add(
-                    new THREE.Vector3()
-                    .subVectors(P3, P2)
-                    .multiplyScalar(3*t*t)
-                )
-                .normalize();
-
-            // Normal in the bending plane.
+            // Bend-plane normal. No twist across width.
             const normal = new THREE.Vector3(
                 -tangent.y,
                 tangent.x,
                 0
             ).normalize();
 
-            for (let j = 0; j <= widthSegments; j++) {
+            for (let j = 0; j <= FLEX_WIDTH_SEGMENTS; j++) {
 
                 const z =
-                    -FLEX_WIDTH / 2
-                    + (j / widthSegments) * FLEX_WIDTH;
+                    -FLEX_WIDTH/2
+                    + (j/FLEX_WIDTH_SEGMENTS)*FLEX_WIDTH;
 
                 const vertex = point.clone()
-                    .addScaledVector(normal, thicknessOffset);
+                    .addScaledVector(normal,thicknessOffset);
 
                 vertex.z = z;
 
-                positions.push(
-                    vertex.x,
-                    vertex.y,
-                    vertex.z
-                );
+                positions.push(vertex.x,vertex.y,vertex.z);
             }
         }
     }
 
-    // --------------------------------------------------------
     // Top and bottom surfaces.
-    // --------------------------------------------------------
+    for (let i = 0; i < FLEX_SEGMENTS; i++) {
 
-    for (let i = 0; i < segments; i++) {
+        for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
 
-        for (let j = 0; j < widthSegments; j++) {
+            const a = vertexIndex(0,i,j);
+            const b = vertexIndex(0,i+1,j);
+            const c = vertexIndex(0,i,j+1);
+            const d = vertexIndex(0,i+1,j+1);
 
-            const a = vertexIndex(0, i, j);
-            const b = vertexIndex(0, i + 1, j);
-            const c = vertexIndex(0, i, j + 1);
-            const d = vertexIndex(0, i + 1, j + 1);
+            indices.push(a,b,c,b,d,c);
 
-            // First face.
-            indices.push(a, b, c, b, d, c);
+            const A = vertexIndex(1,i,j);
+            const Bv = vertexIndex(1,i+1,j);
+            const C = vertexIndex(1,i,j+1);
+            const Dv = vertexIndex(1,i+1,j+1);
 
-            const A = vertexIndex(1, i, j);
-            const Bv = vertexIndex(1, i + 1, j);
-            const C = vertexIndex(1, i, j + 1);
-            const Dv = vertexIndex(1, i + 1, j + 1);
-
-            // Opposite face.
-            indices.push(A, C, Bv, Bv, C, Dv);
+            indices.push(A,C,Bv,Bv,C,Dv);
         }
     }
 
-    // --------------------------------------------------------
-    // Side walls across the two width edges.
-    // --------------------------------------------------------
+    // Both width side walls.
+    for (let i = 0; i < FLEX_SEGMENTS; i++) {
 
-    for (let i = 0; i < segments; i++) {
+        for (const j of [0,FLEX_WIDTH_SEGMENTS]) {
 
-        for (const j of [0, widthSegments]) {
+            const a = vertexIndex(0,i,j);
+            const b = vertexIndex(0,i+1,j);
+            const c = vertexIndex(1,i,j);
+            const d = vertexIndex(1,i+1,j);
 
-            const a = vertexIndex(0, i, j);
-            const b = vertexIndex(0, i + 1, j);
-            const c = vertexIndex(1, i, j);
-            const d = vertexIndex(1, i + 1, j);
-
-            indices.push(a, c, b, b, c, d);
+            indices.push(a,c,b,b,c,d);
         }
     }
 
-    // --------------------------------------------------------
-    // End walls.
-    // --------------------------------------------------------
+    // Both end walls.
+    for (const i of [0,FLEX_SEGMENTS]) {
 
-    for (const i of [0, segments]) {
+        for (let j = 0; j < FLEX_WIDTH_SEGMENTS; j++) {
 
-        for (let j = 0; j < widthSegments; j++) {
+            const a = vertexIndex(0,i,j);
+            const b = vertexIndex(0,i,j+1);
+            const c = vertexIndex(1,i,j);
+            const d = vertexIndex(1,i,j+1);
 
-            const a = vertexIndex(0, i, j);
-            const b = vertexIndex(0, i, j + 1);
-            const c = vertexIndex(1, i, j);
-            const d = vertexIndex(1, i, j + 1);
-
-            indices.push(a, b, c, b, d, c);
+            indices.push(a,b,c,b,d,c);
         }
     }
-
-    // Replace geometry only when controls change.
-    flexibleGeometry.dispose();
 
     const nextGeometry = new THREE.BufferGeometry();
 
     nextGeometry.setAttribute(
         "position",
-        new THREE.Float32BufferAttribute(positions, 3)
+        new THREE.Float32BufferAttribute(positions,3)
     );
 
     nextGeometry.setIndex(indices);
     nextGeometry.computeVertexNormals();
 
+    flexiblePlate.geometry.dispose();
     flexiblePlate.geometry = nextGeometry;
+
+    return {
+        feasible:true,
+        minimum:chord,
+        measuredLength:sampled.measuredLength
+    };
 }
 
 
 // ============================================================
-// END CONTINUOUS FLEXIBLE PLATE
+// END FIXED-LENGTH FLEXIBLE PLATE
+// ============================================================
+
 // ============================================================
 
 
@@ -705,7 +883,7 @@ function updateModel(){
 
  // Update flexible plate without changing either rigid plate
  // position, pivot axis or rotation calculation.
- updateFlexiblePlate(B, Dworld, angle);
+ const flexResult = updateFlexiblePlate(B, Dworld, angle);
 
  // X is fixed in world space.
  const X = new THREE.Vector3(pivotX,0,0);
@@ -768,6 +946,11 @@ function updateModel(){
   "Plate: <b>"+W+" × "+D+" × "+T+" mm</b><br>" +
   "X offset: <b>"+offset.toFixed(1)+" mm</b> · " +
   "Angle: <b>"+angle.toFixed(1)+"°</b><br>" +
+  "Flexible length: <b>"+flexLength.toFixed(1)+" mm</b><br>" +
+  (flexLengthFeasible
+    ? "Flexible plate: <b>CURVE LENGTH LOCKED</b><br>"
+    : "<b style='color:#ff9b83'>Length too short — minimum chord: "
+      + flexMinimumLength.toFixed(2) + " mm</b><br>") +
   "BX: "+BX.toFixed(2)+" mm · " +
   "DX: "+DX.toFixed(2)+" mm";
 }
@@ -781,6 +964,9 @@ const offsetNumber = document.getElementById("offsetNumber");
 
 const angleRange = document.getElementById("angleRange");
 const angleNumber = document.getElementById("angleNumber");
+
+const flexLengthRange = document.getElementById("flexLengthRange");
+const flexLengthNumber = document.getElementById("flexLengthNumber");
 
 function setOffset(value){
 
@@ -802,6 +988,16 @@ function setAngle(value){
  updateModel();
 }
 
+function setFlexLength(value){
+
+ flexLength = Math.max(20,Math.min(500,Number(value)||20));
+
+ flexLengthRange.value = flexLength;
+ flexLengthNumber.value = flexLength;
+
+ updateModel();
+}
+
 offsetRange.addEventListener(
  "input",e=>setOffset(e.target.value)
 );
@@ -816,6 +1012,14 @@ angleRange.addEventListener(
 
 angleNumber.addEventListener(
  "change",e=>setAngle(e.target.value)
+);
+
+flexLengthRange.addEventListener(
+ "input",e=>setFlexLength(e.target.value)
+);
+
+flexLengthNumber.addEventListener(
+ "change",e=>setFlexLength(e.target.value)
 );
 
 document.getElementById("showLink").addEventListener(
