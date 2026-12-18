@@ -52,6 +52,8 @@ button.active{background:#24558b;border-color:#6caeff}
  border-top:1px solid #25364c;padding-top:6px;margin-top:6px
 }
 .small{font-size:9px;color:#839ab5}
+ #videoPlayPause{min-width:92px}
+ #videoState{font-size:9px;color:#8fbfff}
 .toolGroup{
  margin:7px 0;border:1px solid #263d58;
  border-radius:9px;background:#101d2e;overflow:hidden
@@ -109,7 +111,8 @@ button.active{background:#24558b;border-color:#6caeff}
 
 <div id="controls">
 
- <details class="toolGroup" open id="groupGeometry">
+ <div class="row" id="displayVideoControls" style="padding:2px 0 6px"><button id="videoPlayPause" type="button" class="active">Pause video</button><span id="videoState">DISPLAY TEST VIDEO · PLAYING</span></div>
+  <details class="toolGroup" open id="groupGeometry">
   <summary>GEOMETRY — PLATE WIDTH & THICKNESS</summary>
   <div class="toolGroupBody">
    <div class="row">
@@ -438,6 +441,11 @@ const fixedPlate = makePlate(baseMat);
 fixedPlate.position.y = -(GAP+T)/2;
 fixedGroup.add(fixedPlate);
 
+const fixedScreen=makeRigidScreen(
+ 0,W/(W*2+flexLength)
+);
+fixedPlate.add(fixedScreen);
+
 // ============================================================
 // PLATE CD — ROTATING
 // ============================================================
@@ -447,6 +455,37 @@ scene.add(movingGroup);
 
 const movingPlate = makePlate(topMat);
 movingGroup.add(movingPlate);
+
+const movingScreen=makeRigidScreen(
+ (W+flexLength)/(W*2+flexLength),
+ 1,
+ true
+);
+movingPlate.add(movingScreen);
+
+function updateRigidScreenUVs(){
+ const total=W*2+flexLength;
+
+ for(const [m,a,b] of [
+  [fixedScreen,0,W/total],
+  [movingScreen,(W+flexLength)/total,1]
+ ]){
+  const uv=m.geometry.attributes.uv;
+
+  for(let i=0;i<uv.count;i++){
+   const u=uv.getX(i);
+
+   uv.setX(
+    i,
+    m.userData.reverseU
+     ? b-(b-a)*u
+     : a+(b-a)*u
+   );
+  }
+
+  uv.needsUpdate=true;
+ }
+}
 
 // ============================================================
 // VISIBLE CD TOP-SIDE BARRIER — ROTATING WITH CD
@@ -656,12 +695,188 @@ const FLEX_WIDTH_SEGMENTS = 24;
 let FLEX_THICKNESS = T;
 let FLEX_WIDTH = D;
 
-const flexibleMaterial = new THREE.MeshStandardMaterial({
-    color: 0x5595bd,
-    metalness: 0.38,
-    roughness: 0.31,
-    side: THREE.DoubleSide
+
+const displayCanvas=document.createElement("canvas");
+displayCanvas.width=1280;
+displayCanvas.height=720;
+
+const displayContext=displayCanvas.getContext("2d",{alpha:false});
+const displayTexture=new THREE.CanvasTexture(displayCanvas);
+
+displayTexture.colorSpace=THREE.SRGBColorSpace;
+displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
+let displayVideoPlaying=true;
+let displayVideoTime=0;
+let displayLastFrameTime=performance.now();
+
+function drawDisplayVideo(t){
+ const c=displayContext;
+ const w=displayCanvas.width;
+ const h=displayCanvas.height;
+
+ const bg=c.createLinearGradient(0,0,w,h);
+ bg.addColorStop(0,"#020713");
+ bg.addColorStop(.48,"#071a32");
+ bg.addColorStop(1,"#030814");
+
+ c.fillStyle=bg;
+ c.fillRect(0,0,w,h);
+
+ // Technical grid
+ c.strokeStyle="rgba(70,155,230,.15)";
+ c.lineWidth=1;
+
+ for(let x=0;x<=w;x+=40){
+  c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();
+ }
+ for(let y=0;y<=h;y+=40){
+  c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();
+ }
+
+ // Moving blue light ribbons
+ for(let i=0;i<7;i++){
+  const x=(i*230+t*155)%(w+500)-250;
+  const g=c.createLinearGradient(x-150,0,x+150,0);
+
+  g.addColorStop(0,"rgba(0,120,255,0)");
+  g.addColorStop(.5,"rgba(36,190,255,.48)");
+  g.addColorStop(1,"rgba(0,120,255,0)");
+
+  c.fillStyle=g;
+  c.save();
+  c.translate(x,h/2);
+  c.rotate(-.23);
+  c.fillRect(-150,-h,300,h*2);
+  c.restore();
+ }
+
+ // Orbital arcs
+ c.save();
+ c.translate(w/2,h/2);
+
+ for(let i=0;i<5;i++){
+  c.beginPath();
+  c.ellipse(
+   0,0,150+i*75,75+i*39,
+   t*.12+i*.22,0,Math.PI*2
+  );
+  c.strokeStyle="rgba(65,185,255,"+(.34-i*.045)+")";
+  c.lineWidth=2;
+  c.stroke();
+ }
+
+ for(let i=0;i<18;i++){
+  const a=t*.42+i*Math.PI*2/18;
+  const r=190+(i%4)*48;
+
+  c.beginPath();
+  c.arc(
+   Math.cos(a)*r,
+   Math.sin(a)*r*.52,
+   3+i%3,0,Math.PI*2
+  );
+
+  c.fillStyle="#8ceaff";
+  c.shadowColor="#28aaff";
+  c.shadowBlur=18;
+  c.fill();
+ }
+ c.restore();
+
+ // Moving scan line
+ const x=(t*230)%(w+260)-130;
+ const g=c.createLinearGradient(x-80,0,x+80,0);
+
+ g.addColorStop(0,"rgba(0,190,255,0)");
+ g.addColorStop(.5,"rgba(130,235,255,.95)");
+ g.addColorStop(1,"rgba(0,190,255,0)");
+
+ c.fillStyle=g;
+ c.fillRect(x-80,0,160,h);
+
+ c.fillStyle="rgba(224,246,255,.9)";
+ c.font="600 34px Arial";
+ c.letterSpacing="9px";
+ c.fillText("BLUCKY PRIME",64,96);
+
+ c.fillStyle="rgba(117,205,255,.7)";
+ c.font="18px Arial";
+ c.letterSpacing="5px";
+ c.fillText("CONTINUOUS FLEX DISPLAY TEST",68,130);
+
+ displayTexture.needsUpdate=true;
+}
+
+drawDisplayVideo(0);
+
+function updateDisplayVideoControl(){
+ const b=document.getElementById("videoPlayPause");
+ const s=document.getElementById("videoState");
+
+ b.textContent=displayVideoPlaying
+  ?"Pause video":"Play video";
+
+ b.classList.toggle("active",displayVideoPlaying);
+
+ s.textContent=displayVideoPlaying
+  ?"DISPLAY TEST VIDEO · PLAYING"
+  :"DISPLAY TEST VIDEO · PAUSED";
+}
+
+document.getElementById("videoPlayPause").addEventListener(
+ "click",()=>{
+  displayVideoPlaying=!displayVideoPlaying;
+  displayLastFrameTime=performance.now();
+  updateDisplayVideoControl();
+ }
+);
+
+updateDisplayVideoControl();
+
+const rigidScreenMaterial=new THREE.MeshBasicMaterial({
+ map:displayTexture,
+ side:THREE.DoubleSide,
+ toneMapped:false
 });
+
+function makeRigidScreen(start,end,reverseU=false){
+ const g=new THREE.PlaneGeometry(W,D,1,1);
+ g.rotateX(-Math.PI/2);
+
+ const uv=g.attributes.uv;
+
+ for(let i=0;i<uv.count;i++){
+  const u=uv.getX(i);
+  const v=uv.getY(i);
+
+  uv.setXY(
+   i,
+   reverseU
+    ? end-(end-start)*u
+    : start+(end-start)*u,
+   v
+  );
+ }
+
+ uv.needsUpdate=true;
+
+ const m=new THREE.Mesh(g,rigidScreenMaterial);
+ m.position.y=T/2+.08;
+ m.renderOrder=2;
+ m.userData.reverseU=reverseU;
+
+ return m;
+}
+
+const flexibleMaterial = new THREE.MeshStandardMaterial({
+ color:0xffffff,
+ map:displayTexture,
+ metalness:.05,
+ roughness:.48,
+ side:THREE.DoubleSide
+});
+
 
 let flexibleGeometry = new THREE.BufferGeometry();
 
@@ -1283,6 +1498,8 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
             + j;
     }
 
+    const displayUV=[];
+
     // Full thickness surfaces.
     for (let layer=0; layer<2; layer++) {
 
@@ -1318,6 +1535,11 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
                     vertex.x,
                     vertex.y,
                     vertex.z
+                );
+
+                displayUV.push(
+                    (W+flexLength*i/FLEX_SEGMENTS)/(W*2+flexLength),
+                    1-j/FLEX_WIDTH_SEGMENTS
                 );
             }
         }
@@ -1380,6 +1602,10 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
     );
 
     nextGeometry.setIndex(indices);
+    nextGeometry.setAttribute(
+        "uv",
+        new THREE.Float32BufferAttribute(displayUV,2)
+    );
     nextGeometry.computeVertexNormals();
 
     flexiblePlate.geometry.dispose();
@@ -1624,6 +1850,7 @@ function setAngle(value){
 function setFlexLength(value){
 
  flexLength = Math.max(20,Math.min(500,Number(value)||20));
+ updateRigidScreenUVs();
 
  flexLengthRange.value = flexLength;
  flexLengthNumber.value = flexLength;
@@ -1886,8 +2113,19 @@ function resize(){
 new ResizeObserver(resize).observe(sceneBox);
 
 function animate(){
-
  requestAnimationFrame(animate);
+
+ const now=performance.now();
+
+ if(displayVideoPlaying){
+  displayVideoTime+=Math.min(
+   (now-displayLastFrameTime)/1000,
+   .05
+  );
+  drawDisplayVideo(displayVideoTime);
+ }
+
+ displayLastFrameTime=now;
 
  orbit.update();
  renderer.render(scene,camera);
@@ -1904,6 +2142,14 @@ window.renderSheetNow = ()=>renderer.render(scene,camera);
 window.getSheetState = ()=>({
  model:"BLUCKY_3D_RIGID_PLATE_PIVOT_V2_CONTINUOUS_FLEXIBLE_OLED",
  projectVersion:"V2",
+
+ displayTest:{
+  source:"single animated CanvasTexture",
+  playing:displayVideoPlaying,
+  elapsedSeconds:Number(displayVideoTime.toFixed(3)),
+  sharedTextureAcrossAB_OLED_CD:true,
+  pauseStopsAnimationOnly:true
+ },
 
  dimensions:{
   panelLengthMM:W,
