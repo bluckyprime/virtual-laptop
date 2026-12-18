@@ -329,6 +329,40 @@ const movingPlate = makePlate(topMat);
 movingGroup.add(movingPlate);
 
 // ============================================================
+// VISIBLE CD TOP-SIDE BARRIER — VISUAL TEST ONLY
+// Fixed in world space at the original 0-degree top-surface level.
+// Does NOT modify or constrain flexible OLED geometry.
+// ============================================================
+
+const cdTopBarrierY = (GAP+T)/2 + T/2 + 0.35;
+
+const cdTopBarrier = new THREE.Mesh(
+ new THREE.BoxGeometry(W,0.7,D),
+ new THREE.MeshBasicMaterial({
+  color:0xff3155,
+  transparent:true,
+  opacity:0.16,
+  depthWrite:false,
+  side:THREE.DoubleSide
+ })
+);
+
+cdTopBarrier.position.set(0,cdTopBarrierY,0);
+scene.add(cdTopBarrier);
+
+const cdTopBarrierEdges = new THREE.LineSegments(
+ new THREE.EdgesGeometry(new THREE.BoxGeometry(W,0.7,D)),
+ new THREE.LineBasicMaterial({
+  color:0xff4568,
+  transparent:true,
+  opacity:0.95
+ })
+);
+
+cdTopBarrierEdges.position.copy(cdTopBarrier.position);
+scene.add(cdTopBarrierEdges);
+
+// ============================================================
 // PIVOT AXIS X
 // ============================================================
 
