@@ -22,7 +22,7 @@ header{
 .brand span{color:#6caeff}
 #scene{flex:1;min-height:0;position:relative}
 #scene canvas{display:block;width:100%;height:100%}
-#hint{
+#hint{display:none;
  position:absolute;left:10px;top:10px;
  color:#d6e6ff;background:#0b1729dd;
  border:1px solid #294361;border-radius:8px;
@@ -110,7 +110,7 @@ button.active{background:#24558b;border-color:#6caeff}
  </div>
 
  <div class="row">
-  <button id="showLink">Show hidden links</button>
+  <button id="showLink" style="display:none">Show hidden links</button>
   <button id="reset">Reset camera</button>
   <button id="close">Close 0°</button>
   <button id="open">Open 135°</button>
@@ -214,6 +214,7 @@ scene.add(rimLight);
 
 const grid = new THREE.GridHelper(900,45,0x29415e,0x17283d);
 grid.position.y = -8;
+grid.visible = false;
 scene.add(grid);
 
 // ============================================================
@@ -308,6 +309,7 @@ const axis = new THREE.Mesh(
 );
 
 axis.rotation.x = Math.PI/2;
+axis.visible = false;
 scene.add(axis);
 
 for(const z of [-D/2-10,D/2+10]){
@@ -318,6 +320,7 @@ for(const z of [-D/2-10,D/2+10]){
  );
 
  cap.position.z = z;
+ cap.visible = false;
  scene.add(cap);
 }
 
@@ -367,12 +370,15 @@ function makeDot(material,radius=3.5){
 }
 
 const bDot = makeDot(blueDot);
+bDot.visible = false;
 scene.add(bDot);
 
 const dDot = makeDot(whiteDot);
+dDot.visible = false;
 movingGroup.add(dDot);
 
 const xDot = makeDot(orangeDot,4);
+xDot.visible = false;
 scene.add(xDot);
 
 // ============================================================
@@ -414,6 +420,7 @@ const labels = {
  X:labelSprite("X","#ffbd70")
 };
 
+Object.values(labels).forEach(label => label.visible = false);
 scene.add(labels.A);
 scene.add(labels.B);
 scene.add(labels.X);
@@ -481,8 +488,8 @@ function updateModel(){
   Dlocal
  );
 
- baseLink.visible = linksVisible;
- movingLink.visible = linksVisible;
+ baseLink.visible = false;
+ movingLink.visible = false;
 
  // Axis and markers.
  axis.position.copy(X);
@@ -649,7 +656,7 @@ window.renderSheetNow = ()=>renderer.render(scene,camera);
 
 window.getSheetState = ()=>({
 
- model:"BLUCKY_3D_RIGID_PLATE_PIVOT_V2",
+ model:"BLUCKY_3D_RIGID_PLATE_PIVOT_V2_PLATES_ONLY",
 
  plateRatio:"16:10",
  plateWidthMM:W,
@@ -674,7 +681,7 @@ window.getSheetState = ()=>({
  links:{
   BX:"hidden rigid connector",
   XD:"hidden rigid connector",
-  visible:linksVisible
+  visible:false
  },
 
  assumptions:
