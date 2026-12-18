@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLUCKY PRIME — OLED XPBD Physics Lab</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e18;color:#e9f1ff;font:14px Arial}
+#app{height:100dvh;display:flex;flex-direction:column}
+header{padding:12px 16px;border-bottom:1px solid #26364b;display:flex;justify-content:space-between;gap:8px}
+header strong{font-size:12px;letter-spacing:.12em}
+header span{font-size:11px;color:#8da8c8}
+main{display:flex;flex:1;min-height:0;flex-direction:column}
+.stage{flex:1;min-height:220px}
+canvas{width:100%;height:100%;display:block}
+.panel{padding:14px 16px;background:#0d1725;border-top:1px solid #26364b;display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.control label{display:flex;justify-content:space-between;color:#a9bfd9;font-size:12px;margin-bottom:7px}
+output{color:white}input{width:100%;accent-color:#55a9ff}
+button{background:#173454;color:white;border:1px solid #315579;border-radius:8px;padding:9px 13px}
+.actions{display:flex;gap:8px;align-items:center}
+.status{grid-column:1/-1;font-size:11px;color:#91a9c5;line-height:1.5}
+.status b{color:#8fe0ba}
+@media(min-width:760px){main{flex-direction:row}.panel{width:270px;display:flex;flex-direction:column;border-top:0;border-left:1px solid #26364b}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<strong>BLUCKY PRIME / OLED PHYSICS LAB</strong>
+<span>XPBD · 2D CROSS-SECTION</span>
+</header>
+<main>
+<section class="stage"><canvas id="view"></canvas></section>
+<section class="panel">
+<div class="control">
+<label>CD PLATE ANGLE <output id="angleOut">35°</output></label>
+<input id="angle" type="range" min="0" max="135" value="35">
+</div>
+<div class="control">
+<label>BENDING STIFFNESS <output id="bendOut">0.82</output></label>
+<input id="bend" type="range" min="0.1" max="0.99" step="0.01" value="0.82">
+</div>
+<div class="control">
+<label>SIMULATION SPEED <output id="speedOut">1.0×</output></label>
+<input id="speed" type="range" min="0.25" max="2" step="0.05" value="1">
+</div>
+<div class="actions">
+<button id="pause">Pause</button>
+<button id="reset">Reset</button>
+</div>
+<div class="status" id="status">Initializing physics…</div>
+<div class="status">Blue = flexible OLED · Red = rigid barrier · White = fixed endpoints</div>
+</section>
+</main>
+</div>
+<script>
+(()=>{
+"use strict";
+const canvas=document.getElementById("view");
+const ctx=canvas.getContext("2d");
+const angleEl=document.getElementById("angle");
+const bendEl=document.getElementById("bend");
+const speedEl=document.getElementById("speed");
+const angleOut=document.getElementById("angleOut");
+const bendOut=document.getElementById("bendOut");
+const speedOut=document.getElementById("speedOut");
+const status=document.getElementById("status");
+
+const N=100, ITER=14, THICK=5;
+const p=[],old=[];
+let paused=false,last=0;
+let A={},B={},barrier={};
+let segmentLength=1,viewScale=1;
+
+function layout(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ viewScale=Math.min(w/520,h/340);
+ const cx=w/2,cy=h*.43;
+ A={x:cx-175*viewScale,y:cy};
+ B={x:cx+165*viewScale,y:cy};
+ barrier={
+  x:cx+8*viewScale,y:cy,
+  length:190*viewScale,
+  thickness:13*viewScale,
+  angle:+angleEl.value*Math.PI/180
+ };
+ segmentLength=Math.hypot(B.x-A.x,B.y-A.y)/(N-1);
+}
+
+function local(q){
+ const dx=q.x-barrier.x,dy=q.y-barrier.y;
+ const c=Math.cos(barrier.angle),s=Math.sin(barrier.angle);
+ return {x:dx*c+dy*s,y:-dx*s+dy*c};
+}
+function world(x,y){
+ const c=Math.cos(barrier.angle),s=Math.sin(barrier.angle);
+ return {x:barrier.x+x*c-y*s,y:barrier.y+x*s+y*c};
+}
+function reset(){
+ layout();p.length=0;old.length=0;
+ for(let i=0;i<N;i++){
+  const t=i/(N-1);
+  const q={
+   x:A.x+(B.x-A.x)*t,
+   y:A.y+Math.sin(Math.PI*t)*Math.min(70*viewScale,Math.abs(B.x-A.x)*.2)
+  };
+  p.push(q);old.push({...q});
+ }
+ for(let i=0;i<100;i++)simulate(1/60);
+ draw();
+}
+
+// XPBD distance constraint.
+function distanceConstraint(i,j,target,compliance,dt,lambdas,key){
+ const a=p[i],b=p[j];
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const d=Math.hypot(dx,dy)||1e-9;
+ const C=d-target;
+ const wa=(i===0||i===N-1)?0:1;
+ const wb=(j===0||j===N-1)?0:1;
+ const alpha=compliance/(dt*dt);
+ const dl=(-C-alpha*lambdas[key])/(wa+wb+alpha);
+ lambdas[key]+=dl;
+ if(wa){a.x-=wa*dl*dx/d;a.y-=wa*dl*dy/d}
+ if(wb){b.x+=wb*dl*dx/d;b.y+=wb*dl*dy/d}
+}
+
+function collide(q){
+ const v=local(q);
+ const halfX=barrier.length/2;
+ const halfY=barrier.thickness/2+THICK/2;
+ // The intended contact side is the underside of the barrier.
+ // In canvas coordinates, local +Y is the underside.
+ if(Math.abs(v.x)<=halfX+THICK && v.y<halfY){
+  const corrected=world(v.x,halfY+0.2);
+  q.x=corrected.x;q.y=corrected.y;
+ }
+}
+
+function simulate(dt){
+ const stiffness=+bendEl.value;
+ const bendCompliance=(1-stiffness)*(1-stiffness)*0.000025;
+ const lambdas={};
+ for(let i=0;i<N-1;i++)lambdas["d"+i]=0;
+ for(let i=0;i<N-2;i++)lambdas["b"+i]=0;
+
+ // Verlet prediction.
+ for(let i=1;i<N-1;i++){
+  const q=p[i],o=old[i];
+  const vx=(q.x-o.x)*0.992;
+  const vy=(q.y-o.y)*0.992;
+  o.x=q.x;o.y=q.y;
+  q.x+=vx;
+  q.y+=vy+0.035;
+ }
+
+ // XPBD iterative constraint solve.
+ for(let k=0;k<ITER;k++){
+  // Inextensible material segments.
+  for(let i=0;i<N-1;i++)
+   distanceConstraint(i,i+1,segmentLength,1e-9,dt,lambdas,"d"+i);
+
+  // Bending resistance: second-neighbour distance.
+  for(let i=0;i<N-2;i++)
+   distanceConstraint(i,i+2,2*segmentLength,bendCompliance,dt,lambdas,"b"+i);
+
+  // Unilateral rigid obstacle contact.
+  for(let i=1;i<N-1;i++)collide(p[i]);
+
+  // Fixed material endpoints.
+  p[0].x=A.x;p[0].y=A.y;
+  p[N-1].x=B.x;p[N-1].y=B.y;
+ }
+}
+
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle="#0a1421";ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="rgba(130,164,202,.09)";
+ for(let x=0;x<w;x+=28){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+ for(let y=0;y<h;y+=28){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+
+ const a=world(-barrier.length/2,-barrier.thickness/2);
+ const b=world(barrier.length/2,-barrier.thickness/2);
+ const c=world(barrier.length/2,barrier.thickness/2);
+ const d=world(-barrier.length/2,barrier.thickness/2);
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
+ ctx.fillStyle="rgba(255,48,91,.18)";ctx.fill();
+ ctx.strokeStyle="#ff4568";ctx.lineWidth=2;ctx.stroke();
+
+ ctx.beginPath();
+ p.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));
+ ctx.strokeStyle="#57b8ff";ctx.lineWidth=THICK;
+ ctx.lineCap="round";ctx.lineJoin="round";
+ ctx.shadowColor="#278fff";ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0;
+
+ for(const q of [A,B]){
+  ctx.beginPath();ctx.arc(q.x,q.y,5,0,Math.PI*2);
+  ctx.fillStyle="#f1f7ff";ctx.fill();
+ }
+ let len=0;
+ for(let i=1;i<N;i++)len+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);
+ status.innerHTML="<b>XPBD simulation active</b><br>"+
+  (N-1)+" material segments · length "+len.toFixed(2)+" px · "+
+  "rigid barrier contact · fixed endpoints";
+}
+
+function frame(t){
+ if(!last)last=t;
+ const elapsed=Math.min((t-last)/1000,.04);last=t;
+ if(!paused){
+  const steps=Math.max(1,Math.ceil(elapsed*60*(+speedEl.value)));
+  for(let i=0;i<steps;i++)simulate(1/60);
+ }
+ draw();requestAnimationFrame(frame);
+}
+function resize(){
+ const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.max(1,Math.round(r.width*d));
+ canvas.height=Math.max(1,Math.round(r.height*d));
+ ctx.setTransform(d,0,0,d,0,0);
+ layout();
+ if(!p.length)reset();
+}
+angleEl.addEventListener("input",()=>{
+ angleOut.textContent=angleEl.value+"°";
+ layout();
+});
+bendEl.addEventListener("input",()=>{
+ bendOut.textContent=(+bendEl.value).toFixed(2);
+});
+speedEl.addEventListener("input",()=>{
+ speedOut.textContent=(+speedEl.value).toFixed(1)+"×";
+});
+document.getElementById("pause").onclick=e=>{
+ paused=!paused;e.target.textContent=paused?"Resume":"Pause";
+};
+document.getElementById("reset").onclick=reset;
+window.addEventListener("resize",resize);
+resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
