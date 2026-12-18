@@ -215,7 +215,6 @@ let linksVisible = false;
 let flexLength = 80;
 let flexLengthFeasible = true;
 let flexMinimumLength = 0;
-let flexBarrierCollision = false;
 
 // Independent water-drop shape flexibility.
 // 0 = tighter curve, 100 = softer/wider curve.
@@ -780,14 +779,13 @@ function flexWaterDropSamples(
 
     const direction = chordVector.clone().normalize();
 
-    // BARRIER-CONSTRAINED FOLD DIRECTION
-    // The OLED water-drop curve must fold toward the underside
-    // of CD, never bulge through the CD top-side barrier.
-    // This vector is defined in CD-local coordinates, then
-    // rotated into world coordinates with the moving plate.
-    const outward = new THREE.Vector3(0,-1,0)
-        .applyEuler(movingGroup.rotation)
-        .normalize();
+    // Clockwise normal: the curve takes space on the
+    // outside/fold side instead of passing through itself.
+    const outward = new THREE.Vector3(
+        direction.y,
+        -direction.x,
+        0
+    ).normalize();
 
     function makeCurves(height) {
 
@@ -1011,85 +1009,6 @@ function updateFlexiblePlate(B,Dworld,currentAngle) {
         };
     }
 
-    // --------------------------------------------------------
-    // REAL CD BARRIER COLLISION VALIDATION
-    // The barrier is a solid local-space volume. Check both
-    // thickness faces of the OLED against that volume.
-    // --------------------------------------------------------
-
-    movingGroup.updateMatrixWorld(true);
-
-    const barrierHalfX =
-        (W + cdTopBarrierExtraLength) / 2;
-
-    const barrierMinX =
-        cdTopBarrier.position.x - barrierHalfX;
-
-    const barrierMaxX =
-        cdTopBarrier.position.x + barrierHalfX;
-
-    const barrierMinY =
-        cdTopBarrier.position.y - 0.35;
-
-    const barrierMaxY =
-        cdTopBarrier.position.y + 0.35;
-
-    let barrierCollision = false;
-
-    for (let i=0; i<sampled.samples.length; i++) {
-
-        const item = sampled.samples[i];
-
-        const normal = new THREE.Vector3(
-            -item.tangent.y,
-            item.tangent.x,
-            0
-        ).normalize();
-
-        for (const thicknessOffset of [
-            FLEX_THICKNESS/2,
-            -FLEX_THICKNESS/2
-        ]) {
-
-            const worldVertex = item.point.clone()
-                .addScaledVector(normal,thicknessOffset);
-
-            const localVertex =
-                movingGroup.worldToLocal(worldVertex);
-
-            const insideX =
-                localVertex.x > barrierMinX + 0.001 &&
-                localVertex.x < barrierMaxX - 0.001;
-
-            const insideY =
-                localVertex.y > barrierMinY + 0.02 &&
-                localVertex.y < barrierMaxY - 0.02;
-
-            const insideZ =
-                Math.abs(localVertex.z) < D/2 - 0.001;
-
-            if (insideX && insideY && insideZ) {
-                barrierCollision = true;
-                break;
-            }
-        }
-
-        if (barrierCollision) break;
-    }
-
-    if (barrierCollision) {
-
-        flexLengthFeasible = false;
-        flexiblePlate.visible = false;
-
-        return {
-            feasible:false,
-            barrierCollision:true,
-            minimumLength:sampled.minimumLength,
-            curveType:"barrier-constrained-water-drop"
-        };
-    }
-
     flexLengthFeasible = true;
     flexiblePlate.visible = true;
 
@@ -1279,7 +1198,6 @@ function updateModel(){
  // Update flexible plate without changing either rigid plate
  // position, pivot axis or rotation calculation.
  const flexResult = updateFlexiblePlate(B, Dworld, angle);
- flexBarrierCollision = !!flexResult.barrierCollision;
 
  // X is fixed in world space.
  const X = new THREE.Vector3(pivotX,0,0);
@@ -1346,11 +1264,9 @@ function updateModel(){
   "Flexibility: <b>"+flexFlexibility.toFixed(0)+"%</b><br>" +
   "<b style='color:#80d7a8'>CONTINUOUS WATER-DROP CURVE</b><br>" +
   (flexLengthFeasible
-    ? "Curve length locked · barrier clear<br>"
-    : (flexBarrierCollision
-        ? "<b style='color:#ff9b83'>OLED intersects CD barrier — adjust barrier height/position</b><br>"
-        : "<b style='color:#ff9b83'>Length too short — minimum chord: "
-          + flexMinimumLength.toFixed(2) + " mm</b><br>")) +
+    ? "Curve length locked<br>"
+    : "<b style='color:#ff9b83'>Length too short — minimum chord: "
+      + flexMinimumLength.toFixed(2) + " mm</b><br>") +
   "BX: "+BX.toFixed(2)+" mm · " +
   "DX: "+DX.toFixed(2)+" mm";
 }
