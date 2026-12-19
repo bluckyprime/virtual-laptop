@@ -202,7 +202,7 @@ strong {
       Developed length: 38.5 mm<br>
       Width: 400 mm · Thickness: 0.5 mm<br>
       Flexibility: 7% · V2 handle ratio: 0.278<br>
-      Solver: Fixed-length water-drop geometry<br>
+      Solver: Fixed-length single-Bezier geometry<br>
       Measured length: <span id="oledLengthValue">38.50 / 38.50 mm</span><br>
       Solver status: <span id="oledSolverValue">Initializing</span>
     </div>
@@ -453,11 +453,15 @@ movingPlateAssembly.add(movingPlate);
 
 
 // ============================================================
-// PHYSICAL FLEXIBLE OLED — V2 WATER-DROP GEOMETRY
-// Fixed-length sheet. No barrier or visual-display overlay.
+
+// ============================================================
+// PHYSICAL FLEXIBLE OLED — SINGLE BEZIER WORKFLOW
+// No water-drop fallback, no artificial downward depth.
+// Fixed developed length: 38.5 mm.
 // ============================================================
 
 function oledBezierPoint(curve, t) {
+
   const u = 1 - t;
 
   return curve.P0.clone().multiplyScalar(u*u*u)
@@ -466,110 +470,142 @@ function oledBezierPoint(curve, t) {
     .addScaledVector(curve.P3, t*t*t);
 }
 
+
 function oledBezierTangent(curve, t) {
+
   const u = 1 - t;
 
-  return curve.P1.clone().sub(curve.P0).multiplyScalar(3*u*u)
-    .add(curve.P2.clone().sub(curve.P1).multiplyScalar(6*u*t))
-    .add(curve.P3.clone().sub(curve.P2).multiplyScalar(3*t*t))
-    .normalize();
+  const tangent = curve.P1.clone()
+    .sub(curve.P0)
+    .multiplyScalar(3*u*u)
+    .add(
+      curve.P2.clone()
+        .sub(curve.P1)
+        .multiplyScalar(6*u*t)
+    )
+    .add(
+      curve.P3.clone()
+        .sub(curve.P2)
+        .multiplyScalar(3*t*t)
+    );
+
+  // At a cusp, use the appropriate one-sided tangent.
+  // This does not create a fallback bend or downward direction.
+  if (tangent.lengthSq() < 1e-16) {
+
+    const epsilon = 0.0001;
+
+    if (t < 0.5) {
+      tangent.copy(
+        oledBezierPoint(curve, Math.min(1, t + epsilon))
+          .sub(oledBezierPoint(curve, t))
+      );
+    } else {
+      tangent.copy(
+        oledBezierPoint(curve, t)
+          .sub(oledBezierPoint(curve, Math.max(0, t - epsilon)))
+      );
+    }
+  }
+
+  if (tangent.lengthSq() < 1e-16) {
+    return new THREE.Vector3(1, 0, 0);
+  }
+
+  return tangent.normalize();
 }
 
-function oledCurvesAtDepth(
-  P0, P3, startTangent, endTangent, depth
+
+// A single cubic curve.
+// Control points follow the actual plate attachment tangents.
+// No midpoint, outward vector, or water-drop depth is generated.
+
+function oledCurveAtHandle(
+  P0,
+  P3,
+  startTangent,
+  endTangent,
+  handle
 ) {
-  const chordVector = P3.clone().sub(P0);
-  const chord = chordVector.length();
 
-  // Stable direction when both attachment points coincide.
-  const direction = chord > 1e-7
-    ? chordVector.clone().normalize()
-    : new THREE.Vector3(1, 0, 0);
-
-  const outward = new THREE.Vector3(
-    direction.y,
-    -direction.x,
-    0
-  ).normalize();
-
-  const middle = P0.clone()
-    .add(P3)
-    .multiplyScalar(0.5)
-    .addScaledVector(outward, depth);
-
-  // Exact V2 flexibility mapping.
-  const h1 = Math.max(
-    0.001,
-    P0.distanceTo(middle) * OLED_HANDLE_RATIO
-  );
-
-  const h2 = Math.max(
-    0.001,
-    middle.distanceTo(P3) * OLED_HANDLE_RATIO
-  );
-
-  const first = {
+  return {
     P0: P0.clone(),
-    P1: P0.clone().addScaledVector(startTangent, h1),
-    P2: middle.clone().addScaledVector(direction, -h1),
-    P3: middle.clone()
-  };
 
-  const second = {
-    P0: middle.clone(),
-    P1: middle.clone().addScaledVector(direction, h2),
-    P2: P3.clone().addScaledVector(endTangent, -h2),
+    P1: P0.clone().addScaledVector(
+      startTangent,
+      handle
+    ),
+
+    P2: P3.clone().addScaledVector(
+      endTangent,
+      -handle
+    ),
+
     P3: P3.clone()
   };
-
-  return { first, second };
 }
 
-function oledMeasureCurves(curves, steps = 500) {
+
+function oledMeasureCurve(curve, steps = 1200) {
+
   let total = 0;
-  let previous = null;
 
-  for (const curve of [curves.first, curves.second]) {
-    for (let i = 0; i <= steps; i++) {
-      if (previous && i === 0) continue;
+  let previous = oledBezierPoint(curve, 0);
 
-      const point = oledBezierPoint(curve, i / steps);
+  for (let i = 1; i <= steps; i++) {
 
-      if (previous) {
-        total += point.distanceTo(previous);
-      }
+    const point = oledBezierPoint(
+      curve,
+      i / steps
+    );
 
-      previous = point;
-    }
+    total += point.distanceTo(previous);
+
+    previous = point;
   }
 
   return total;
 }
 
+
+// Solve one cubic curve for the fixed developed length.
+
 function oledSolveFixedLength(
-  P0, P3, startTangent, endTangent
+  P0,
+  P3,
+  startTangent,
+  endTangent
 ) {
-  const make = depth =>
-    oledCurvesAtDepth(
-      P0, P3, startTangent, endTangent, depth
-    );
+
+  const targetLength = OLED_DEVELOPED_LENGTH;
 
   const chord = P0.distanceTo(P3);
-  const minimumLength = oledMeasureCurves(make(0));
 
-  if (minimumLength > OLED_DEVELOPED_LENGTH + 0.05) {
+  if (chord > targetLength + 0.02) {
+
     return {
       feasible: false,
-      measuredLength: minimumLength,
-      reason: "Attachment geometry exceeds fixed OLED length."
+      measuredLength: chord,
+      reason:
+        "Attachment distance exceeds OLED developed length."
     };
   }
 
-  let low = 0;
-  let high = Math.max(20, OLED_DEVELOPED_LENGTH * 2);
+  const makeCurve = handle =>
+    oledCurveAtHandle(
+      P0,
+      P3,
+      startTangent,
+      endTangent,
+      handle
+    );
 
+  let low = 0;
+  let high = Math.max(1, targetLength);
+
+  // Find an upper handle bound.
   while (
-    oledMeasureCurves(make(high)) < OLED_DEVELOPED_LENGTH &&
+    oledMeasureCurve(makeCurve(high), 300) < targetLength &&
     high < 10000
   ) {
     high *= 2;
@@ -577,67 +613,80 @@ function oledSolveFixedLength(
 
   if (
     high >= 10000 &&
-    oledMeasureCurves(make(high)) < OLED_DEVELOPED_LENGTH
+    oledMeasureCurve(makeCurve(high), 300) < targetLength
   ) {
+
     return {
       feasible: false,
-      measuredLength: minimumLength,
-      reason: "Could not find a valid fixed-length curve."
+      measuredLength: chord,
+      reason: "Unable to solve the fixed-length OLED curve."
     };
   }
 
-  // Solve water-drop depth while retaining developed length.
-  for (let i = 0; i < 48; i++) {
-    const mid = (low + high) / 2;
+  // Binary search for the required developed length.
+  for (let i = 0; i < 52; i++) {
 
-    if (oledMeasureCurves(make(mid)) < OLED_DEVELOPED_LENGTH) {
-      low = mid;
+    const middle = (low + high) / 2;
+
+    const curve = makeCurve(middle);
+
+    const measured = oledMeasureCurve(curve, 600);
+
+    if (measured < targetLength) {
+      low = middle;
     } else {
-      high = mid;
+      high = middle;
     }
   }
 
-  const depth = (low + high) / 2;
-  const curves = make(depth);
+  const handle = (low + high) / 2;
+
+  const curve = makeCurve(handle);
 
   // High-resolution arc-length lookup.
   const lookup = [];
+
   let total = 0;
+
   let previous = null;
 
-  for (const curve of [curves.first, curves.second]) {
-    for (let i = 0; i <= 1000; i++) {
-      if (lookup.length && i === 0) continue;
+  const lookupSteps = 2000;
 
-      const t = i / 1000;
-      const point = oledBezierPoint(curve, t);
-      const tangent = oledBezierTangent(curve, t);
+  for (let i = 0; i <= lookupSteps; i++) {
 
-      if (previous) {
-        total += point.distanceTo(previous);
-      }
+    const t = i / lookupSteps;
 
-      lookup.push({
-        point: point.clone(),
-        tangent: tangent.clone(),
-        distance: total
-      });
+    const point = oledBezierPoint(curve, t);
 
-      previous = point;
+    const tangent = oledBezierTangent(curve, t);
+
+    if (previous) {
+      total += point.distanceTo(previous);
     }
+
+    lookup.push({
+      point: point.clone(),
+      tangent: tangent.clone(),
+      distance: total
+    });
+
+    previous = point;
   }
 
-  // Evenly spaced physical OLED mesh samples.
+  // Equally spaced physical sheet samples.
   const samples = [];
+
   const segmentCount = 160;
 
   for (let i = 0; i <= segmentCount; i++) {
+
     const target = total * i / segmentCount;
 
     let lo = 0;
     let hi = lookup.length - 1;
 
     while (hi - lo > 1) {
+
       const mid = Math.floor((lo + hi) / 2);
 
       if (lookup[mid].distance < target) {
@@ -651,15 +700,22 @@ function oledSolveFixedLength(
     const b = lookup[hi];
 
     const span = b.distance - a.distance;
+
     const ratio = span > 0
       ? (target - a.distance) / span
       : 0;
 
     samples.push({
-      point: a.point.clone().lerp(b.point, ratio),
+
+      point: a.point.clone().lerp(
+        b.point,
+        ratio
+      ),
+
       tangent: a.tangent.clone()
         .lerp(b.tangent, ratio)
         .normalize()
+
     });
   }
 
@@ -667,26 +723,26 @@ function oledSolveFixedLength(
     feasible: true,
     samples,
     measuredLength: total,
-    minimumLength: Math.max(chord, minimumLength),
-    waterDropDepth: depth,
+    handle,
     handleRatio: OLED_HANDLE_RATIO
   };
 }
 
+
 // ============================================================
-// UPDATE OLED MESH
+// UPDATE PHYSICAL OLED MESH
 // ============================================================
 
 function updateOLED() {
 
-  // AB right/pivot-side edge.
+  // AB right/pivot-side attachment.
   const P0 = new THREE.Vector3(
     PLATE_LENGTH / 2,
     0,
     0
   );
 
-  // Corresponding CD right/pivot-side edge.
+  // Corresponding CD attachment.
   const P3 = new THREE.Vector3(
     -PIVOT_OFFSET,
     0,
@@ -695,9 +751,13 @@ function updateOLED() {
     .applyEuler(movingGroup.rotation)
     .add(movingGroup.position);
 
-  const startTangent = new THREE.Vector3(1, 0, 0);
+  const startTangent = new THREE.Vector3(
+    1, 0, 0
+  );
 
-  const endTangent = new THREE.Vector3(-1, 0, 0)
+  const endTangent = new THREE.Vector3(
+    -1, 0, 0
+  )
     .applyEuler(movingGroup.rotation)
     .normalize();
 
@@ -709,23 +769,33 @@ function updateOLED() {
   );
 
   if (!solved.feasible) {
-    document.getElementById("oledLengthValue").textContent =
-      "INFEASIBLE — " +
-      solved.measuredLength.toFixed(2) + " mm";
 
-    document.getElementById("oledSolverValue").textContent =
-      solved.reason;
+    document.getElementById(
+      "oledLengthValue"
+    ).textContent =
+      "INFEASIBLE — " +
+      solved.measuredLength.toFixed(2) +
+      " mm";
+
+    document.getElementById(
+      "oledSolverValue"
+    ).textContent = solved.reason;
 
     return solved;
   }
 
   const samples = solved.samples;
+
   const lengthCount = samples.length;
+
   const widthSegments = 32;
+
   const rowSize = widthSegments + 1;
+
   const layerSize = lengthCount * rowSize;
 
   const positions = [];
+
   const indices = [];
 
   function vertexIndex(layer, i, j) {
@@ -747,7 +817,11 @@ function updateOLED() {
         -item.tangent.y,
         item.tangent.x,
         0
-      ).normalize();
+      );
+
+      if (normal.lengthSq() > 1e-16) {
+        normal.normalize();
+      }
 
       for (let j = 0; j <= widthSegments; j++) {
 
@@ -756,7 +830,10 @@ function updateOLED() {
           (j / widthSegments) * OLED_WIDTH;
 
         const vertex = item.point.clone()
-          .addScaledVector(normal, thicknessOffset);
+          .addScaledVector(
+            normal,
+            thicknessOffset
+          );
 
         vertex.z = z;
 
@@ -771,6 +848,7 @@ function updateOLED() {
 
   // Front and back surfaces.
   for (let i = 0; i < lengthCount - 1; i++) {
+
     for (let j = 0; j < widthSegments; j++) {
 
       const a = vertexIndex(0, i, j);
@@ -791,6 +869,7 @@ function updateOLED() {
 
   // Long side walls.
   for (let i = 0; i < lengthCount - 1; i++) {
+
     for (const j of [0, widthSegments]) {
 
       const a = vertexIndex(0, i, j);
@@ -804,6 +883,7 @@ function updateOLED() {
 
   // End caps.
   for (const i of [0, lengthCount - 1]) {
+
     for (let j = 0; j < widthSegments; j++) {
 
       const a = vertexIndex(0, i, j);
@@ -819,26 +899,42 @@ function updateOLED() {
 
   nextGeometry.setAttribute(
     "position",
-    new THREE.Float32BufferAttribute(positions, 3)
+    new THREE.Float32BufferAttribute(
+      positions,
+      3
+    )
   );
 
   nextGeometry.setIndex(indices);
+
   nextGeometry.computeVertexNormals();
 
   const previousGeometry = oledMesh.geometry;
+
   oledMesh.geometry = nextGeometry;
+
   previousGeometry.dispose();
 
-  document.getElementById("oledLengthValue").textContent =
+  document.getElementById(
+    "oledLengthValue"
+  ).textContent =
     solved.measuredLength.toFixed(2) +
-    " / " + OLED_DEVELOPED_LENGTH.toFixed(2) + " mm";
+    " / " +
+    OLED_DEVELOPED_LENGTH.toFixed(2) +
+    " mm";
 
-  document.getElementById("oledSolverValue").textContent =
-    "Fixed-length water-drop geometry — active";
+  document.getElementById(
+    "oledSolverValue"
+  ).textContent =
+    "Single cubic Bezier — active";
 
   return solved;
 }
 
+
+// ============================================================
+// END OF PHYSICAL OLED WORKFLOW
+// ============================================================
 
 // Rotation state.
 let currentAngle = 0;
