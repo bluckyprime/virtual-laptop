@@ -81,22 +81,17 @@ button.active{background:#24558b;border-color:#6caeff}
 }
 
 
-/* BLUCKY PRIME — transparent backside glass */
+/* BLUCKY PRIME — BLACK BACKSIDE FADE */
 .bp-css-backside {
     position: absolute;
     inset: 0;
     pointer-events: none;
 
-    background: transparent !important;
-    opacity: 1 !important;
+    background: rgba(0, 0, 0, var(--bp-black-fade, 0.45));
 
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
 
-    -webkit-mask-image: none;
-    mask-image: none;
-
-    clip-path: polygon(0 0, 0 0, 0 0, 0 0);
     z-index: 5;
     display: none;
 }
@@ -160,12 +155,21 @@ button.active{background:#24558b;border-color:#6caeff}
       min="0" max="360" step="5" value="140">
     </div>
 
+    <div class="row">
+     <div class="control">
+      <label>Black Fade Strength — 0 to 100%</label>
+      <input id="bpBlackFadeRange" type="range"
+       min="0" max="100" step="1" value="45">
+     </div>
+     <input id="bpBlackFadeNumber" type="number"
+      min="0" max="100" step="1" value="45">
+    </div>
+
     <div class="small">
-     U controls blur along the developed OLED length.
-     V controls blur across the shared OLED width.
-     U and V control the Gaussian blur spread.
-     The reverse surface uses a soft frosted-glass tint.
-     Blur values and frost strength are saved in STARTUP DEFAULTS.
+     Black fade affects the complete scene view when the
+     backside is facing the camera, including the OLED.
+     0% = no darkening. 100% = maximum black fade.
+     The setting is saved with STARTUP DEFAULTS.
     </div>
 
    </div>
@@ -1022,6 +1026,9 @@ let bpBlurWidthPx = 140;
 // Range: 0.00 - 0.35
 let bpBlurFrostStrength = 0.18;
 
+// CSS black fade strength, percentage.
+let bpBacksideBlackFadeStrength = 45;
+
 let bpBlurShaderUniforms = null;
 
 function bpBlurClamp(value) {
@@ -1110,6 +1117,52 @@ function bpBlurConnectControls() {
     });
 
     bpBlurSyncControls();
+}
+
+
+// ============================================================
+// BP BLACK BACKSIDE FADE CONTROL
+// ============================================================
+
+function bpBlackFadeApply() {
+    const value = Math.max(
+        0,
+        Math.min(100, Number(bpBacksideBlackFadeStrength) || 0)
+    );
+
+    bpBacksideBlackFadeStrength = value;
+
+    document.documentElement.style.setProperty(
+        "--bp-black-fade",
+        String(value / 100)
+    );
+
+    const range = document.getElementById("bpBlackFadeRange");
+    const number = document.getElementById("bpBlackFadeNumber");
+
+    if (range) range.value = String(value);
+    if (number) number.value = String(value);
+}
+
+function bpBlackFadeConnectControls() {
+    const range = document.getElementById("bpBlackFadeRange");
+    const number = document.getElementById("bpBlackFadeNumber");
+
+    if (!range || !number) {
+        throw new Error("Black fade controls are missing.");
+    }
+
+    range.addEventListener("input", () => {
+        bpBacksideBlackFadeStrength = Number(range.value);
+        bpBlackFadeApply();
+    });
+
+    number.addEventListener("input", () => {
+        bpBacksideBlackFadeStrength = Number(number.value);
+        bpBlackFadeApply();
+    });
+
+    bpBlackFadeApply();
 }
 
 const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
@@ -2672,6 +2725,12 @@ async function loadStartupDefaults(){
      Math.min(0.35,c.backsideFrostStrength)
     );
 
+   if(Number.isFinite(c.backsideBlackFadePercent))
+    bpBacksideBlackFadeStrength = Math.max(
+     0,
+     Math.min(100,c.backsideBlackFadePercent)
+    );
+
    linksVisible = !!c.hiddenLinksVisible;
 
   barrierVisible = (
@@ -2721,6 +2780,7 @@ async function loadStartupDefaults(){
 
 await loadStartupDefaults();
 bpBlurConnectControls();
+bpBlackFadeConnectControls();
 updateRigidScreenUVs();
 updateModel();
 
@@ -2741,161 +2801,74 @@ new ResizeObserver(resize).observe(sceneBox);
 
 
 
+
 // ============================================================
-// BLUCKY PRIME — CSS BACKSIDE GLASS TRACKER
-// Only AB and CD rigid plate undersides.
-// OLED mesh is NOT modified.
+// BLUCKY PRIME — FULL SCENE BLACK BACKSIDE OVERLAY
+// Includes the continuous OLED and both rigid plates.
 // ============================================================
 
-const bpCssBacksideLayers = {};
+const bpFullBacksideLayer = document.createElement("div");
+bpFullBacksideLayer.className = "bp-css-backside";
+bpFullBacksideLayer.id = "bp-css-backside-full";
+sceneBox.appendChild(bpFullBacksideLayer);
 
-function bpCreateBacksideLayer(id) {
-    const el = document.createElement("div");
-    el.className = "bp-css-backside";
-    el.id = id;
-    sceneBox.appendChild(el);
-    return el;
-}
+const bpFaceCenter = new THREE.Vector3();
+const bpFaceNormalPoint = new THREE.Vector3();
+const bpFaceNormal = new THREE.Vector3();
+const bpFaceToCamera = new THREE.Vector3();
 
-bpCssBacksideLayers.AB = bpCreateBacksideLayer(
-    "bp-css-backside-ab"
-);
-
-bpCssBacksideLayers.CD = bpCreateBacksideLayer(
-    "bp-css-backside-cd"
-);
-
-const bpCssCornerLocal = [
-    new THREE.Vector3(-W/2, 0, -D/2),
-    new THREE.Vector3( W/2, 0, -D/2),
-    new THREE.Vector3( W/2, 0,  D/2),
-    new THREE.Vector3(-W/2, 0,  D/2)
-];
-
-const bpCssWorldCorners = [
-    new THREE.Vector3(),
-    new THREE.Vector3(),
-    new THREE.Vector3(),
-    new THREE.Vector3()
-];
-
-const bpCssNdc = new THREE.Vector3();
-const bpCssCenter = new THREE.Vector3();
-const bpCssNormalPoint = new THREE.Vector3();
-const bpCssWorldNormal = new THREE.Vector3();
-const bpCssToCamera = new THREE.Vector3();
-
-function bpUpdateBacksideLayer(plate, layer) {
-
-    // The underside is the opposite side of the OLED-facing top.
+function bpIsUndersideFacingCamera(plate) {
     const undersideY = -T / 2 - 0.012;
 
-    // World-space center of the underside.
-    bpCssCenter.set(0, undersideY, 0);
-    plate.localToWorld(bpCssCenter);
+    bpFaceCenter.set(0, undersideY, 0);
+    plate.localToWorld(bpFaceCenter);
 
-    // Determine whether the underside faces the camera.
-    bpCssNormalPoint.set(0, undersideY - 1, 0);
-    plate.localToWorld(bpCssNormalPoint);
+    bpFaceNormalPoint.set(0, undersideY - 1, 0);
+    plate.localToWorld(bpFaceNormalPoint);
 
-    bpCssWorldNormal
-        .copy(bpCssNormalPoint)
-        .sub(bpCssCenter)
+    bpFaceNormal
+        .copy(bpFaceNormalPoint)
+        .sub(bpFaceCenter)
         .normalize();
 
-    camera.getWorldPosition(bpCssToCamera);
-    bpCssToCamera.sub(bpCssCenter).normalize();
+    camera.getWorldPosition(bpFaceToCamera);
+    bpFaceToCamera.sub(bpFaceCenter).normalize();
 
-    const undersideFacingCamera =
-        bpCssWorldNormal.dot(bpCssToCamera) > 0.015;
-
-    if (!undersideFacingCamera) {
-        layer.style.display = "none";
-        return false;
-    }
-
-    const sceneRect = sceneBox.getBoundingClientRect();
-    const points = [];
-
-    for (let i = 0; i < 4; i++) {
-
-        const localCorner = bpCssCornerLocal[i];
-
-        bpCssWorldCorners[i].set(
-            localCorner.x,
-            undersideY,
-            localCorner.z
-        );
-
-        plate.localToWorld(bpCssWorldCorners[i]);
-
-        bpCssNdc
-            .copy(bpCssWorldCorners[i])
-            .project(camera);
-
-        if (
-            !Number.isFinite(bpCssNdc.x) ||
-            !Number.isFinite(bpCssNdc.y) ||
-            !Number.isFinite(bpCssNdc.z) ||
-            bpCssNdc.z < -1 ||
-            bpCssNdc.z > 1
-        ) {
-            layer.style.display = "none";
-            return false;
-        }
-
-        const px = (bpCssNdc.x * 0.5 + 0.5) * 100;
-        const py = (-bpCssNdc.y * 0.5 + 0.5) * 100;
-
-        points.push(
-            `${px.toFixed(3)}% ${py.toFixed(3)}%`
-        );
-    }
-
-    layer.style.clipPath =
-        `polygon(${points.join(",")})`;
-
-    layer.style.display = "block";
-
-    return true;
+    return bpFaceNormal.dot(bpFaceToCamera) > 0.015;
 }
 
 function bpUpdateCssBacksideGlass() {
-
     if (!sceneBox || !camera) return;
 
-    bpUpdateBacksideLayer(
-        fixedPlate,
-        bpCssBacksideLayers.AB
-    );
+    const abVisible = bpIsUndersideFacingCamera(fixedPlate);
+    const cdVisible = bpIsUndersideFacingCamera(movingPlate);
 
-    bpUpdateBacksideLayer(
-        movingPlate,
-        bpCssBacksideLayers.CD
-    );
+    // The full scene overlay includes the OLED region.
+    // It is enabled while a backside is visible.
+    const visible = abVisible || cdVisible;
+
+    bpFullBacksideLayer.style.display =
+        visible && bpBacksideBlackFadeStrength > 0
+            ? "block"
+            : "none";
 }
 
-// Diagnostic state for inspection.
 window.getCssBacksideState = () => ({
     enabled: true,
-    effect: "transparent CSS backdrop blur",
+    effect: "full-scene CSS black fade and backdrop blur",
+    blackFadePercent: bpBacksideBlackFadeStrength,
     blurPixels: 18,
-    whiteFade: false,
-    whiteTint: false,
-    gradient: false,
-    opacityFade: false,
     affectedObjects: [
-        "AB underside",
-        "CD underside"
+        "AB backside view",
+        "continuous OLED backside view",
+        "CD backside view",
+        "complete scene viewport"
     ],
-    oledAffected: false,
-    backsideDirection: "local negative Y",
-    ABVisible:
-        bpCssBacksideLayers.AB.style.display !== "none",
-    CDVisible:
-        bpCssBacksideLayers.CD.style.display !== "none"
+    oledIncluded: true,
+    method: "full scene CSS backdrop overlay",
+    ABVisible: bpIsUndersideFacingCamera(fixedPlate),
+    CDVisible: bpIsUndersideFacingCamera(movingPlate)
 });
-
 
 function animate(){
  requestAnimationFrame(animate);
@@ -3323,7 +3296,8 @@ async function bpSSSaveCurrentDefaults(){
     backsideBlurWidthPixels:bpBlurWidthPx,
 
     backsideBlurStyle:"FROSTED_GLASS",
-    backsideFrostStrength:bpBlurFrostStrength
+    backsideFrostStrength:bpBlurFrostStrength,
+    backsideBlackFadePercent:bpBacksideBlackFadeStrength
    },
 
    view:{
