@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLUCKY PRIME — Foldable OLED V3</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#080e18;color:#e8f2ff;
+ font-family:Arial,sans-serif
+}
+#app{height:100dvh;display:flex;flex-direction:column}
+header{
+ height:42px;flex-shrink:0;
+ display:flex;align-items:center;justify-content:space-between;
+ padding:0 14px;background:#0b1422;
+ border-bottom:1px solid #263b55
+}
+.brand{font-size:13px;font-weight:bold;letter-spacing:2px}
+.brand span{color:#72b7ff}
+#scene{flex:1;min-height:0}
+#scene canvas{display:block;width:100%;height:100%}
+#controls{
+ flex-shrink:0;background:#0d1726;
+ border-top:1px solid #263b55;
+ padding:12px 15px 15px
+}
+label{display:flex;justify-content:space-between;
+ font-size:11px;color:#a9bfd9;margin-bottom:8px}
+input{width:100%;accent-color:#70b8ff}
+#angleValue{color:#80bdff;font-weight:bold}
+#readout{font-size:10px;color:#8ba6c5;margin-top:8px}
+.small{font-size:9px;color:#7890aa}
+</style>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+ }
+}
+</script>
+</head>
+
+<body>
+<div id="app">
+<header>
+ <div class="brand">BLUCKY <span>PRIME</span></div>
+ <div class="small">FOLDABLE OLED — V3 / STAGE 1</div>
+</header>
+
+<div id="scene"></div>
+
+<div id="controls">
+ <label>
+  <span>CD PLATE ROTATION</span>
+  <span id="angleValue">0°</span>
+ </label>
+ <input id="angle" type="range" min="0" max="135"
+        step="0.1" value="0">
+ <div id="readout">
+  AB: FIXED · CD: ROTATING · OLED: CONTINUOUS
+ </div>
+ <div class="small">
+  Drag to orbit · Pinch to zoom · Two fingers to pan
+ </div>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from
+ "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+// ============================================================
+// FIXED PHYSICAL SPECIFICATIONS — DO NOT ADD EDIT CONTROLS
+// ============================================================
+
+const PLATE_LENGTH = 215.625;
+const PLATE_WIDTH = 400;
+const PLATE_THICKNESS = 0.5;
+
+const OLED_WIDTH = 400;
+const OLED_THICKNESS = 0.5;
+const OLED_DEVELOPED_LENGTH = 38.5;
+
+const MAX_ANGLE = 135;
+const PIVOT_OFFSET = 20;
+
+// Scene coordinate mapping: 1 scene unit = 1 mm.
+
+// ============================================================
+// SCENE
+// ============================================================
+
+const host = document.getElementById("scene");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080e18);
+
+const camera = new THREE.PerspectiveCamera(
+ 38,
+ host.clientWidth / host.clientHeight,
+  0.1,
+  3000
+);
+
+camera.position.set(390,300,520);
+
+const renderer = new THREE.WebGLRenderer({
+ antialias:true,
+ preserveDrawingBuffer:true
+});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(host.clientWidth,host.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+host.appendChild(renderer.domElement);
+
+const orbit = new OrbitControls(camera,renderer.domElement);
+orbit.enableDamping = true;
+orbit.target.set(0,15,0);
+orbit.update();
+
+scene.add(new THREE.HemisphereLight(0xdceaff,0x17243b,2));
+
+const key = new THREE.DirectionalLight(0xffffff,2.4);
+key.position.set(250,400,300);
+scene.add(key);
+
+const rim = new THREE.DirectionalLight(0x4d9cff,1.3);
+rim.position.set(-250,160,-250);
+scene.add(rim);
+
+// ============================================================
+// MATERIALS
+// ============================================================
+
+const plateMaterial = new THREE.MeshStandardMaterial({
+ color:0x9eafbf,
+ metalness:0.82,
+ roughness:0.24
+});
+
+const edgeMaterial = new THREE.MeshStandardMaterial({
+ color:0x536b83,
+ metalness:0.85,
+ roughness:0.2
+});
+
+const oledMaterial = new THREE.MeshPhysicalMaterial({
+ color:0x182b40,
+ metalness:0.12,
+ roughness:0.24,
+ clearcoat:0.65,
+ side:THREE.DoubleSide
+});
+
+// ============================================================
+// PLATE BUILDER
+// ============================================================
+
+function makePlate(){
+ const group = new THREE.Group();
+
+ const body = new THREE.Mesh(
+  new THREE.BoxGeometry(
+   PLATE_LENGTH,
+   PLATE_THICKNESS,
+   PLATE_WIDTH
+  ),
+  plateMaterial
+ );
+
+ group.add(body);
+
+ const edgeGeometry = new THREE.EdgesGeometry(
+  new THREE.BoxGeometry(
+   PLATE_LENGTH,
+   PLATE_THICKNESS,
+   PLATE_WIDTH
+  )
+ );
+
+ const edges = new THREE.LineSegments(
+  edgeGeometry,
+  new THREE.LineBasicMaterial({
+   color:0x7898b8,
+   transparent:true,
+   opacity:0.9
+  })
+ );
+
+ group.add(edges);
+ return group;
+}
+
+// ============================================================
+// AB — FIXED PLATE
+// ============================================================
+
+const fixedGroup = new THREE.Group();
+scene.add(fixedGroup);
+
+const fixedPlate = makePlate();
+fixedGroup.add(fixedPlate);
+
+// AB extends from x=-215.625 to x=0.
+fixedPlate.position.set(-PLATE_LENGTH/2,0,0);
+
+// ============================================================
+// CD — ROTATING PLATE
+// ============================================================
+
+const movingGroup = new THREE.Group();
+scene.add(movingGroup);
+
+// Pivot lies 20 mm outward from the AB/CD meeting edge.
+movingGroup.position.set(PIVOT_OFFSET,0,0);
+
+const movingPlate = makePlate();
+movingGroup.add(movingPlate);
+
+// CD begins at the meeting edge and extends outward.
+movingPlate.position.set(
+ PLATE_LENGTH/2,
+ 0,
+ 0
+);
+
+// Move the moving group so the inner edge begins at x=0
+movingGroup.position.x = -PIVOT_OFFSET;
+
+// ============================================================
+// OLED FIXED-LENGTH CURVE SOLVER
+// Cubic Bezier with numerically solved handle length.
+// ============================================================
+
+const OLED_SEGMENTS = 180;
+const OLED_WIDTH_SEGMENTS = 24;
+
+function bezier(P0,P1,P2,P3,t){
+ const u=1-t;
+ return new THREE.Vector3()
+  .addScaledVector(P0,u*u*u)
+  .addScaledVector(P1,3*u*u*t)
+  .addScaledVector(P2,3*u*t*t)
+  .addScaledVector(P3,t*t*t);
+}
+
+function curveLength(P0,P1,P2,P3,steps=600){
+ let total=0;
+ let previous=P0.clone();
+
+ for(let i=1;i<=steps;i++){
+  const point=bezier(P0,P1,P2,P3,i/steps);
+  total+=point.distanceTo(previous);
+  previous.copy(point);
+ }
+ return total;
+}
+
+function solveOLED(P0,P3,startTangent,endTangent){
+ const chord=P0.distanceTo(P3);
+
+ if(chord>=OLED_DEVELOPED_LENGTH){
+  return {
+   feasible:false,
+   reason:"OLED length is shorter than endpoint distance."
+  };
+ }
+
+ function controls(handle){
+  return {
+   P1:P0.clone().addScaledVector(startTangent,handle),
+   P2:P3.clone().addScaledVector(endTangent,-handle)
+  };
+ }
+
+ let low=0.001;
+ let high=10000;
+
+ for(let i=0;i<48;i++){
+  const mid=(low+high)/2;
+  const c=controls(mid);
+  const length=curveLength(P0,c.P1,c.P2,P3,300);
+
+  if(length<OLED_DEVELOPED_LENGTH) low=mid;
+  else high=mid;
+ }
+
+ const c=controls((low+high)/2);
+ const measured=curveLength(P0,c.P1,c.P2,P3,1200);
+
+ return {
+  feasible:true,
+  P0:P0.clone(),
+  P1:c.P1,
+  P2:c.P2,
+  P3:P3.clone(),
+  measuredLength:measured
+ };
+}
+
+// ============================================================
+// OLED MESH
+// ============================================================
+
+let oledMesh=null;
+
+function updateOLED(){
+ const halfT=PLATE_THICKNESS/2 + OLED_THICKNESS/2 + 0.04;
+
+ // Start point at AB outer/right edge.
+ const P0=new THREE.Vector3(
+  0,
+  halfT,
+  0
+ );
+
+ // End point at CD inner edge, transformed to world space.
+ const P3=new THREE.Vector3(
+  PLATE_LENGTH,
+  halfT,
+  0
+ ).applyMatrix4(movingGroup.matrixWorld);
+
+ // Tangents follow the plate top directions.
+ const startTangent=new THREE.Vector3(1,0,0);
+ const endTangent=new THREE.Vector3(-1,0,0)
+  .applyQuaternion(movingGroup.quaternion)
+  .normalize();
+
+ const solved=solveOLED(
+  P0,P3,startTangent,endTangent
+ );
+
+ if(!solved.feasible){
+  document.getElementById("readout").textContent=
+   "OLED solver: " + solved.reason;
+  if(oledMesh) oledMesh.visible=false;
+  return;
+ }
+
+ const positions=[];
+ const indices=[];
+ const uvs=[];
+
+ for(let i=0;i<=OLED_SEGMENTS;i++){
+  const t=i/OLED_SEGMENTS;
+  const p=bezier(
+   solved.P0,solved.P1,solved.P2,solved.P3,t
+  );
+
+  for(let j=0;j<=OLED_WIDTH_SEGMENTS;j++){
+   const v=j/OLED_WIDTH_SEGMENTS;
+   const z=(v-0.5)*OLED_WIDTH;
+
+   positions.push(p.x,p.y,p.z+z);
+   uvs.push(t,v);
+  }
+ }
+
+ for(let i=0;i<OLED_SEGMENTS;i++){
+  for(let j=0;j<OLED_WIDTH_SEGMENTS;j++){
+   const a=i*(OLED_WIDTH_SEGMENTS+1)+j;
+   const b=a+OLED_WIDTH_SEGMENTS+1;
+   indices.push(a,b,a+1,b,b+1,a+1);
+  }
+ }
+
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(positions,3)
+ );
+ geometry.setAttribute(
+  "uv",
+  new THREE.Float32BufferAttribute(uvs,2)
+ );
+ geometry.setIndex(indices);
+ geometry.computeVertexNormals();
+
+ if(!oledMesh){
+  oledMesh=new THREE.Mesh(geometry,oledMaterial);
+  oledMesh.frustumCulled=false;
+  scene.add(oledMesh);
+ }else{
+  const old=oledMesh.geometry;
+  oledMesh.geometry=geometry;
+  old.dispose();
+ }
+
+ document.getElementById("readout").textContent=
+  "AB: FIXED · CD: ROTATING · OLED: CONTINUOUS · " +
+  "Developed length: " +
+  solved.measuredLength.toFixed(3) + " / 38.500 mm";
+}
+
+// ============================================================
+// ROTATION CONTROL
+// ============================================================
+
+const angleControl=document.getElementById("angle");
+const angleValue=document.getElementById("angleValue");
+
+function setAngle(value){
+ const angle=THREE.MathUtils.clamp(
+  Number(value),0,MAX_ANGLE
+ );
+
+ movingGroup.rotation.z=
+  THREE.MathUtils.degToRad(angle);
+
+ movingGroup.updateMatrixWorld(true);
+
+ angleControl.value=String(angle);
+ angleValue.textContent=angle.toFixed(1)+"°";
+
+ updateOLED();
+}
+
+angleControl.addEventListener("input",()=>{
+ setAngle(angleControl.value);
+});
+
+// ============================================================
+// RESIZE
+// ============================================================
+
+function resize(){
+ const w=host.clientWidth;
+ const h=host.clientHeight;
+
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+ renderer.setSize(w,h);
+}
+
+new ResizeObserver(resize).observe(host);
+
+// ============================================================
+// START
+// ============================================================
+
+setAngle(0);
+
+function animate(){
+ requestAnimationFrame(animate);
+ orbit.update();
+ renderer.render(scene,camera);
+}
+
+animate();
+
+</script>
+</body>
+</html>
