@@ -1188,9 +1188,10 @@ const continuousDisplayMaterial = new THREE.MeshBasicMaterial({
     side: THREE.DoubleSide,
     toneMapped: false,
 
-    // The display is a visual overlay.
-    // Never let AB/CD plate depth hide the display.
-    depthTest: false,
+    // Respect physical chassis depth:
+    // AB/CD bodies must occlude OLED pixels behind them.
+    // The OLED surface remains visible where it is physically exposed.
+    depthTest: true,
     depthWrite: false
 });
 
