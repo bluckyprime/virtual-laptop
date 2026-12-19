@@ -81,22 +81,6 @@ button.active{background:#24558b;border-color:#6caeff}
 }
 
 
-/* BLUCKY PRIME — BLACK BACKSIDE FADE */
-.bp-css-backside {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-
-    background: rgba(0, 0, 0, var(--bp-black-fade, 0.45));
-
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-
-    z-index: 5;
-    display: none;
-}
-
-
 </style>
 
 <script type="importmap">
@@ -132,7 +116,7 @@ button.active{background:#24558b;border-color:#6caeff}
  <div class="row" id="displayVideoControls" style="padding:2px 0 6px"><button id="videoPlayPause" type="button" class="active">Pause video</button><span id="videoState">DISPLAY TEST VIDEO · PLAYING</span></div>
 
   <details class="toolGroup" open id="groupBacksideBlur">
-   <summary>BACKSIDE FROSTED GLASS — BLUR CONTROLS</summary>
+   <summary>OLED BACKSIDE — BLUR & BLACK FADE</summary>
    <div class="toolGroupBody">
 
     <div class="row">
@@ -166,10 +150,10 @@ button.active{background:#24558b;border-color:#6caeff}
     </div>
 
     <div class="small">
-     Black fade affects the complete scene view when the
-     backside is facing the camera, including the OLED.
-     0% = no darkening. 100% = maximum black fade.
-     The setting is saved with STARTUP DEFAULTS.
+     Gaussian blur and black fade affect only the physical OLED backside.
+     The front display remains sharp.
+     0% = no black fade. 100% = maximum black fade.
+     Settings are saved with STARTUP DEFAULTS.
     </div>
 
    </div>
@@ -1022,9 +1006,6 @@ scene.add(flexiblePlate);
 let bpBlurLengthPx = 280;
 let bpBlurWidthPx = 140;
 
-// Frosted-glass diffusion strength.
-// Range: 0.00 - 0.35
-let bpBlurFrostStrength = 0.18;
 
 // CSS black fade strength, percentage.
 let bpBacksideBlackFadeStrength = 45;
@@ -1050,9 +1031,9 @@ function bpBlurUpdateUniforms() {
             bpBlurWidthPx;
     }
 
-    if (bpBlurShaderUniforms.bpBlurFrostStrength) {
-        bpBlurShaderUniforms.bpBlurFrostStrength.value =
-            bpBlurFrostStrength;
+    if (bpBlurShaderUniforms.bpBlurBlackFade) {
+        bpBlurShaderUniforms.bpBlurBlackFade.value =
+            bpBacksideBlackFadeStrength / 100;
     }
 }
 
@@ -1132,16 +1113,13 @@ function bpBlackFadeApply() {
 
     bpBacksideBlackFadeStrength = value;
 
-    document.documentElement.style.setProperty(
-        "--bp-black-fade",
-        String(value / 100)
-    );
-
     const range = document.getElementById("bpBlackFadeRange");
     const number = document.getElementById("bpBlackFadeNumber");
 
     if (range) range.value = String(value);
     if (number) number.value = String(value);
+
+    bpBlurUpdateUniforms();
 }
 
 function bpBlackFadeConnectControls() {
@@ -1197,8 +1175,8 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
         value: bpBlurWidthPx
     };
 
-    shader.uniforms.bpBlurFrostStrength = {
-        value: bpBlurFrostStrength
+    shader.uniforms.bpBlurBlackFade = {
+        value: bpBacksideBlackFadeStrength / 100
     };
 
     const commonChunk = "#include <common>";
@@ -1215,7 +1193,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
             commonChunk + `
                 uniform float bpBlurLengthPx;
                 uniform float bpBlurWidthPx;
-                uniform float bpBlurFrostStrength;
+                uniform float bpBlurBlackFade;
             `
         );
 
@@ -1267,51 +1245,24 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
             bpBlurSample /= 256.0;
 
             // ------------------------------------------------
-            // BP FROSTED GLASS REVERSE DISPLAY
+            // BP OLED BACKSIDE ONLY — GAUSSIAN BLUR
             //
-            // Front-facing side:
-            // Original sharp display texture.
+            // Physical mesh winding:
+            // gl_FrontFacing = physical backside.
             //
-            // Reverse-facing side:
-            // Gaussian blur + subtle milky diffusion.
+            // Front display remains sharp.
+            // Backside receives Gaussian blur + black fade.
             // ------------------------------------------------
 
-            vec3 bpFrostTint = vec3(
-                0.84,
-                0.89,
-                0.96
+            vec4 bpBacksideSample = bpBlurSample;
+
+            bpBacksideSample.rgb *= (
+                1.0 - clamp(bpBlurBlackFade, 0.0, 1.0)
             );
 
-            // Blend the blurred image with a cool frosted tint.
-            vec3 bpFrostedColor = mix(
-                bpBlurSample.rgb,
-                bpFrostTint,
-                bpBlurFrostStrength
-            );
-
-            // Slight desaturation for a soft glass appearance.
-            float bpFrostLuma = dot(
-                bpFrostedColor,
-                vec3(0.299, 0.587, 0.114)
-            );
-
-            bpFrostedColor = mix(
-                vec3(bpFrostLuma),
-                bpFrostedColor,
-                0.88
-            );
-
-            vec4 bpFrostedSample = vec4(
-                bpFrostedColor,
-                bpBlurSample.a
-            );
-
-            // CORRECT FACE MAPPING:
-            // Front = sharp.
-            // Back  = frosted blur.
             vec4 sampledDiffuseColor = gl_FrontFacing
-                ? bpSharpSample
-                : bpFrostedSample;
+                ? bpBacksideSample
+                : bpSharpSample;
 
             sampledDiffuseColor *= diffuseColor;
             diffuseColor = sampledDiffuseColor;
@@ -2718,14 +2669,7 @@ async function loadStartupDefaults(){
 
    if(Number.isFinite(c.backsideBlurWidthPixels))
     bpBlurWidthPx = bpBlurClamp(c.backsideBlurWidthPixels);
-
-   if(Number.isFinite(c.backsideFrostStrength))
-    bpBlurFrostStrength = Math.max(
-     0,
-     Math.min(0.35,c.backsideFrostStrength)
-    );
-
-   if(Number.isFinite(c.backsideBlackFadePercent))
+if(Number.isFinite(c.backsideBlackFadePercent))
     bpBacksideBlackFadeStrength = Math.max(
      0,
      Math.min(100,c.backsideBlackFadePercent)
@@ -2802,74 +2746,6 @@ new ResizeObserver(resize).observe(sceneBox);
 
 
 
-// ============================================================
-// BLUCKY PRIME — FULL SCENE BLACK BACKSIDE OVERLAY
-// Includes the continuous OLED and both rigid plates.
-// ============================================================
-
-const bpFullBacksideLayer = document.createElement("div");
-bpFullBacksideLayer.className = "bp-css-backside";
-bpFullBacksideLayer.id = "bp-css-backside-full";
-sceneBox.appendChild(bpFullBacksideLayer);
-
-const bpFaceCenter = new THREE.Vector3();
-const bpFaceNormalPoint = new THREE.Vector3();
-const bpFaceNormal = new THREE.Vector3();
-const bpFaceToCamera = new THREE.Vector3();
-
-function bpIsUndersideFacingCamera(plate) {
-    const undersideY = -T / 2 - 0.012;
-
-    bpFaceCenter.set(0, undersideY, 0);
-    plate.localToWorld(bpFaceCenter);
-
-    bpFaceNormalPoint.set(0, undersideY - 1, 0);
-    plate.localToWorld(bpFaceNormalPoint);
-
-    bpFaceNormal
-        .copy(bpFaceNormalPoint)
-        .sub(bpFaceCenter)
-        .normalize();
-
-    camera.getWorldPosition(bpFaceToCamera);
-    bpFaceToCamera.sub(bpFaceCenter).normalize();
-
-    return bpFaceNormal.dot(bpFaceToCamera) > 0.015;
-}
-
-function bpUpdateCssBacksideGlass() {
-    if (!sceneBox || !camera) return;
-
-    const abVisible = bpIsUndersideFacingCamera(fixedPlate);
-    const cdVisible = bpIsUndersideFacingCamera(movingPlate);
-
-    // The full scene overlay includes the OLED region.
-    // It is enabled while a backside is visible.
-    const visible = abVisible || cdVisible;
-
-    bpFullBacksideLayer.style.display =
-        visible && bpBacksideBlackFadeStrength > 0
-            ? "block"
-            : "none";
-}
-
-window.getCssBacksideState = () => ({
-    enabled: true,
-    effect: "full-scene CSS black fade and backdrop blur",
-    blackFadePercent: bpBacksideBlackFadeStrength,
-    blurPixels: 18,
-    affectedObjects: [
-        "AB backside view",
-        "continuous OLED backside view",
-        "CD backside view",
-        "complete scene viewport"
-    ],
-    oledIncluded: true,
-    method: "full scene CSS backdrop overlay",
-    ABVisible: bpIsUndersideFacingCamera(fixedPlate),
-    CDVisible: bpIsUndersideFacingCamera(movingPlate)
-});
-
 function animate(){
  requestAnimationFrame(animate);
 
@@ -2886,7 +2762,6 @@ function animate(){
  displayLastFrameTime=now;
 
  orbit.update();
- bpUpdateCssBacksideGlass();
  renderer.render(scene,camera);
 }
 
@@ -2913,20 +2788,25 @@ window.getSheetState = ()=>({
   surfaceRowCount:169,
   surfaceWidthSegments:FLEX_WIDTH_SEGMENTS,
   backside:{
-   enabled:true,
-   sameGeometry:true,
-   materialSide:"DoubleSide",
-   rendering:"single continuous mesh; shader face selection via gl_FrontFacing",
-   texture:"same displayTexture on both sides; backside blur sampled directly in shader",
-   blurMethod:"25-tap Gaussian-style 5x5 shader blur",
-    blurSpreadPixels:140,
-   blurCanvasTexture:false,
-   frontImageRemainsSharp:true,
-   depthTest:false,
-   depthWrite:false,
-   renderOrder:1000,
-   plateOcclusionDisabled:true
-  },
+    enabled:true,
+    effectScope:"OLED backside only",
+    sameGeometry:true,
+    materialSide:"DoubleSide",
+    rendering:"single continuous mesh; shader face selection via gl_FrontFacing",
+    texture:"same displayTexture on both sides",
+    blurMethod:"25-tap Gaussian-style 5x5 shader blur",
+    blurLengthPixels:bpBlurLengthPx,
+    blurWidthPixels:bpBlurWidthPx,
+    blackFadePercent:bpBacksideBlackFadeStrength,
+    blurCanvasTexture:false,
+    frontImageRemainsSharp:true,
+    cssOverlay:false,
+    fullSceneOverlay:false,
+    depthTest:false,
+    depthWrite:false,
+    renderOrder:1000,
+    plateOcclusionDisabled:true
+   },
   pauseStopsAnimationOnly:true
  },
 
@@ -3175,30 +3055,22 @@ function bpSSCreateReport(id, imageInfo) {
 
         blurSettings: {
             enabled: true,
-
-            style: "FROSTED_GLASS",
-
+            effectScope: "OLED backside only",
             frontFace: "Original sharp display texture",
-            reverseFace: "Gaussian blur with frosted diffusion",
-
+            reverseFace: "5x5 Gaussian blurred display texture",
             faceMapping: {
                 front: "Sharp",
-                back: "Frosted Gaussian blur"
+                back: "Gaussian blur + black fade"
             },
-
             lengthAxis: "U — developed OLED length",
             widthAxis: "V — shared OLED width",
-
             lengthSpreadPixels: bpBlurLengthPx,
             widthSpreadPixels: bpBlurWidthPx,
-
-            frostStrength: bpBlurFrostStrength,
-            frostTint: "#D6E2F5",
-            saturationRetention: 0.88,
-
+            blackFadePercent: bpBacksideBlackFadeStrength,
             kernel: "5x5 factorized binomial Gaussian-style kernel",
             sourceTexture: "Original shared displayTexture",
-
+            cssOverlay: false,
+            fullSceneOverlay: false,
             physicsSolver: "Unchanged",
             collisionSystem: "Unchanged"
         },
@@ -3294,10 +3166,7 @@ async function bpSSSaveCurrentDefaults(){
     barrierVisible:barrierVisible,
     backsideBlurLengthPixels:bpBlurLengthPx,
     backsideBlurWidthPixels:bpBlurWidthPx,
-
-    backsideBlurStyle:"FROSTED_GLASS",
-    backsideFrostStrength:bpBlurFrostStrength,
-    backsideBlackFadePercent:bpBacksideBlackFadeStrength
+backsideBlackFadePercent:bpBacksideBlackFadeStrength
    },
 
    view:{
