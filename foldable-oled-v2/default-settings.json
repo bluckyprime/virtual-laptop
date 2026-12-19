@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "BLUCKY PRIME Virtual Laptop V2",
-  "savedAt": "2026-12-18T14:24:53.913Z",
+  "savedAt": "2026-12-19T04:43:05.806Z",
   "dimensions": {
     "panelLengthMM": 215.625,
     "panelWidthMM": 400,
@@ -15,21 +15,28 @@
     "barrierExtraLengthTowardPivotX_MM": 20,
     "barrierVerticalPositionMM": 0.3,
     "hiddenLinksVisible": false,
-    "barrierVisible": false
+    "barrierVisible": false,
+    "backsideBlurLengthPixels": 10,
+    "backsideBlurWidthPixels": 10,
+    "backsideBlur360IsotropicPixels": 10,
+    "backsideBlackFadePercent": 99
   },
   "view": {
     "cameraPosition": [
-      -534.1415805686663,
-      572.2741035188535,
-      -10.863942185474361
+      -398.118821541907,
+      873.5009474021716,
+      -62.17003469395647
     ],
     "orbitTarget": [
-      45.40167124805476,
-      39.34424131585848,
-      -10.80938554454888
+      151.02710549733698,
+      124.75750953352922,
+      -20.73753720717289
     ],
     "openToolGroups": [
-      "groupDefaults"
+      "groupBacksideBlur",
+      "groupOLED",
+      "groupDefaults",
+      "groupInspection"
     ]
   }
 }
