@@ -627,10 +627,10 @@ function oledSolveWaterDrop(
   //
   // P3 - P0 =
   // (PIVOT_OFFSET * (1 - cos(angle)),
-  //  -PIVOT_OFFSET * sin(angle))
+  //  +PIVOT_OFFSET * sin(angle))
   //
   // Its exact zero-angle limiting direction is therefore
-  // (0, -1, 0). This is the analytic limit of the pivot path,
+  // (0, +1, 0). This is the analytic limit of the pivot path,
   // not a manually inserted downward curve direction.
 
   let direction;
@@ -643,7 +643,7 @@ function oledSolveWaterDrop(
 
     direction = new THREE.Vector3(
       0,
-      -1,
+      1,
       0
     );
   }
