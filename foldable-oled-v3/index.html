@@ -1000,7 +1000,9 @@ function oledSolveWaterDrop(
     feasible: true,
     samples,
     measuredLength: total,
-    minimumLength,
+    minimumLength: oledMeasureWaterDrop(
+      makeCurves(0, solution.push)
+    ),
     waterDropDepth: depth,
     guidePush: solution.push,
     guideClear: true,
