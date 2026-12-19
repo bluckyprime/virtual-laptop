@@ -141,6 +141,16 @@ button.active{background:#24558b;border-color:#6caeff}
 
     <div class="row">
      <div class="control">
+      <label>360° Isotropic Blur Strength — equal U/V spread (px)</label>
+      <input id="bpBlur360Range" type="range"
+       min="0" max="360" step="5" value="0">
+     </div>
+     <input id="bpBlur360Number" type="number"
+      min="0" max="360" step="5" value="0">
+    </div>
+
+    <div class="row">
+     <div class="control">
       <label>Black Fade Strength — 0 to 100%</label>
       <input id="bpBlackFadeRange" type="range"
        min="0" max="100" step="1" value="45">
@@ -1006,6 +1016,10 @@ scene.add(flexiblePlate);
 let bpBlurLengthPx = 280;
 let bpBlurWidthPx = 140;
 
+// Independent isotropic Gaussian spread.
+// 0 = OFF. Existing U/V settings remain unchanged.
+let bpBlur360Px = 0;
+
 
 // CSS black fade strength, percentage.
 let bpBacksideBlackFadeStrength = 45;
@@ -1031,6 +1045,11 @@ function bpBlurUpdateUniforms() {
             bpBlurWidthPx;
     }
 
+    if (bpBlurShaderUniforms.bpBlur360Px) {
+        bpBlurShaderUniforms.bpBlur360Px.value =
+            bpBlur360Px;
+    }
+
     if (bpBlurShaderUniforms.bpBlurBlackFade) {
         bpBlurShaderUniforms.bpBlurBlackFade.value =
             bpBacksideBlackFadeStrength / 100;
@@ -1042,7 +1061,9 @@ function bpBlurSyncControls() {
         ["bpBlurLengthRange", bpBlurLengthPx],
         ["bpBlurLengthNumber", bpBlurLengthPx],
         ["bpBlurWidthRange", bpBlurWidthPx],
-        ["bpBlurWidthNumber", bpBlurWidthPx]
+        ["bpBlurWidthNumber", bpBlurWidthPx],
+        ["bpBlur360Range", bpBlur360Px],
+        ["bpBlur360Number", bpBlur360Px]
     ];
 
     for (const [id, value] of ids) {
@@ -1063,6 +1084,11 @@ function bpBlurSetWidth(value) {
     bpBlurSyncControls();
 }
 
+function bpBlurSet360(value) {
+    bpBlur360Px = bpBlurClamp(value);
+    bpBlurSyncControls();
+}
+
 function bpBlurConnectControls() {
     const lengthRange =
         document.getElementById("bpBlurLengthRange");
@@ -1074,8 +1100,14 @@ function bpBlurConnectControls() {
     const widthNumber =
         document.getElementById("bpBlurWidthNumber");
 
+    const blur360Range =
+        document.getElementById("bpBlur360Range");
+    const blur360Number =
+        document.getElementById("bpBlur360Number");
+
     if (!lengthRange || !lengthNumber ||
-        !widthRange || !widthNumber) {
+        !widthRange || !widthNumber ||
+        !blur360Range || !blur360Number) {
         throw new Error("Backside blur controls are missing.");
     }
 
@@ -1095,6 +1127,14 @@ function bpBlurConnectControls() {
 
     widthNumber.addEventListener("input", function() {
         bpBlurSetWidth(widthNumber.value);
+    });
+
+    blur360Range.addEventListener("input", function() {
+        bpBlurSet360(blur360Range.value);
+    });
+
+    blur360Number.addEventListener("input", function() {
+        bpBlurSet360(blur360Number.value);
     });
 
     bpBlurSyncControls();
@@ -1175,6 +1215,10 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
         value: bpBlurWidthPx
     };
 
+    shader.uniforms.bpBlur360Px = {
+        value: bpBlur360Px
+    };
+
     shader.uniforms.bpBlurBlackFade = {
         value: bpBacksideBlackFadeStrength / 100
     };
@@ -1193,6 +1237,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
             commonChunk + `
                 uniform float bpBlurLengthPx;
                 uniform float bpBlurWidthPx;
+                uniform float bpBlur360Px;
                 uniform float bpBlurBlackFade;
             `
         );
@@ -1202,9 +1247,19 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
     const blurChunk = `
         #ifdef USE_MAP
 
+            float bpEffectiveLengthPx = sqrt(
+                bpBlurLengthPx * bpBlurLengthPx +
+                bpBlur360Px * bpBlur360Px
+            );
+
+            float bpEffectiveWidthPx = sqrt(
+                bpBlurWidthPx * bpBlurWidthPx +
+                bpBlur360Px * bpBlur360Px
+            );
+
             vec2 bpBlurStep = vec2(
-                bpBlurLengthPx / 1280.0,
-                bpBlurWidthPx / 720.0
+                bpEffectiveLengthPx / 1280.0,
+                bpEffectiveWidthPx / 720.0
             );
 
             vec4 bpSharpSample =
@@ -1277,7 +1332,7 @@ continuousDisplayMaterial.onBeforeCompile = function(shader) {
 };
 
 continuousDisplayMaterial.customProgramCacheKey = function() {
-    return "BP_SINGLE_TEXTURE_FROSTED_GLASS_V1";
+    return "BP_SINGLE_TEXTURE_GAUSSIAN_360_V2";
 };
 
 
@@ -2669,6 +2724,10 @@ async function loadStartupDefaults(){
 
    if(Number.isFinite(c.backsideBlurWidthPixels))
     bpBlurWidthPx = bpBlurClamp(c.backsideBlurWidthPixels);
+
+   if(Number.isFinite(c.backsideBlur360IsotropicPixels))
+    bpBlur360Px = bpBlurClamp(c.backsideBlur360IsotropicPixels);
+
 if(Number.isFinite(c.backsideBlackFadePercent))
     bpBacksideBlackFadeStrength = Math.max(
      0,
@@ -2797,6 +2856,16 @@ window.getSheetState = ()=>({
     blurMethod:"25-tap Gaussian-style 5x5 shader blur",
     blurLengthPixels:bpBlurLengthPx,
     blurWidthPixels:bpBlurWidthPx,
+    blur360IsotropicPixels:bpBlur360Px,
+    blur360Mode:"Equal Gaussian spread in U and V directions",
+    effectiveLengthSpreadPixels:Number(Math.sqrt(
+        bpBlurLengthPx * bpBlurLengthPx +
+        bpBlur360Px * bpBlur360Px
+    ).toFixed(3)),
+    effectiveWidthSpreadPixels:Number(Math.sqrt(
+        bpBlurWidthPx * bpBlurWidthPx +
+        bpBlur360Px * bpBlur360Px
+    ).toFixed(3)),
     blackFadePercent:bpBacksideBlackFadeStrength,
     blurCanvasTexture:false,
     frontImageRemainsSharp:true,
@@ -3066,8 +3135,19 @@ function bpSSCreateReport(id, imageInfo) {
             widthAxis: "V — shared OLED width",
             lengthSpreadPixels: bpBlurLengthPx,
             widthSpreadPixels: bpBlurWidthPx,
+            isotropic360SpreadPixels: bpBlur360Px,
+            isotropic360Enabled: bpBlur360Px > 0,
+            isotropic360Mode: "Equal Gaussian spread in U and V directions",
+            effectiveLengthSpreadPixels: Number(Math.sqrt(
+                bpBlurLengthPx * bpBlurLengthPx +
+                bpBlur360Px * bpBlur360Px
+            ).toFixed(3)),
+            effectiveWidthSpreadPixels: Number(Math.sqrt(
+                bpBlurWidthPx * bpBlurWidthPx +
+                bpBlur360Px * bpBlur360Px
+            ).toFixed(3)),
             blackFadePercent: bpBacksideBlackFadeStrength,
-            kernel: "5x5 factorized binomial Gaussian-style kernel",
+            kernel: "5x5 factorized binomial Gaussian-style kernel with variance-combined isotropic spread",
             sourceTexture: "Original shared displayTexture",
             cssOverlay: false,
             fullSceneOverlay: false,
@@ -3166,6 +3246,7 @@ async function bpSSSaveCurrentDefaults(){
     barrierVisible:barrierVisible,
     backsideBlurLengthPixels:bpBlurLengthPx,
     backsideBlurWidthPixels:bpBlurWidthPx,
+    backsideBlur360IsotropicPixels:bpBlur360Px,
 backsideBlackFadePercent:bpBacksideBlackFadeStrength
    },
 
