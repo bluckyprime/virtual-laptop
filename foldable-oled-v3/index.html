@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLUCKY — Foldable OLED V3 | Stage 01</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #080e18;
+  color: #e7f0fa;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#viewport {
+  height: 60%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #080e18;
+}
+
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#info {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 10px 12px;
+  background: rgba(5, 13, 25, .82);
+  border: 1px solid #29415e;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  pointer-events: none;
+}
+
+#controls {
+  height: 40%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  background: #0d1929;
+  border-top: 1px solid #29415e;
+}
+
+.heading {
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.description {
+  color: #9fb4cc;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+
+button {
+  background: #12365b;
+  color: white;
+  border: 1px solid #3975ad;
+  border-radius: 7px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+button:active {
+  background: #1b4b78;
+}
+
+.status {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #b6c9dc;
+  border: 1px solid #29415e;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+strong {
+  color: #ffffff;
+}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body>
+<div id="app">
+
+  <div id="viewport">
+    <div id="info">
+      BLUCKY PRIME<br>
+      FOLDABLE OLED V3<br>
+      STAGE 01 — PLATE ASSEMBLY
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="heading">MECHANICAL ASSEMBLY</div>
+
+    <div class="description">
+      AB fixed plate + CD upper plate.<br>
+      Both plates are in full surface contact.
+    </div>
+
+    <button id="labelsButton">HIDE CORNER LABELS</button>
+
+    <div class="status">
+      <strong>AB PLATE</strong><br>
+      Length: 215.625 mm<br>
+      Width: 400 mm<br>
+      Thickness: 0.5 mm<br>
+      Position: Fixed / Horizontal
+
+      <br><br>
+
+      <strong>CD PLATE</strong><br>
+      Length: 215.625 mm<br>
+      Width: 400 mm<br>
+      Thickness: 0.5 mm<br>
+      Position: Above AB / Full contact
+
+      <br><br>
+
+      <strong>ASSEMBLY STATUS</strong><br>
+      AB plate: Created<br>
+      CD plate: Created<br>
+      Corner labels: A, B, A′, B′, C, D, C′, D′<br>
+      Pivot: Not added<br>
+      OLED: Not added<br>
+      Physics solver: Not added
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// ============================================================
+// FIXED V3 DIMENSIONS — MILLIMETRES
+// ============================================================
+
+const PLATE_LENGTH = 215.625;
+const PLATE_WIDTH = 400;
+const PLATE_THICKNESS = 0.5;
+
+// ============================================================
+// SCENE
+// ============================================================
+
+const viewport = document.getElementById("viewport");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080e18);
+
+const camera = new THREE.PerspectiveCamera(
+  38,
+  viewport.clientWidth / viewport.clientHeight,
+  0.1,
+  3000
+);
+
+camera.position.set(300, 260, 390);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: true
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+viewport.appendChild(renderer.domElement);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.06;
+orbit.target.set(0, 0, 0);
+orbit.update();
+
+// ============================================================
+// LIGHTING
+// ============================================================
+
+scene.add(
+  new THREE.HemisphereLight(0xd8e8ff, 0x17243a, 2.0)
+);
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+keyLight.position.set(250, 400, 300);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x4c91ff, 1.5);
+rimLight.position.set(-300, 180, -300);
+scene.add(rimLight);
+
+// ============================================================
+// MATERIALS
+// ============================================================
+
+const abMaterial = new THREE.MeshStandardMaterial({
+  color: 0x17436b,
+  metalness: 0.55,
+  roughness: 0.32
+});
+
+const cdMaterial = new THREE.MeshStandardMaterial({
+  color: 0xa9c1d8,
+  metalness: 0.58,
+  roughness: 0.28
+});
+
+const edgeMaterial = new THREE.MeshStandardMaterial({
+  color: 0x506b86,
+  metalness: 0.7,
+  roughness: 0.24
+});
+
+// ============================================================
+// V2-STYLE RIGID PLATE BUILDER
+// ============================================================
+
+function makePlate(material) {
+
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      PLATE_LENGTH,
+      PLATE_THICKNESS,
+      PLATE_WIDTH
+    ),
+    material
+  );
+
+  group.add(body);
+
+  const accent = edgeMaterial;
+
+  function addEdge(x, y, z, sx, sy, sz) {
+
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(sx, sy, sz),
+      accent
+    );
+
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  }
+
+  // Same edge construction concept as V2.
+  // Keep edge details inside the nominal plate envelope.
+
+  addEdge(
+    0,
+    PLATE_THICKNESS / 2,
+    PLATE_WIDTH / 2 - 0.4,
+    PLATE_LENGTH,
+    0.08,
+    0.8
+  );
+
+  addEdge(
+    0,
+    PLATE_THICKNESS / 2,
+    -PLATE_WIDTH / 2 + 0.4,
+    PLATE_LENGTH,
+    0.08,
+    0.8
+  );
+
+  addEdge(
+    -PLATE_LENGTH / 2 + 0.4,
+    PLATE_THICKNESS / 2,
+    0,
+    0.8,
+    0.08,
+    PLATE_WIDTH
+  );
+
+  addEdge(
+    PLATE_LENGTH / 2 - 0.4,
+    PLATE_THICKNESS / 2,
+    0,
+    0.8,
+    0.08,
+    PLATE_WIDTH
+  );
+
+  return group;
+}
+
+// ============================================================
+// PLATE AB — FIXED
+// ============================================================
+
+// AB top surface is at Y = 0.
+// Its centre is therefore at -0.25 mm.
+
+const fixedGroup = new THREE.Group();
+scene.add(fixedGroup);
+
+const fixedPlate = makePlate(abMaterial);
+
+fixedPlate.position.y = -PLATE_THICKNESS / 2;
+fixedGroup.add(fixedPlate);
+
+// ============================================================
+// PLATE CD — UPPER PLATE
+// ============================================================
+
+// CD bottom surface is at Y = 0.
+// Its centre is therefore at +0.25 mm.
+// The two nominal plate surfaces touch exactly.
+
+const movingGroup = new THREE.Group();
+scene.add(movingGroup);
+
+const movingPlate = makePlate(cdMaterial);
+
+movingPlate.position.y = PLATE_THICKNESS / 2;
+movingGroup.add(movingPlate);
+
+// ============================================================
+// CORNER LABEL SPRITES
+// ============================================================
+
+function makeLabel(text, color) {
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.font = "bold 64px Arial";
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 128, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false
+    })
+  );
+
+  sprite.scale.set(20, 10, 1);
+
+  return sprite;
+}
+
+const labels = {};
+
+const labelDefinitions = [
+  ["A",  "#70aaff"],
+  ["B",  "#70aaff"],
+  ["A′", "#70aaff"],
+  ["B′", "#70aaff"],
+
+  ["C",  "#ffffff"],
+  ["D",  "#ffffff"],
+  ["C′", "#ffffff"],
+  ["D′", "#ffffff"]
+];
+
+for (const [name, color] of labelDefinitions) {
+  labels[name] = makeLabel(name, color);
+}
+
+// ============================================================
+// CORNER POSITIONS
+//
+// X = short direction / plate length
+// Z = long direction / plate width
+//
+// A-B   = 215.625 mm
+// B-B′  = 400 mm
+// ============================================================
+
+const xLeft = -PLATE_LENGTH / 2;
+const xRight = PLATE_LENGTH / 2;
+
+const zFront = -PLATE_WIDTH / 2;
+const zBack = PLATE_WIDTH / 2;
+
+const labelOffset = 12;
+
+// AB labels are attached to fixedGroup.
+
+labels["A"].position.set(
+  xLeft - labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["B"].position.set(
+  xRight + labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["A′"].position.set(
+  xLeft - labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+labels["B′"].position.set(
+  xRight + labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+fixedGroup.add(
+  labels["A"],
+  labels["B"],
+  labels["A′"],
+  labels["B′"]
+);
+
+// CD labels are attached to movingGroup.
+
+labels["C"].position.set(
+  xLeft - labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["D"].position.set(
+  xRight + labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["C′"].position.set(
+  xLeft - labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+labels["D′"].position.set(
+  xRight + labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+movingGroup.add(
+  labels["C"],
+  labels["D"],
+  labels["C′"],
+  labels["D′"]
+);
+
+// ============================================================
+// LABEL VISIBILITY
+// ============================================================
+
+let labelsVisible = true;
+
+document.getElementById("labelsButton").addEventListener(
+  "click",
+  () => {
+
+    labelsVisible = !labelsVisible;
+
+    Object.values(labels).forEach(label => {
+      label.visible = labelsVisible;
+    });
+
+    document.getElementById("labelsButton").textContent =
+      labelsVisible
+        ? "HIDE CORNER LABELS"
+        : "SHOW CORNER LABELS";
+  }
+);
+
+// ============================================================
+// INITIAL CAMERA VIEW
+// ============================================================
+
+const grid = new THREE.GridHelper(
+  700,
+  35,
+  0x29415e,
+  0x17283d
+);
+
+grid.position.y = -1;
+grid.visible = false;
+scene.add(grid);
+
+// ============================================================
+// RESIZE
+// ============================================================
+
+function resize() {
+
+  const width = viewport.clientWidth;
+  const height = viewport.clientHeight;
+
+  if (!width || !height) return;
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height);
+}
+
+window.addEventListener("resize", resize);
+
+// ============================================================
+// ANIMATION
+// ============================================================
+
+function animate() {
+
+  requestAnimationFrame(animate);
+
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ============================================================
+// BASIC DESIGN VALIDATION
+// ============================================================
+
+console.log("BLUCKY V3 STAGE 01");
+console.log("AB plate:", fixedPlate);
+console.log("CD plate:", movingPlate);
+console.log("Length:", PLATE_LENGTH, "mm");
+console.log("Width:", PLATE_WIDTH, "mm");
+console.log("Thickness:", PLATE_THICKNESS, "mm");
+console.log("AB top surface Y:", 0);
+console.log("CD bottom surface Y:", 0);
+console.log("Surface contact: EXACT");
+console.log("Corner labels:", Object.keys(labels));
+
+</script>
+</body>
+</html>
