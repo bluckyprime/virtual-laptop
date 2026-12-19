@@ -1018,22 +1018,17 @@ function oledSolveWaterDrop(
 
 function updateOLED() {
 
-  // AB attachment:
-  // Place OLED centreline 0.25 mm outward from
-  // the AB top surface so its lower skin touches Y = 0.
+  // AB right/pivot-side attachment.
   const P0 = new THREE.Vector3(
     PLATE_LENGTH / 2,
-    OLED_THICKNESS / 2,
+    0,
     0
   );
 
-  // CD attachment:
-  // Offset 0.25 mm along the CD bottom-face normal.
-  // Its corresponding OLED skin therefore touches
-  // the CD bottom surface exactly.
+  // Corresponding CD pivot-side attachment.
   const P3 = new THREE.Vector3(
     -PIVOT_OFFSET,
-    -OLED_THICKNESS / 2,
+    0,
     0
   )
     .applyEuler(movingGroup.rotation)
