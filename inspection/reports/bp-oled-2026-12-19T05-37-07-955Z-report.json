@@ -1,0 +1,283 @@
+{
+  "schemaVersion": "3.0",
+  "project": {
+    "name": "BLUCKY PRIME 3D Rigid Plate Pivot Lab",
+    "repository": "bluckyprime/virtual-laptop",
+    "source": "foldable-oled-v2/index.html",
+    "website": "https://bluckyprime.github.io/virtual-laptop/foldable-oled-v2/",
+    "pageTitle": "BLUCKY PRIME — 3D Rigid Plate Pivot Lab"
+  },
+  "capture": {
+    "id": "bp-oled-2026-12-19T05-37-07-955Z",
+    "timestamp": "2026-12-19T05:37:07.974Z",
+    "screenshot": {
+      "filename": "bp-oled-2026-12-19T05-37-07-955Z.png",
+      "format": "image/png",
+      "width": null,
+      "height": null,
+      "bytes": 517911,
+      "scope": "User-selected crop from full visible webpage"
+    },
+    "scope": "User-selected crop from full webpage",
+    "pageScreenshot": {
+      "width": 1666,
+      "height": 2934
+    },
+    "crop": {
+      "x": 461,
+      "y": 323,
+      "width": 830,
+      "height": 864,
+      "sourceWidth": 1666,
+      "sourceHeight": 2934
+    }
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "language": "en-GB",
+    "viewportWidth": 980,
+    "viewportHeight": 1726,
+    "devicePixelRatio": 1.7000000476837158
+  },
+  "simulator": {
+    "version": "BLUCKY 3D Rigid Plate Pivot V2",
+    "model": "Two rigid plates with one continuous flexible OLED sheet",
+    "solver": "Continuous two-section water-drop Bezier curve",
+    "physicsNote": "3D rigid-body kinematic prototype; not a validated mechanical design."
+  },
+  "sheet": {
+    "model": "BLUCKY_3D_RIGID_PLATE_PIVOT_V2_CONTINUOUS_FLEXIBLE_OLED",
+    "projectVersion": "V2",
+    "displayTest": {
+      "source": "single animated CanvasTexture on one continuous UV-mapped BufferGeometry",
+      "playing": false,
+      "elapsedSeconds": 2.49,
+      "sharedTextureAcrossAB_OLED_CD": true,
+      "continuousSurfaceMesh": true,
+      "continuousSurfacePath": "AB top -> flexible OLED top -> CD underside",
+      "uvMapping": "one developed-length U coordinate and one shared-width V coordinate",
+      "surfaceRowCount": 169,
+      "surfaceWidthSegments": 24,
+      "backside": {
+        "enabled": true,
+        "effectScope": "OLED backside only",
+        "sameGeometry": true,
+        "materialSide": "DoubleSide",
+        "rendering": "single continuous mesh; shader face selection via gl_FrontFacing",
+        "texture": "same displayTexture on both sides",
+        "blurMethod": "25-tap Gaussian-style 5x5 shader blur",
+        "blurLengthPixels": 10,
+        "blurWidthPixels": 115,
+        "blur360IsotropicPixels": 10,
+        "blur360Mode": "Equal Gaussian spread in U and V directions",
+        "effectiveLengthSpreadPixels": 14.142,
+        "effectiveWidthSpreadPixels": 115.434,
+        "blackFadePercent": 32,
+        "blurCanvasTexture": false,
+        "frontImageRemainsSharp": true,
+        "cssOverlay": false,
+        "fullSceneOverlay": false,
+        "depthTest": false,
+        "depthWrite": false,
+        "renderOrder": 1000,
+        "plateOcclusionDisabled": true
+      },
+      "pauseStopsAnimationOnly": true
+    },
+    "dimensions": {
+      "panelLengthMM": 215.625,
+      "sharedPanelWidthMM": 400,
+      "plateThicknessMM": 0.5,
+      "oledWidthMM": 400,
+      "oledThicknessMM": 0.5,
+      "baseGapMM": 0,
+      "widthScale": 0.874891,
+      "thicknessScale": 0.166667
+    },
+    "plates": {
+      "fixed": "AB",
+      "moving": "CD",
+      "fixedPosition": {
+        "x": 0,
+        "y": -0.25,
+        "z": 0
+      },
+      "movingPosition": {
+        "x": -127.8125,
+        "y": 0.25,
+        "z": 0
+      },
+      "fixedRotationDegrees": 0,
+      "movingRotationDegrees": 135,
+      "fixedScale": {
+        "x": 1,
+        "y": 0.16667,
+        "z": 1
+      },
+      "movingScale": {
+        "x": 1,
+        "y": 0.16667,
+        "z": 1
+      }
+    },
+    "pivot": {
+      "axis": "parallel_to_BD",
+      "offsetFromBD_MM": 20,
+      "worldX": 127.8125,
+      "rotationDegrees": 135
+    },
+    "controls": {
+      "pivotOffsetXFromBD_MM": 20,
+      "cdPlateRotationDegrees": 135,
+      "flexiblePlateDevelopedLengthMM": 38.5,
+      "flexiblePlateFlexibilityPercent": 7,
+      "barrierExtraLengthTowardPivotX_MM": 20,
+      "barrierVerticalPositionMM": 0.3,
+      "sharedPlateWidthMM": 400,
+      "sharedPlateThicknessMM": 0.5,
+      "hiddenLinksVisible": false
+    },
+    "barrier": {
+      "attachedTo": "movingGroup / CD plate",
+      "rotatesWithCD": true,
+      "extraLengthTowardPivotXMM": 20,
+      "verticalOffsetMM": 0.3,
+      "scale": {
+        "x": 1.09275,
+        "y": 1,
+        "z": 1
+      },
+      "position": {
+        "x": -117.8125,
+        "y": 1.15,
+        "z": 0
+      },
+      "thicknessMM": 0.7
+    },
+    "visualHelpers": {
+      "hiddenLinksVisible": false,
+      "redBarrierVisible": false,
+      "redBarrierStillParticipatesInOLEDContact": true
+    },
+    "flexiblePlate": {
+      "developedLengthMM": 38.5,
+      "flexibilityPercent": 7,
+      "bezierHandleRatio": 0.278,
+      "widthMM": 400,
+      "thicknessMM": 0.5,
+      "curveType": "continuous-water-drop",
+      "breakEffect": false,
+      "selfCrossingCurve": false,
+      "waterDropGeometry": true,
+      "lengthFeasible": true,
+      "curveLengthLocked": true,
+      "minimumRequiredLengthMM": 37.14652301663401,
+      "failureReason": null,
+      "solverResult": {
+        "feasible": true,
+        "minimum": 37.14652301663401,
+        "measuredLength": 38.50000088197439,
+        "curveType": "continuous-water-drop",
+        "waterDropDepth": 4.686310521031174,
+        "broken": false
+      }
+    },
+    "links": {
+      "BX": "hidden rigid connector",
+      "XD": "hidden rigid connector",
+      "visible": false,
+      "BXLengthMM": 20.00156243896961,
+      "DXLengthMM": 20.00156243896961
+    },
+    "camera": {
+      "position": {
+        "x": 109.62652,
+        "y": 1312.24815,
+        "z": -81.20938
+      },
+      "orbitTarget": {
+        "x": 109.62729,
+        "y": 90.86025,
+        "z": -81.20843
+      },
+      "zoom": 1
+    },
+    "interface": {
+      "readoutText": "",
+      "toolGroups": [
+        {
+          "id": "groupBacksideBlur",
+          "title": "OLED BACKSIDE — BLUR & BLACK FADE",
+          "open": true
+        },
+        {
+          "id": "groupGeometry",
+          "title": "GEOMETRY — PLATE WIDTH & THICKNESS",
+          "open": false
+        },
+        {
+          "id": "groupMotion",
+          "title": "MOVEMENT & PIVOT",
+          "open": false
+        },
+        {
+          "id": "groupOLED",
+          "title": "FLEXIBLE OLED — LENGTH & FLEXIBILITY",
+          "open": true
+        },
+        {
+          "id": "groupBarrier",
+          "title": "RED BARRIER — POSITION & LENGTH",
+          "open": false
+        },
+        {
+          "id": "groupDefaults",
+          "title": "STARTUP DEFAULTS — GITHUB",
+          "open": true
+        },
+        {
+          "id": "groupReadout",
+          "title": "LIVE TECHNICAL READOUT",
+          "open": false
+        },
+        {
+          "id": "groupInspection",
+          "title": "INSPECTION & SCREENSHOT",
+          "open": true
+        }
+      ]
+    },
+    "errorsSnapshotCount": 0,
+    "assumptions": "AB is fixed. CD and the red barrier rotate together. OLED is one continuous fixed-developed-length flexible sheet. This is a geometric kinematic prototype, not validated mechanical engineering."
+  },
+  "blurSettings": {
+    "enabled": true,
+    "effectScope": "OLED backside only",
+    "frontFace": "Original sharp display texture",
+    "reverseFace": "5x5 Gaussian blurred display texture",
+    "faceMapping": {
+      "front": "Sharp",
+      "back": "Gaussian blur + black fade"
+    },
+    "lengthAxis": "U — developed OLED length",
+    "widthAxis": "V — shared OLED width",
+    "lengthSpreadPixels": 10,
+    "widthSpreadPixels": 115,
+    "isotropic360SpreadPixels": 10,
+    "isotropic360Enabled": true,
+    "isotropic360Mode": "Equal Gaussian spread in U and V directions",
+    "effectiveLengthSpreadPixels": 14.142,
+    "effectiveWidthSpreadPixels": 115.434,
+    "blackFadePercent": 32,
+    "kernel": "5x5 factorized binomial Gaussian-style kernel with variance-combined isotropic spread",
+    "sourceTexture": "Original shared displayTexture",
+    "cssOverlay": false,
+    "fullSceneOverlay": false,
+    "physicsSolver": "Unchanged",
+    "collisionSystem": "Unchanged"
+  },
+  "errors": {
+    "count": 0,
+    "items": []
+  }
+}
