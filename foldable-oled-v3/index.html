@@ -175,9 +175,6 @@ strong {
       Angle: <span id="angleValue">0</span>°
     </div>
 
-    <button id="pivotVisibilityButton">
-      HIDE PIVOT &amp; JOINT
-    </button>
 
     <div class="status">
       <strong>AB PLATE</strong><br>
@@ -200,7 +197,7 @@ strong {
       AB plate: Created<br>
       CD plate: Created<br>
       Corner labels: A, B, A′, B′, C, D, C′, D′<br>
-      Pivot: Added — 20 mm offset<br>
+      Rotation axis: Invisible / Virtual<br>
       OLED: Not added<br>
       Physics solver: Not added
     </div>
@@ -412,62 +409,6 @@ const movingPlate = makePlate(cdMaterial);
 movingPlate.position.y = PLATE_THICKNESS / 2;
 movingPlateAssembly.add(movingPlate);
 
-// ============================================================
-// PIVOT SHAFT AND JOINT ASSEMBLY
-// ============================================================
-
-const pivotVisuals = new THREE.Group();
-pivotVisuals.position.set(PIVOT_X, 0, 0);
-scene.add(pivotVisuals);
-
-const hingeMetal = new THREE.MeshStandardMaterial({
-  color: 0xb8c9d9,
-  metalness: 0.88,
-  roughness: 0.2
-});
-
-const hingeDark = new THREE.MeshStandardMaterial({
-  color: 0x38516b,
-  metalness: 0.8,
-  roughness: 0.25
-});
-
-// Main pivot shaft — axis runs along Z.
-const pivotShaft = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.5, 2.5, PLATE_WIDTH + 24, 32),
-  hingeMetal
-);
-
-pivotShaft.rotation.x = Math.PI / 2;
-pivotVisuals.add(pivotShaft);
-
-// Two hinge barrels.
-for (const side of [-1, 1]) {
-
-  const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(5, 5, 30, 32),
-    hingeMetal
-  );
-
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.z = side * (PLATE_WIDTH / 2 - 20);
-  pivotVisuals.add(barrel);
-
-  // Small support connecting the pivot region to the fixed side.
-  const support = new THREE.Mesh(
-    new THREE.BoxGeometry(20, 5, 18),
-    hingeDark
-  );
-
-  support.position.set(
-    -10,
-    -3,
-    side * (PLATE_WIDTH / 2 - 20)
-  );
-
-  pivotVisuals.add(support);
-}
-
 // Rotation state.
 let currentAngle = 0;
 
@@ -658,26 +599,6 @@ const rotationSlider =
 rotationSlider.addEventListener("input", () => {
   setPlateAngle(rotationSlider.value);
 });
-
-// ============================================================
-// PIVOT AND JOINT VISIBILITY
-// ============================================================
-
-let pivotVisible = true;
-
-document
-  .getElementById("pivotVisibilityButton")
-  .addEventListener("click", () => {
-
-    pivotVisible = !pivotVisible;
-    pivotVisuals.visible = pivotVisible;
-
-    document.getElementById(
-      "pivotVisibilityButton"
-    ).textContent = pivotVisible
-      ? "HIDE PIVOT & JOINT"
-      : "SHOW PIVOT & JOINT";
-  });
 
 // ============================================================
 // INITIAL CAMERA VIEW
