@@ -158,6 +158,8 @@ strong {
 
     <button id="labelsButton">HIDE CORNER LABELS</button>
 
+    <button id="guideLineButton">HIDE OLED GUIDE LINE</button>
+
     <label class="control-label" for="rotationSlider">
       CD PLATE ROTATION
     </label>
@@ -450,6 +452,50 @@ const movingPlate = makePlate(cdMaterial);
 movingPlate.position.y = PLATE_THICKNESS / 2;
 movingPlateAssembly.add(movingPlate);
 
+// ============================================================
+// V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
+// Mathematical boundary only. Attached to movingGroup.
+// ============================================================
+
+const OLED_GUIDE_EXTRA_LENGTH = 20;
+const OLED_GUIDE_VERTICAL_OFFSET = 0.3;
+
+// Keep original left edge fixed.
+// Extend 20 mm toward the pivot-side/right edge.
+const OLED_GUIDE_MIN_X =
+  movingPlateAssembly.position.x - PLATE_LENGTH / 2;
+
+const OLED_GUIDE_MAX_X =
+  movingPlateAssembly.position.x +
+  PLATE_LENGTH / 2 +
+  OLED_GUIDE_EXTRA_LENGTH;
+
+// CD top surface + 0.3 mm vertical offset.
+const OLED_GUIDE_Y =
+  movingPlate.position.y +
+  PLATE_THICKNESS / 2 +
+  OLED_GUIDE_VERTICAL_OFFSET;
+
+// Thin visual reference line only.
+// No BoxGeometry, barrier thickness, or collision body.
+const oledGuideLineGeometry = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(OLED_GUIDE_MIN_X, OLED_GUIDE_Y, 0),
+  new THREE.Vector3(OLED_GUIDE_MAX_X, OLED_GUIDE_Y, 0)
+]);
+
+const oledGuideLine = new THREE.Line(
+  oledGuideLineGeometry,
+  new THREE.LineBasicMaterial({
+    color: 0xff4568,
+    transparent: true,
+    opacity: 0.95,
+    depthTest: false
+  })
+);
+
+oledGuideLine.renderOrder = 10;
+movingGroup.add(oledGuideLine);
+
 
 
 // ============================================================
@@ -664,76 +710,200 @@ function oledSolveWaterDrop(
 
   outward.normalize();
 
-  const makeCurves = depth =>
-    oledMakeWaterDropCurves(
-      P0,
-      P3,
-      startTangent,
-      endTangent,
-      direction,
-      outward,
-      depth
-    );
+  // V2-style guide constraint in CD-local coordinates.
+  // This is a mathematical boundary, not a physical barrier.
+  const inverseRotation = new THREE.Quaternion()
+    .setFromEuler(movingGroup.rotation)
+    .invert();
+
+  const safeGuideY =
+    OLED_GUIDE_Y -
+    OLED_THICKNESS / 2 -
+    0.20;
+
+  // Push direction: CD-local -Y, toward the AB/base side.
+  const pushDirection = new THREE.Vector3(0, -1, 0)
+    .applyEuler(movingGroup.rotation)
+    .normalize();
+
+  function makeCurves(depth, push = 0) {
+
+    const middle = P0.clone()
+      .add(P3)
+      .multiplyScalar(0.5)
+      .addScaledVector(outward, depth)
+      .addScaledVector(pushDirection, push);
+
+    const leftLength = P0.distanceTo(middle);
+    const rightLength = middle.distanceTo(P3);
+
+    const h1 = Math.max(0.001, leftLength * OLED_HANDLE_RATIO);
+    const h2 = Math.max(0.001, rightLength * OLED_HANDLE_RATIO);
+
+    const first = {
+      P0: P0.clone(),
+      P1: P0.clone().addScaledVector(startTangent, h1),
+      P2: middle.clone().addScaledVector(direction, -h1),
+      P3: middle.clone()
+    };
+
+    const second = {
+      P0: middle.clone(),
+      P1: middle.clone().addScaledVector(direction, h2),
+      P2: P3.clone().sub(endTangent.clone().multiplyScalar(h2)),
+      P3: P3.clone()
+    };
+
+    return { first, second, middle };
+  }
+
+  function isGuideClear(curves) {
+
+    const steps = 240;
+
+    for (const curve of [curves.first, curves.second]) {
+
+      for (let i = 0; i <= steps; i++) {
+
+        const point = oledBezierPoint(curve, i / steps);
+
+        const localPoint = point.clone()
+          .sub(movingGroup.position)
+          .applyQuaternion(inverseRotation);
+
+        const insideGuideX =
+          localPoint.x >= OLED_GUIDE_MIN_X &&
+          localPoint.x <= OLED_GUIDE_MAX_X;
+
+        const insideGuideZ =
+          Math.abs(localPoint.z) <= OLED_WIDTH / 2 + 0.01;
+
+        if (
+          insideGuideX &&
+          insideGuideZ &&
+          localPoint.y > safeGuideY
+        ) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
 
   const targetLength = OLED_DEVELOPED_LENGTH;
 
-  const minimumCurves = makeCurves(0);
-  const minimumLength = oledMeasureWaterDrop(minimumCurves);
+  // Re-solve the original fixed OLED length for every push.
+  function solveAtPush(push) {
 
-  if (minimumLength > targetLength + 0.02) {
+    const minimumCurves = makeCurves(0, push);
+    const minimumLength = oledMeasureWaterDrop(minimumCurves);
 
-    return {
-      feasible: false,
-      measuredLength: minimumLength,
-      minimumLength,
-      reason:
-        "The requested OLED length is shorter than " +
-        "the minimum two-section curve."
-    };
-  }
-
-  let low = 0;
-  let high = Math.max(1, targetLength);
-
-  // Find a depth that reaches the fixed developed length.
-  while (
-    oledMeasureWaterDrop(makeCurves(high)) < targetLength &&
-    high < 10000
-  ) {
-    high *= 2;
-  }
-
-  if (
-    high >= 10000 &&
-    oledMeasureWaterDrop(makeCurves(high)) < targetLength
-  ) {
-
-    return {
-      feasible: false,
-      measuredLength: minimumLength,
-      minimumLength,
-      reason: "Could not solve the Water-drop developed length."
-    };
-  }
-
-  // Binary search the water-drop depth.
-  for (let i = 0; i < 52; i++) {
-
-    const middleDepth = (low + high) / 2;
-
-    const measured = oledMeasureWaterDrop(
-      makeCurves(middleDepth)
-    );
-
-    if (measured < targetLength) {
-      low = middleDepth;
-    } else {
-      high = middleDepth;
+    if (targetLength < minimumLength - 0.02) {
+      return null;
     }
+
+    let low = 0;
+    let high = Math.max(20, targetLength * 2);
+
+    while (
+      oledMeasureWaterDrop(makeCurves(high, push)) < targetLength &&
+      high < 10000
+    ) {
+      high *= 2;
+    }
+
+    if (
+      high >= 10000 &&
+      oledMeasureWaterDrop(makeCurves(high, push)) < targetLength
+    ) {
+      return null;
+    }
+
+    for (let i = 0; i < 48; i++) {
+
+      const mid = (low + high) / 2;
+      const measured = oledMeasureWaterDrop(makeCurves(mid, push));
+
+      if (measured < targetLength) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+
+    const depth = (low + high) / 2;
+    const curves = makeCurves(depth, push);
+
+    return {
+      curves,
+      depth,
+      push,
+      measuredLength: oledMeasureWaterDrop(curves)
+    };
   }
 
-  const depth = (low + high) / 2;
-  const curves = makeCurves(depth);
+  // Preserve original curve if it already satisfies the guide.
+  let solution = solveAtPush(0);
+
+  if (!solution) {
+    return {
+      feasible: false,
+      measuredLength: 0,
+      reason: "Requested OLED length is infeasible with the guide constraint."
+    };
+  }
+
+  if (!isGuideClear(solution.curves)) {
+
+    let lowPush = 0;
+    let highPush = 1;
+    let clearSolution = null;
+
+    // Exponential search for a guide-clear downward push.
+    while (highPush <= 512) {
+
+      const candidate = solveAtPush(highPush);
+
+      if (!candidate) break;
+
+      if (isGuideClear(candidate.curves)) {
+        clearSolution = candidate;
+        break;
+      }
+
+      lowPush = highPush;
+      highPush *= 2;
+    }
+
+    if (!clearSolution) {
+      return {
+        feasible: false,
+        measuredLength: solution.measuredLength,
+        reason:
+          "No guide-clear curve found within the available fixed OLED length."
+      };
+    }
+
+    // Binary search for the smallest successful push.
+    for (let i = 0; i < 28; i++) {
+
+      const midPush = (lowPush + highPush) / 2;
+      const candidate = solveAtPush(midPush);
+
+      if (candidate && isGuideClear(candidate.curves)) {
+        highPush = midPush;
+        clearSolution = candidate;
+      } else {
+        lowPush = midPush;
+      }
+    }
+
+    solution = clearSolution;
+  }
+
+  const depth = solution.depth;
+  const curves = solution.curves;
 
   // ----------------------------------------------------------
   // CONTINUOUS ARC-LENGTH LOOKUP
@@ -832,8 +1002,10 @@ function oledSolveWaterDrop(
     measuredLength: total,
     minimumLength,
     waterDropDepth: depth,
+    guidePush: solution.push,
+    guideClear: true,
     handleRatio: OLED_HANDLE_RATIO,
-    curveType: "continuous-two-section-water-drop"
+    curveType: "continuous-two-section-water-drop-with-guide-constraint"
   };
 }
 
@@ -1226,6 +1398,27 @@ document.getElementById("labelsButton").addEventListener(
       labelsVisible
         ? "HIDE CORNER LABELS"
         : "SHOW CORNER LABELS";
+  }
+);
+
+// ============================================================
+// OLED GUIDE LINE VISIBILITY — VISUAL ONLY
+// Hiding the line never disables its calculation.
+// ============================================================
+
+let oledGuideVisible = true;
+
+document.getElementById("guideLineButton").addEventListener(
+  "click",
+  () => {
+
+    oledGuideVisible = !oledGuideVisible;
+    oledGuideLine.visible = oledGuideVisible;
+
+    document.getElementById("guideLineButton").textContent =
+      oledGuideVisible
+        ? "HIDE OLED GUIDE LINE"
+        : "SHOW OLED GUIDE LINE";
   }
 );
 
