@@ -93,6 +93,26 @@ button:active {
   background: #1b4b78;
 }
 
+.control-label {
+  display: block;
+  font-size: 12px;
+  color: #b6c9dc;
+  margin: 12px 0 8px;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: #55aaff;
+  margin-bottom: 12px;
+}
+
+.angle-readout {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
 .status {
   font-size: 12px;
   line-height: 1.8;
@@ -138,6 +158,27 @@ strong {
 
     <button id="labelsButton">HIDE CORNER LABELS</button>
 
+    <label class="control-label" for="rotationSlider">
+      CD PLATE ROTATION
+    </label>
+
+    <input
+      id="rotationSlider"
+      type="range"
+      min="0"
+      max="135"
+      step="1"
+      value="0"
+    >
+
+    <div class="angle-readout">
+      Angle: <span id="angleValue">0</span>°
+    </div>
+
+    <button id="pivotVisibilityButton">
+      HIDE PIVOT &amp; JOINT
+    </button>
+
     <div class="status">
       <strong>AB PLATE</strong><br>
       Length: 215.625 mm<br>
@@ -159,7 +200,7 @@ strong {
       AB plate: Created<br>
       CD plate: Created<br>
       Corner labels: A, B, A′, B′, C, D, C′, D′<br>
-      Pivot: Not added<br>
+      Pivot: Added — 20 mm offset<br>
       OLED: Not added<br>
       Physics solver: Not added
     </div>
@@ -354,10 +395,100 @@ fixedGroup.add(fixedPlate);
 const movingGroup = new THREE.Group();
 scene.add(movingGroup);
 
+// Pivot axis is 20 mm beyond the right-hand plate edge.
+const PIVOT_OFFSET = 20;
+const PIVOT_X = PLATE_LENGTH / 2 + PIVOT_OFFSET;
+
+// The moving group origin is the actual pivot axis.
+movingGroup.position.set(PIVOT_X, 0, 0);
+
+// Keep the plate centred over AB at zero degrees.
+const movingPlateAssembly = new THREE.Group();
+movingPlateAssembly.position.x = -PIVOT_X;
+movingGroup.add(movingPlateAssembly);
+
 const movingPlate = makePlate(cdMaterial);
 
 movingPlate.position.y = PLATE_THICKNESS / 2;
-movingGroup.add(movingPlate);
+movingPlateAssembly.add(movingPlate);
+
+// ============================================================
+// PIVOT SHAFT AND JOINT ASSEMBLY
+// ============================================================
+
+const pivotVisuals = new THREE.Group();
+pivotVisuals.position.set(PIVOT_X, 0, 0);
+scene.add(pivotVisuals);
+
+const hingeMetal = new THREE.MeshStandardMaterial({
+  color: 0xb8c9d9,
+  metalness: 0.88,
+  roughness: 0.2
+});
+
+const hingeDark = new THREE.MeshStandardMaterial({
+  color: 0x38516b,
+  metalness: 0.8,
+  roughness: 0.25
+});
+
+// Main pivot shaft — axis runs along Z.
+const pivotShaft = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.5, 2.5, PLATE_WIDTH + 24, 32),
+  hingeMetal
+);
+
+pivotShaft.rotation.x = Math.PI / 2;
+pivotVisuals.add(pivotShaft);
+
+// Two hinge barrels.
+for (const side of [-1, 1]) {
+
+  const barrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(5, 5, 30, 32),
+    hingeMetal
+  );
+
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.z = side * (PLATE_WIDTH / 2 - 20);
+  pivotVisuals.add(barrel);
+
+  // Small support connecting the pivot region to the fixed side.
+  const support = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 5, 18),
+    hingeDark
+  );
+
+  support.position.set(
+    -10,
+    -3,
+    side * (PLATE_WIDTH / 2 - 20)
+  );
+
+  pivotVisuals.add(support);
+}
+
+// Rotation state.
+let currentAngle = 0;
+
+function setPlateAngle(degrees) {
+
+  currentAngle = THREE.MathUtils.clamp(
+    Number(degrees),
+    0,
+    135
+  );
+
+  // Negative Z rotation raises the CD plate.
+  movingGroup.rotation.z =
+    THREE.MathUtils.degToRad(-currentAngle);
+
+  document.getElementById("angleValue").textContent =
+    currentAngle.toFixed(0);
+}
+
+// Initial position.
+setPlateAngle(0);
 
 // ============================================================
 // CORNER LABEL SPRITES
@@ -487,7 +618,7 @@ labels["D′"].position.set(
   zBack + labelOffset
 );
 
-movingGroup.add(
+movingPlateAssembly.add(
   labels["C"],
   labels["D"],
   labels["C′"],
@@ -516,6 +647,37 @@ document.getElementById("labelsButton").addEventListener(
         : "SHOW CORNER LABELS";
   }
 );
+
+// ============================================================
+// ROTATION SLIDER
+// ============================================================
+
+const rotationSlider =
+  document.getElementById("rotationSlider");
+
+rotationSlider.addEventListener("input", () => {
+  setPlateAngle(rotationSlider.value);
+});
+
+// ============================================================
+// PIVOT AND JOINT VISIBILITY
+// ============================================================
+
+let pivotVisible = true;
+
+document
+  .getElementById("pivotVisibilityButton")
+  .addEventListener("click", () => {
+
+    pivotVisible = !pivotVisible;
+    pivotVisuals.visible = pivotVisible;
+
+    document.getElementById(
+      "pivotVisibilityButton"
+    ).textContent = pivotVisible
+      ? "HIDE PIVOT & JOINT"
+      : "SHOW PIVOT & JOINT";
+  });
 
 // ============================================================
 // INITIAL CAMERA VIEW
