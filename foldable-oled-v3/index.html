@@ -539,6 +539,27 @@ unifiedDisplayMesh.frustumCulled = false;
 unifiedDisplayMesh.renderOrder = 8;
 scene.add(unifiedDisplayMesh);
 
+// ============================================================
+// REVERSE-SIDE DISPLAY SURFACES
+// AB underside + CD upper side.
+// Same original unified display material and texture.
+// ============================================================
+
+const backsideDisplayMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  unifiedDisplayMaterial
+);
+
+backsideDisplayMesh.name =
+  "BP_V3_REVERSE_SIDE_DISPLAY_SURFACES";
+
+backsideDisplayMesh.frustumCulled = false;
+backsideDisplayMesh.renderOrder = 8;
+backsideDisplayMesh.visible = false;
+
+scene.add(backsideDisplayMesh);
+
+
 
 // ============================================================
 // ============================================================
@@ -1057,6 +1078,154 @@ function updateUnifiedDisplaySurface(samples) {
   unifiedDisplayMesh.visible = true;
 
   if (previous) previous.dispose();
+
+  // ==========================================================
+  // REVERSE-SIDE DISPLAY GEOMETRY
+  // AB bottom face + CD top face.
+  // ==========================================================
+
+  const backsidePositions = [];
+  const backsideUVs = [];
+  const backsideIndices = [];
+
+  function appendBacksidePanel(panelRows) {
+
+    const baseVertex = backsidePositions.length / 3;
+    const panelRowSize = widthSegments + 1;
+
+    for (let i = 0; i < panelRows.length; i++) {
+
+      const row = panelRows[i];
+      const u = row.distance / totalLength;
+
+      for (let j = 0; j <= widthSegments; j++) {
+
+        const v = j / widthSegments;
+
+        const z =
+          -PLATE_WIDTH / 2 +
+          PLATE_WIDTH * v;
+
+        backsidePositions.push(
+          row.x,
+          row.y,
+          row.z + z
+        );
+
+        backsideUVs.push(u, 1 - v);
+      }
+    }
+
+    for (let i = 0; i < panelRows.length - 1; i++) {
+
+      for (let j = 0; j < widthSegments; j++) {
+
+        const a = baseVertex + i * panelRowSize + j;
+        const b = baseVertex + (i + 1) * panelRowSize + j;
+        const c = baseVertex + i * panelRowSize + j + 1;
+        const d = baseVertex + (i + 1) * panelRowSize + j + 1;
+
+        backsideIndices.push(a, b, c, b, d, c);
+      }
+    }
+  }
+
+  // AB UNDERSIDE
+
+  const abBackY =
+    fixedPlate.position.y -
+    PLATE_THICKNESS / 2 -
+    0.12;
+
+  const abBackRows = [];
+
+  for (let i = 0; i <= abSegments; i++) {
+
+    const f = i / abSegments;
+
+    abBackRows.push({
+      x: -PLATE_LENGTH / 2 + PLATE_LENGTH * f,
+      y: abBackY,
+      z: 0,
+      distance: PLATE_LENGTH * f
+    });
+  }
+
+  appendBacksidePanel(abBackRows);
+
+  // CD UPPER SIDE
+
+  const cdBackY =
+    movingPlate.position.y +
+    PLATE_THICKNESS / 2 +
+    0.12;
+
+  const cdBackRows = [];
+
+  for (let i = 0; i <= cdSegments; i++) {
+
+    const f = i / cdSegments;
+
+    const localPoint = new THREE.Vector3(
+      movingPlateAssembly.position.x +
+        PLATE_LENGTH / 2 -
+        PLATE_LENGTH * f,
+      cdBackY,
+      0
+    );
+
+    const worldPoint = localPoint
+      .applyEuler(movingGroup.rotation)
+      .add(movingGroup.position);
+
+    cdBackRows.push({
+      x: worldPoint.x,
+      y: worldPoint.y,
+      z: worldPoint.z,
+      distance:
+        PLATE_LENGTH +
+        OLED_DEVELOPED_LENGTH +
+        PLATE_LENGTH * f
+    });
+  }
+
+  appendBacksidePanel(cdBackRows);
+
+  // Create reverse-side geometry.
+
+  const backsideGeometry = new THREE.BufferGeometry();
+
+  backsideGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      backsidePositions,
+      3
+    )
+  );
+
+  backsideGeometry.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(
+      backsideUVs,
+      2
+    )
+  );
+
+  backsideGeometry.setIndex(backsideIndices);
+
+  backsideGeometry.computeVertexNormals();
+  backsideGeometry.computeBoundingBox();
+  backsideGeometry.computeBoundingSphere();
+
+  const oldBacksideGeometry =
+    backsideDisplayMesh.geometry;
+
+  backsideDisplayMesh.geometry = backsideGeometry;
+  backsideDisplayMesh.visible = true;
+
+  if (oldBacksideGeometry) {
+    oldBacksideGeometry.dispose();
+  }
 }
 
 // PHYSICAL FLEXIBLE OLED — CONTINUOUS WATER-DROP WORKFLOW
