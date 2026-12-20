@@ -432,9 +432,9 @@ strong {
       <strong>CD BACKSIDE LOGO</strong>
 
       <div class="bpLogoDescription">
-        Transparent PNG overlay.
-        Visible only on the CD backside.
-        The original video remains unchanged.
+        Transparent PNG overlay covering the full CD backside.
+        AB plate and OLED fold remain unaffected.
+        Transparent areas reveal the original video.
       </div>
 
       <input
@@ -2667,52 +2667,19 @@ function bpUpdateLogoRect(texture) {
   const totalLength =
     PLATE_LENGTH * 2 + OLED_DEVELOPED_LENGTH;
 
+  // CD begins after AB plate and OLED fold.
   const cdStart =
     (PLATE_LENGTH + OLED_DEVELOPED_LENGTH) /
     totalLength;
 
-  const cdEnd = 1.0;
-  const cdCenter = (cdStart + cdEnd) * 0.5;
-
-  const imageWidth =
-    texture.image.width || 1;
-
-  const imageHeight =
-    texture.image.height || 1;
-
-  const aspect = imageWidth / imageHeight;
-
-  // Logo fits inside an approximately 80 mm square area.
-  let physicalWidth = 80;
-  let physicalHeight = 80;
-
-  if (aspect >= 1) {
-    physicalHeight = 80 / aspect;
-  } else {
-    physicalWidth = 80 * aspect;
-  }
-
-  const uWidth = physicalWidth / totalLength;
-  const vHeight = physicalHeight / PLATE_WIDTH;
-
-  const uMin = Math.max(
-    cdStart,
-    cdCenter - uWidth * 0.5
-  );
-
-  const uMax = Math.min(
-    cdEnd,
-    cdCenter + uWidth * 0.5
-  );
-
-  const vMin = 0.5 - vHeight * 0.5;
-  const vMax = 0.5 + vHeight * 0.5;
-
+  // Full CD backside surface:
+  // U = entire CD length.
+  // V = entire CD width.
   bpBacksideLogoRect.set(
-    uMin,
-    vMin,
-    uMax,
-    vMax
+    cdStart,
+    0.0,
+    1.0,
+    1.0
   );
 
   if (bpBacksideLogoRectUniform) {
