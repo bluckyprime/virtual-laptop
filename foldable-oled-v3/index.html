@@ -2580,13 +2580,6 @@ window.getSheetState = function() {
     }
   });
 
-  // Load the previously uploaded image when V3 opens.
-  window.bpV3ApplyBacksideImage(
-    "https://raw.githubusercontent.com/" +
-    REPO + "/" + BRANCH + "/" +
-    REAR_IMAGE_PATH + "?v=" + Date.now()
-  );
-
   function openCropper(sourceCanvas) {
     return new Promise((resolve, reject) => {
       const modal = document.createElement("div");
@@ -2902,6 +2895,19 @@ window.getSheetState = function() {
       setBusy(false);
     }
   });
+
+  // Load the previously uploaded image only after the screenshot handler
+  // has been registered, so a texture-loader failure cannot disable capture.
+  try {
+    window.bpV3ApplyBacksideImage(
+      "https://raw.githubusercontent.com/" +
+      REPO + "/" + BRANCH + "/" +
+      REAR_IMAGE_PATH + "?v=" + Date.now()
+    );
+  } catch (error) {
+    recordError("cd-rear-image-startup", error.message || error);
+    console.warn("CD rear PNG startup load failed:", error);
+  }
 
   setStatus("Token not validated. Enter a GitHub token to begin.");
 })();
