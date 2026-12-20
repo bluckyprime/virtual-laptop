@@ -409,6 +409,9 @@ const PLATE_LENGTH = 215.625;
 const PLATE_WIDTH = 400;
 const PLATE_THICKNESS = 0.5;
 
+// Single continuous display body thickness.
+const DISPLAY_BODY_THICKNESS = 0.5;
+
 // ============================================================
 // SCENE
 // ============================================================
@@ -726,7 +729,7 @@ const fixedGroup = new THREE.Group();
 scene.add(fixedGroup);
 
 // AB remains the fixed geometric reference; no rigid plate mesh.
-const fixedBodyY = -PLATE_THICKNESS / 2;
+const fixedBodyY = -DISPLAY_BODY_THICKNESS / 2;
 
 // ============================================================
 // PLATE CD — UPPER PLATE
@@ -752,7 +755,7 @@ movingPlateAssembly.position.x = -PIVOT_X;
 movingGroup.add(movingPlateAssembly);
 
 // CD remains the rotating geometric reference; no rigid plate mesh.
-const movingBodyY = PLATE_THICKNESS / 2;
+const movingBodyY = DISPLAY_BODY_THICKNESS / 2;
 
 // ============================================================
 // V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
@@ -830,8 +833,7 @@ function updateUnifiedDisplaySurface(samples) {
   // AB top face: left edge to right edge.
   const abY =
     fixedBodyY +
-    PLATE_THICKNESS / 2 +
-    0.12;
+    DISPLAY_BODY_THICKNESS / 2;
 
   for (let i = 0; i <= abSegments; i++) {
     const f = i / abSegments;
@@ -858,7 +860,7 @@ function updateUnifiedDisplaySurface(samples) {
 
     const point = item.point.clone().addScaledVector(
       normal,
-      OLED_THICKNESS / 2 + 0.12
+      OLED_THICKNESS / 2
     );
 
     rows.push({
@@ -876,8 +878,7 @@ function updateUnifiedDisplaySurface(samples) {
   // as P3, then continue across the moving plate.
   const cdY =
     movingBodyY -
-    PLATE_THICKNESS / 2 -
-    0.12;
+    DISPLAY_BODY_THICKNESS / 2;
 
   for (let i = 1; i <= cdSegments; i++) {
 
@@ -1704,6 +1705,12 @@ function setPlateAngle(degrees) {
     135
   );
 
+  // Power the single display interface OFF at exactly 0°.
+  // Keep the unified body visible; black material tint blanks its image.
+  unifiedDisplayMaterial.color.setHex(
+    currentAngle === 0 ? 0x000000 : 0xffffff
+  );
+
   // Negative Z rotation raises the CD plate.
   movingGroup.rotation.z =
     THREE.MathUtils.degToRad(-currentAngle);
@@ -1977,7 +1984,8 @@ console.log("AB fixed display anchor Y:", fixedBodyY);
 console.log("CD rotating display anchor Y:", movingBodyY);
 console.log("Length:", PLATE_LENGTH, "mm");
 console.log("Width:", PLATE_WIDTH, "mm");
-console.log("Thickness:", PLATE_THICKNESS, "mm");
+console.log("Display body thickness:", DISPLAY_BODY_THICKNESS, "mm");
+console.log("OLED thickness:", OLED_THICKNESS, "mm");
 console.log("AB top surface Y:", 0);
 console.log("CD bottom surface Y:", 0);
 console.log("Surface contact: EXACT");
@@ -2011,6 +2019,7 @@ window.getSheetState = function() {
       plateLengthMM: PLATE_LENGTH,
       plateWidthMM: PLATE_WIDTH,
       plateThicknessMM: PLATE_THICKNESS,
+      displayBodyThicknessMM: DISPLAY_BODY_THICKNESS,
       oledWidthMM: OLED_WIDTH,
       oledThicknessMM: OLED_THICKNESS,
       oledDevelopedLengthMM: OLED_DEVELOPED_LENGTH,
