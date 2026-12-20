@@ -562,7 +562,7 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 
   shader.fragmentShader = shader.fragmentShader.replace(
     commonChunk,
-    commonChunk + "\\nuniform float bpBacksideBlurRadius;"
+    commonChunk + "\nuniform float bpBacksideBlurRadius;"
   );
 
   const mapChunk = "#include <map_fragment>";
