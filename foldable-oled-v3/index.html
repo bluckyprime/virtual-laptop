@@ -421,7 +421,7 @@ scene.background = new THREE.Color(0x080e18);
 const camera = new THREE.PerspectiveCamera(
   38,
   viewport.clientWidth / viewport.clientHeight,
-  0.1,
+  5,
   3000
 );
 
@@ -443,6 +443,7 @@ viewport.appendChild(renderer.domElement);
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.dampingFactor = 0.06;
+orbit.minDistance = 5;
 orbit.target.set(0, 0, 0);
 orbit.update();
 
