@@ -582,37 +582,86 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 
   if (gl_FrontFacing) {
 
-    // Opposite physical side: soft blur.
+    // 5x5 Gaussian blur — backside only.
     vec2 bpBlurStep =
       vec2(1.0 / 1280.0, 1.0 / 720.0)
       * bpBacksideBlurRadius;
 
+    // Center row and surrounding Gaussian samples.
     sampledDiffuseColor =
-      texture2D(map, vMapUv) * 0.20;
+      texture2D(map, vMapUv) * (36.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, 0.0)) * 0.12;
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -1.0)) * (1.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, 0.0)) * 0.12;
+      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0, -1.0)) * (4.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(0.0,  1.0)) * 0.12;
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -1.0)) * (1.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(0.0, -1.0)) * 0.12;
+      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0, -1.0)) * (4.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  1.0)) * 0.08;
+      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0, -1.0)) * (4.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  1.0)) * 0.08;
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  0.0)) * (24.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -1.0)) * 0.08;
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  0.0)) * (24.0 / 256.0);
 
     sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -1.0)) * 0.08;
+      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0,  0.0)) * (16.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0,  0.0)) * (16.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0,  1.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  1.0)) * (16.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  1.0)) * (16.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0,  1.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0,  1.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  2.0)) * (1.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0,  2.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  2.0)) * (1.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0, -2.0)) * (1.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -2.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0, -2.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -2.0)) * (4.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0, -2.0)) * (1.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0,  2.0)) * (1.0 / 256.0);
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0,  2.0)) * (1.0 / 256.0);
 
   } else {
 
@@ -630,7 +679,6 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 
 #endif
 `;
-
   shader.fragmentShader = shader.fragmentShader.replace(
     mapChunk,
     backsideBlurFragment
@@ -638,7 +686,7 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 };
 
 unifiedDisplayMaterial.customProgramCacheKey = () =>
-  "BP_V3_BACKSIDE_ONLY_BLUR_9TAP_V1";
+  "BP_V3_BACKSIDE_GAUSSIAN_5X5_V1";
 
 
 const unifiedDisplayMesh = new THREE.Mesh(
