@@ -514,6 +514,93 @@ const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
   toneMapped: false
 });
 
+// ============================================================
+// BP V3 — BACKSIDE-ONLY VIDEO BLUR
+// One mesh, one texture, no duplicate display surface.
+// Initial top-facing side remains sharp.
+// Opposite physical side receives a soft blur.
+// ============================================================
+
+const BACKSIDE_BLUR_RADIUS_PX = 9.0;
+
+unifiedDisplayMaterial.onBeforeCompile = (shader) => {
+
+  const mapChunk = "#include <map_fragment>";
+
+  if (
+    shader.fragmentShader.split(mapChunk).length - 1 !== 1
+  ) {
+    throw new Error(
+      "BP V3 — map_fragment shader anchor mismatch."
+    );
+  }
+
+  const backsideBlurFragment = `
+#ifdef USE_MAP
+
+  vec4 sampledDiffuseColor;
+
+  if (gl_FrontFacing) {
+
+    // Opposite physical side: soft blur.
+    vec2 bpBlurStep =
+      vec2(1.0 / 1280.0, 1.0 / 720.0)
+      * ${BACKSIDE_BLUR_RADIUS_PX.toFixed(1)};
+
+    sampledDiffuseColor =
+      texture2D(map, vMapUv) * 0.20;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, 0.0)) * 0.12;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, 0.0)) * 0.12;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(0.0,  1.0)) * 0.12;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(0.0, -1.0)) * 0.12;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  1.0)) * 0.08;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  1.0)) * 0.08;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -1.0)) * 0.08;
+
+    sampledDiffuseColor +=
+      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -1.0)) * 0.08;
+
+  } else {
+
+    // Original viewing side: unchanged sharp image.
+    sampledDiffuseColor = texture2D(map, vMapUv);
+
+  }
+
+  #ifdef DECODE_VIDEO_TEXTURE
+    sampledDiffuseColor =
+      sRGBTransferEOTF(sampledDiffuseColor);
+  #endif
+
+  diffuseColor *= sampledDiffuseColor;
+
+#endif
+`;
+
+  shader.fragmentShader = shader.fragmentShader.replace(
+    mapChunk,
+    backsideBlurFragment
+  );
+};
+
+unifiedDisplayMaterial.customProgramCacheKey = () =>
+  "BP_V3_BACKSIDE_ONLY_BLUR_9TAP_V1";
+
+
 const unifiedDisplayMesh = new THREE.Mesh(
   new THREE.BufferGeometry(),
   unifiedDisplayMaterial
