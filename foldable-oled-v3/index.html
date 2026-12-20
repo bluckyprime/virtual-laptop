@@ -1386,42 +1386,48 @@ function drawDisplayVideo(t){
 }
 
 
+
 drawDisplayVideo(0);
 
-function updateDisplayVideoControl(){
- const b=document.getElementById("videoPlayPause");
- const s=document.getElementById("videoState");
+function updateDisplayVideoControl() {
+  const button = document.getElementById("videoPlayPause");
+  const status = document.getElementById("videoState");
+  const video = window.bpUploadedDisplayVideo;
 
- b.textContent=displayVideoPlaying
-  ?"Pause video":"Play video";
+  button.textContent = displayVideoPlaying
+    ? "Pause video"
+    : "Play video";
 
- b.classList.toggle("active",displayVideoPlaying);
+  button.classList.toggle("active", displayVideoPlaying);
 
- s.textContent=displayVideoPlaying
-  ?"DISPLAY TEST VIDEO · PLAYING"
-  :"DISPLAY TEST VIDEO · PAUSED";
+  if (video) {
+    status.textContent =
+      video.paused
+        ? "UPLOADED VIDEO · PAUSED"
+        : "UPLOADED VIDEO · PLAYING";
+  } else {
+    status.textContent = displayVideoPlaying
+      ? "DISPLAY TEST VIDEO · PLAYING"
+      : "DISPLAY TEST VIDEO · PAUSED";
+  }
 }
 
-document.getElementById("videoPlayPause").addEventListener(
- "click",()=>{
-  displayVideoPlaying=!displayVideoPlaying;
-  displayLastFrameTime=performance.now();
-  updateDisplayVideoControl();
- }
-);
-
-updateDisplayVideoControl();
-
-const bpVideoInput = document.getElementById("bpDisplayVideoFile");
+const bpVideoInput =
+  document.getElementById("bpDisplayVideoFile");
 
 bpVideoInput.addEventListener("change", async () => {
   const file = bpVideoInput.files && bpVideoInput.files[0];
+
   if (!file) return;
 
+  const status = document.getElementById("videoState");
+
+  // Dispose of the previous uploaded video.
   if (window.bpUploadedDisplayVideo) {
     window.bpUploadedDisplayVideo.pause();
     window.bpUploadedDisplayVideo.removeAttribute("src");
     window.bpUploadedDisplayVideo.load();
+
     if (window.bpUploadedDisplayVideoURL) {
       URL.revokeObjectURL(window.bpUploadedDisplayVideoURL);
     }
@@ -1439,41 +1445,69 @@ bpVideoInput.addEventListener("change", async () => {
   window.bpUploadedDisplayVideo = video;
   window.bpUploadedDisplayVideoURL = videoURL;
 
-  const status = document.getElementById("videoState");
-  status.textContent = "LOADING VIDEO...";
+  status.textContent = "LOADING · " + file.name;
 
   try {
     await new Promise((resolve, reject) => {
       video.addEventListener("loadeddata", resolve, { once: true });
-      video.addEventListener("error", reject, { once: true });
+
+      video.addEventListener("error", () => {
+        const code = video.error ? video.error.code : "unknown";
+        reject(new Error("Browser video decode error: " + code));
+      }, { once: true });
+
       video.load();
     });
 
+    // Start the uploaded video.
     displayVideoPlaying = true;
     displayLastFrameTime = performance.now();
+
     await video.play();
 
-    status.textContent = "UPLOADED · " + file.name;
+    // Draw the first decoded frame immediately.
+    drawDisplayVideo(displayVideoTime);
+
     updateDisplayVideoControl();
+
   } catch (error) {
     status.textContent = "VIDEO ERROR · " + error.message;
-    console.error("BLUCKY video upload error:", error);
+    console.error("BLUCKY V3 video error:", error);
   }
 });
 
-const bpOriginalPlayHandler = document.getElementById("videoPlayPause");
-bpOriginalPlayHandler.addEventListener("click", () => {
-  const video = window.bpUploadedDisplayVideo;
-  if (!video) return;
+// Exactly one play/pause handler.
+document.getElementById("videoPlayPause").addEventListener(
+  "click",
+  async () => {
+    const video = window.bpUploadedDisplayVideo;
 
-  if (displayVideoPlaying) {
-    video.pause();
-  } else {
-    video.play().catch(error => {
-      console.error("Video playback error:", error);
-    });
+    if (displayVideoPlaying) {
+      displayVideoPlaying = false;
+
+      if (video) {
+        video.pause();
+      }
+
+    } else {
+      displayVideoPlaying = true;
+      displayLastFrameTime = performance.now();
+
+      if (video) {
+        try {
+          await video.play();
+        } catch (error) {
+          displayVideoPlaying = false;
+          console.error("Video playback error:", error);
+        }
+      }
+    }
+
+    updateDisplayVideoControl();
   }
-});
+);
+
+updateDisplayVideoControl();
 
 
 unifiedDisplayMaterial.map = displayTexture;
@@ -2946,18 +2980,15 @@ function animate() {
   const now = performance.now();
 
   if (displayVideoPlaying) {
+
     displayVideoTime += Math.min(
       (now - displayLastFrameTime) / 1000,
       0.05
     );
 
-    if (window.bpUploadedDisplayVideo) {
-      if (!window.bpUploadedDisplayVideo.paused) {
-        displayTexture.needsUpdate = true;
-      }
-    } else {
-      drawDisplayVideo(displayVideoTime);
-    }
+    // Both uploaded video and built-in test pattern are drawn
+    // through the same function into the same display canvas.
+    drawDisplayVideo(displayVideoTime);
   }
 
   displayLastFrameTime = now;
