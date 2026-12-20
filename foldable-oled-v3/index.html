@@ -528,49 +528,6 @@ const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
   toneMapped: false
 });
 
-// One continuous mesh, one shared CanvasTexture.
-// The physical front remains sharp; only the opposite face is blurred.
-unifiedDisplayMaterial.onBeforeCompile = (shader) => {
-  const mapChunk = "#include <map_fragment>";
-
-  if (!shader.fragmentShader.includes(mapChunk)) {
-    throw new Error(
-      "V3 display blur: Three.js map_fragment chunk not found."
-    );
-  }
-
-  const faceAwareMapChunk = `if (gl_FrontFacing) {
-    #include <map_fragment>
-  } else {
-    #ifdef USE_MAP
-      vec2 bpBlurStep = vec2(6.0 / 1280.0, 6.0 / 720.0);
-      vec4 bpBlurColor = vec4(0.0);
-
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -1.0)) * 1.0;
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 0.0, -1.0)) * 2.0;
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -1.0)) * 1.0;
-
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  0.0)) * 2.0;
-      bpBlurColor += texture2D(map, vMapUv) * 4.0;
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  0.0)) * 2.0;
-
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  1.0)) * 1.0;
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 0.0,  1.0)) * 2.0;
-      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  1.0)) * 1.0;
-
-      diffuseColor *= bpBlurColor / 16.0;
-    #endif
-  }`;
-
-  shader.fragmentShader = shader.fragmentShader.replace(
-    mapChunk,
-    faceAwareMapChunk
-  );
-};
-
-unifiedDisplayMaterial.customProgramCacheKey = () =>
-  "bp-v3-face-aware-gaussian-3x3-v1";
-
 const unifiedDisplayMesh = new THREE.Mesh(
   new THREE.BufferGeometry(),
   unifiedDisplayMaterial
