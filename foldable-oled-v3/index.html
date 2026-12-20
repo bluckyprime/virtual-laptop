@@ -979,6 +979,14 @@ displayCanvas.height=720;
 const displayContext=displayCanvas.getContext("2d",{alpha:false});
 const displayTexture=new THREE.CanvasTexture(displayCanvas);
 
+// BP V3 — GLOBAL DISPLAY ORIENTATION.
+// Rotate the complete texture mapping 90 degrees clockwise.
+// This affects front video, backside Gaussian sampling,
+// and all content mapped through the same display UVs.
+displayTexture.center.set(0.5, 0.5);
+displayTexture.rotation = -Math.PI / 2;
+displayTexture.updateMatrix();
+
 displayTexture.colorSpace=THREE.SRGBColorSpace;
 displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 
@@ -2793,14 +2801,16 @@ function bpUpdateLogoRect(texture) {
     (PLATE_LENGTH + OLED_DEVELOPED_LENGTH) /
     totalLength;
 
-  // Full CD backside surface:
-  // U = entire CD length.
-  // V = entire CD width.
+  // BP V3 — CD backside region after global 90-degree
+  // clockwise UV rotation:
+  // Rotated U = original width direction.
+  // Rotated V = 1 - original length direction.
+  // CD therefore occupies V = 0 to (1 - cdStart).
   bpBacksideLogoRect.set(
-    cdStart,
+    0.0,
     0.0,
     1.0,
-    1.0
+    1.0 - cdStart
   );
 
   if (bpBacksideLogoRectUniform) {
