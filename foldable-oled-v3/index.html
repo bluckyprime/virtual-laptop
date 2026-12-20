@@ -398,6 +398,30 @@ strong {
       Angle: <span id="angleValue">0</span>°
     </div>
 
+    <div class="heading">LOWER BODY PLATE</div>
+
+    <div class="description">
+      Independent horizontal plate below AB.
+      Vertical movement only.
+    </div>
+
+    <label class="control-label" for="bodyPlateGapSlider">
+      BODY THICKNESS / PLATE SEPARATION
+    </label>
+
+    <input
+      id="bodyPlateGapSlider"
+      type="range"
+      min="0"
+      max="100"
+      step="0.5"
+      value="10"
+    >
+
+    <div class="angle-readout">
+      Separation: <span id="bodyPlateGapValue">10.0</span> mm
+    </div>
+
     <label class="control-label" for="backsideBlurSlider">
       BACKSIDE BLUR STRENGTH
     </label>
@@ -1535,6 +1559,64 @@ scene.add(fixedGroup);
 const fixedBodyY = -DISPLAY_BODY_THICKNESS / 2;
 
 // ============================================================
+// BP V3 — LOWER BODY PLATE
+// Independent horizontal plate beneath AB.
+// Vertical translation only; no rotation.
+// ============================================================
+
+const BODY_PLATE_THICKNESS = 0.5;
+const BODY_PLATE_INITIAL_GAP = 10;
+
+const bodyPlateGroup = new THREE.Group();
+scene.add(bodyPlateGroup);
+
+const bodyPlateGeometry = new THREE.BoxGeometry(
+  PLATE_LENGTH,
+  BODY_PLATE_THICKNESS,
+  PLATE_WIDTH
+);
+
+const bodyPlateMaterial = new THREE.MeshStandardMaterial({
+  color: 0x26384f,
+  metalness: 0.82,
+  roughness: 0.27
+});
+
+const bodyPlateMesh = new THREE.Mesh(
+  bodyPlateGeometry,
+  bodyPlateMaterial
+);
+
+bodyPlateMesh.position.set(
+  0,
+  0,
+  0
+);
+
+bodyPlateGroup.add(bodyPlateMesh);
+
+// AB bottom surface = -0.5 mm.
+// Body plate top surface = AB bottom - selected gap.
+function setBodyPlateGap(value) {
+  const gap = THREE.MathUtils.clamp(
+    Number(value),
+    0,
+    100
+  );
+
+  bodyPlateGroup.position.set(
+    0,
+    -PLATE_THICKNESS - gap - BODY_PLATE_THICKNESS / 2,
+    0
+  );
+
+  document.getElementById("bodyPlateGapValue").textContent =
+    gap.toFixed(1);
+}
+
+setBodyPlateGap(BODY_PLATE_INITIAL_GAP);
+
+// ============================================================
 // PLATE CD — UPPER PLATE
 // ============================================================
 
@@ -2529,6 +2611,14 @@ function setPlateAngle(degrees) {
 
 // Initial position.
 setPlateAngle(0);
+
+// Lower body plate vertical movement.
+const bodyPlateGapSlider =
+  document.getElementById("bodyPlateGapSlider");
+
+bodyPlateGapSlider.addEventListener("input", () => {
+  setBodyPlateGap(bodyPlateGapSlider.value);
+});
 
 // ============================================================
 // CORNER LABEL SPRITES
