@@ -464,26 +464,8 @@ rimLight.position.set(-300, 180, -300);
 scene.add(rimLight);
 
 // ============================================================
-// MATERIALS
+// SINGLE DISPLAY BODY — NO SEPARATE RIGID PLATE MATERIALS
 // ============================================================
-
-const abMaterial = new THREE.MeshStandardMaterial({
-  color: 0x17436b,
-  metalness: 0.55,
-  roughness: 0.32
-});
-
-const cdMaterial = new THREE.MeshStandardMaterial({
-  color: 0xa9c1d8,
-  metalness: 0.58,
-  roughness: 0.28
-});
-
-const edgeMaterial = new THREE.MeshStandardMaterial({
-  color: 0x506b86,
-  metalness: 0.7,
-  roughness: 0.24
-});
 
 // ============================================================
 // FIXED OLED SPECIFICATIONS — FROM V2 DEFAULT SETTINGS
@@ -539,25 +521,7 @@ unifiedDisplayMesh.frustumCulled = false;
 unifiedDisplayMesh.renderOrder = 8;
 scene.add(unifiedDisplayMesh);
 
-// ============================================================
-// REVERSE-SIDE DISPLAY SURFACES
-// AB underside + CD upper side.
-// Same original unified display material and texture.
-// ============================================================
 
-const backsideDisplayMesh = new THREE.Mesh(
-  new THREE.BufferGeometry(),
-  unifiedDisplayMaterial
-);
-
-backsideDisplayMesh.name =
-  "BP_V3_REVERSE_SIDE_DISPLAY_SURFACES";
-
-backsideDisplayMesh.frustumCulled = false;
-backsideDisplayMesh.renderOrder = 8;
-backsideDisplayMesh.visible = false;
-
-scene.add(backsideDisplayMesh);
 
 
 
@@ -751,79 +715,6 @@ updateDisplayVideoControl();
 unifiedDisplayMaterial.map = displayTexture;
 unifiedDisplayMaterial.needsUpdate = true;
 
-// V2-STYLE RIGID PLATE BUILDER
-// ============================================================
-
-function makePlate(material) {
-
-  const group = new THREE.Group();
-
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(
-      PLATE_LENGTH,
-      PLATE_THICKNESS,
-      PLATE_WIDTH
-    ),
-    material
-  );
-
-  group.add(body);
-
-  const accent = edgeMaterial;
-
-  function addEdge(x, y, z, sx, sy, sz) {
-
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(sx, sy, sz),
-      accent
-    );
-
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-  }
-
-  // Same edge construction concept as V2.
-  // Keep edge details inside the nominal plate envelope.
-
-  addEdge(
-    0,
-    PLATE_THICKNESS / 2,
-    PLATE_WIDTH / 2 - 0.4,
-    PLATE_LENGTH,
-    0.08,
-    0.8
-  );
-
-  addEdge(
-    0,
-    PLATE_THICKNESS / 2,
-    -PLATE_WIDTH / 2 + 0.4,
-    PLATE_LENGTH,
-    0.08,
-    0.8
-  );
-
-  addEdge(
-    -PLATE_LENGTH / 2 + 0.4,
-    PLATE_THICKNESS / 2,
-    0,
-    0.8,
-    0.08,
-    PLATE_WIDTH
-  );
-
-  addEdge(
-    PLATE_LENGTH / 2 - 0.4,
-    PLATE_THICKNESS / 2,
-    0,
-    0.8,
-    0.08,
-    PLATE_WIDTH
-  );
-
-  return group;
-}
-
 // ============================================================
 // PLATE AB — FIXED
 // ============================================================
@@ -834,10 +725,8 @@ function makePlate(material) {
 const fixedGroup = new THREE.Group();
 scene.add(fixedGroup);
 
-const fixedPlate = makePlate(abMaterial);
-
-fixedPlate.position.y = -PLATE_THICKNESS / 2;
-fixedGroup.add(fixedPlate);
+// AB remains the fixed geometric reference; no rigid plate mesh.
+const fixedBodyY = -PLATE_THICKNESS / 2;
 
 // ============================================================
 // PLATE CD — UPPER PLATE
@@ -862,10 +751,8 @@ const movingPlateAssembly = new THREE.Group();
 movingPlateAssembly.position.x = -PIVOT_X;
 movingGroup.add(movingPlateAssembly);
 
-const movingPlate = makePlate(cdMaterial);
-
-movingPlate.position.y = PLATE_THICKNESS / 2;
-movingPlateAssembly.add(movingPlate);
+// CD remains the rotating geometric reference; no rigid plate mesh.
+const movingBodyY = PLATE_THICKNESS / 2;
 
 // ============================================================
 // V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
@@ -887,7 +774,7 @@ const OLED_GUIDE_MAX_X =
 
 // CD top surface + 0.3 mm vertical offset.
 const OLED_GUIDE_Y =
-  movingPlate.position.y +
+  movingBodyY +
   PLATE_THICKNESS / 2 +
   OLED_GUIDE_VERTICAL_OFFSET;
 
@@ -942,7 +829,7 @@ function updateUnifiedDisplaySurface(samples) {
 
   // AB top face: left edge to right edge.
   const abY =
-    fixedPlate.position.y +
+    fixedBodyY +
     PLATE_THICKNESS / 2 +
     0.12;
 
@@ -988,7 +875,7 @@ function updateUnifiedDisplaySurface(samples) {
   // CD underside: start at the same right-side attachment
   // as P3, then continue across the moving plate.
   const cdY =
-    movingPlate.position.y -
+    movingBodyY -
     PLATE_THICKNESS / 2 -
     0.12;
 
@@ -1079,153 +966,9 @@ function updateUnifiedDisplaySurface(samples) {
 
   if (previous) previous.dispose();
 
-  // ==========================================================
-  // REVERSE-SIDE DISPLAY GEOMETRY
-  // AB bottom face + CD top face.
-  // ==========================================================
+  // The one unified display interface is rendered from both sides.
+  // No duplicate backside surface or separate display mesh exists.
 
-  const backsidePositions = [];
-  const backsideUVs = [];
-  const backsideIndices = [];
-
-  function appendBacksidePanel(panelRows) {
-
-    const baseVertex = backsidePositions.length / 3;
-    const panelRowSize = widthSegments + 1;
-
-    for (let i = 0; i < panelRows.length; i++) {
-
-      const row = panelRows[i];
-      const u = row.distance / totalLength;
-
-      for (let j = 0; j <= widthSegments; j++) {
-
-        const v = j / widthSegments;
-
-        const z =
-          -PLATE_WIDTH / 2 +
-          PLATE_WIDTH * v;
-
-        backsidePositions.push(
-          row.x,
-          row.y,
-          row.z + z
-        );
-
-        backsideUVs.push(u, 1 - v);
-      }
-    }
-
-    for (let i = 0; i < panelRows.length - 1; i++) {
-
-      for (let j = 0; j < widthSegments; j++) {
-
-        const a = baseVertex + i * panelRowSize + j;
-        const b = baseVertex + (i + 1) * panelRowSize + j;
-        const c = baseVertex + i * panelRowSize + j + 1;
-        const d = baseVertex + (i + 1) * panelRowSize + j + 1;
-
-        backsideIndices.push(a, b, c, b, d, c);
-      }
-    }
-  }
-
-  // AB UNDERSIDE
-
-  const abBackY =
-    fixedPlate.position.y -
-    PLATE_THICKNESS / 2 -
-    0.12;
-
-  const abBackRows = [];
-
-  for (let i = 0; i <= abSegments; i++) {
-
-    const f = i / abSegments;
-
-    abBackRows.push({
-      x: -PLATE_LENGTH / 2 + PLATE_LENGTH * f,
-      y: abBackY,
-      z: 0,
-      distance: PLATE_LENGTH * f
-    });
-  }
-
-  appendBacksidePanel(abBackRows);
-
-  // CD UPPER SIDE
-
-  const cdBackY =
-    movingPlate.position.y +
-    PLATE_THICKNESS / 2 +
-    0.12;
-
-  const cdBackRows = [];
-
-  for (let i = 0; i <= cdSegments; i++) {
-
-    const f = i / cdSegments;
-
-    const localPoint = new THREE.Vector3(
-      movingPlateAssembly.position.x +
-        PLATE_LENGTH / 2 -
-        PLATE_LENGTH * f,
-      cdBackY,
-      0
-    );
-
-    const worldPoint = localPoint
-      .applyEuler(movingGroup.rotation)
-      .add(movingGroup.position);
-
-    cdBackRows.push({
-      x: worldPoint.x,
-      y: worldPoint.y,
-      z: worldPoint.z,
-      distance:
-        PLATE_LENGTH +
-        OLED_DEVELOPED_LENGTH +
-        PLATE_LENGTH * f
-    });
-  }
-
-  appendBacksidePanel(cdBackRows);
-
-  // Create reverse-side geometry.
-
-  const backsideGeometry = new THREE.BufferGeometry();
-
-  backsideGeometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      backsidePositions,
-      3
-    )
-  );
-
-  backsideGeometry.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(
-      backsideUVs,
-      2
-    )
-  );
-
-  backsideGeometry.setIndex(backsideIndices);
-
-  backsideGeometry.computeVertexNormals();
-  backsideGeometry.computeBoundingBox();
-  backsideGeometry.computeBoundingSphere();
-
-  const oldBacksideGeometry =
-    backsideDisplayMesh.geometry;
-
-  backsideDisplayMesh.geometry = backsideGeometry;
-  backsideDisplayMesh.visible = true;
-
-  if (oldBacksideGeometry) {
-    oldBacksideGeometry.dispose();
-  }
 }
 
 // PHYSICAL FLEXIBLE OLED — CONTINUOUS WATER-DROP WORKFLOW
@@ -1747,14 +1490,14 @@ function updateOLED() {
   // Both skins of the OLED then match the 0.5 mm plate edges.
   const P0 = new THREE.Vector3(
     PLATE_LENGTH / 2,
-    fixedPlate.position.y,
+    fixedBodyY,
     0
   );
 
   // Attach at the centre of the CD end face in movingGroup space.
   const P3 = new THREE.Vector3(
     -PIVOT_OFFSET,
-    movingPlate.position.y,
+    movingBodyY,
     0
   )
     .applyEuler(movingGroup.rotation)
@@ -2230,8 +1973,8 @@ animate();
 // ============================================================
 
 console.log("BLUCKY V3 STAGE 01");
-console.log("AB plate:", fixedPlate);
-console.log("CD plate:", movingPlate);
+console.log("AB fixed display anchor Y:", fixedBodyY);
+console.log("CD rotating display anchor Y:", movingBodyY);
 console.log("Length:", PLATE_LENGTH, "mm");
 console.log("Width:", PLATE_WIDTH, "mm");
 console.log("Thickness:", PLATE_THICKNESS, "mm");
