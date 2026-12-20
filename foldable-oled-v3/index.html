@@ -2801,16 +2801,13 @@ function bpUpdateLogoRect(texture) {
     (PLATE_LENGTH + OLED_DEVELOPED_LENGTH) /
     totalLength;
 
-  // BP V3 — CD backside region after global 90-degree
-  // clockwise UV rotation:
-  // Rotated U = original width direction.
-  // Rotated V = 1 - original length direction.
-  // CD therefore occupies V = 0 to (1 - cdStart).
+  // BP V3 — CD backside only.
+  // Exclude AB plate and OLED fold from the logo region.
   bpBacksideLogoRect.set(
     0.0,
-    0.0,
+    cdStart,
     1.0,
-    1.0 - cdStart
+    1.0
   );
 
   if (bpBacksideLogoRectUniform) {
