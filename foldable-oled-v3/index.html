@@ -100,6 +100,37 @@ input[type="range"] {
   margin-bottom: 12px;
 }
 
+/* BP V3 BACKSIDE LOGO CONTROL */
+#bpBacksideLogoPanel {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #3975ad;
+  border-radius: 8px;
+  background: #091525;
+}
+
+#bpBacksideLogoPanel .bpLogoDescription {
+  color: #9fb4cc;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 7px 0 10px;
+}
+
+#bpBacksideLogoPanel input[type="file"] {
+  display: block;
+  width: 100%;
+  color: white;
+  font-size: 11px;
+  margin: 10px 0;
+}
+
+#bpBacksideLogoStatus {
+  color: #9fb4cc;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 5px;
+}
+
 .status {
   font-size: 12px;
   line-height: 1.8;
@@ -397,6 +428,30 @@ strong {
     </div>
 
 
+    <div id="bpBacksideLogoPanel">
+      <strong>CD BACKSIDE LOGO</strong>
+
+      <div class="bpLogoDescription">
+        Transparent PNG overlay.
+        Visible only on the CD backside.
+        The original video remains unchanged.
+      </div>
+
+      <input
+        id="bpBacksideLogoFile"
+        type="file"
+        accept="image/png"
+      >
+
+      <button id="bpBacksideLogoReset" type="button">
+        RESET DEFAULT LOGO
+      </button>
+
+      <div id="bpBacksideLogoStatus">
+        Loading default logo...
+      </div>
+    </div>
+
     <div class="status">
       <strong>AB PLATE</strong><br>
       Length: 215.625 mm<br>
@@ -564,6 +619,25 @@ let backsideBlackFadeUniform = null;
 let backsideGaussianTexture = null;
 let backsideBlurTextureUniform = null;
 
+// BP V3 — backside logo texture and controls.
+const bpLogoPlaceholder = new THREE.DataTexture(
+  new Uint8Array([0, 0, 0, 0]),
+  1,
+  1,
+  THREE.RGBAFormat
+);
+
+bpLogoPlaceholder.needsUpdate = true;
+bpLogoPlaceholder.colorSpace = THREE.SRGBColorSpace;
+
+let bpBacksideLogoTexture = bpLogoPlaceholder;
+let bpBacksideLogoRect = new THREE.Vector4(0, 0, 0, 0);
+let bpBacksideLogoEnabled = 0.0;
+
+let bpBacksideLogoTextureUniform = null;
+let bpBacksideLogoRectUniform = null;
+let bpBacksideLogoEnabledUniform = null;
+
 unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 
   shader.uniforms.bpBacksideGaussianTexture = {
@@ -580,6 +654,27 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
   backsideBlurTextureUniform =
     shader.uniforms.bpBacksideGaussianTexture;
 
+  shader.uniforms.bpBacksideLogoTexture = {
+    value: bpBacksideLogoTexture
+  };
+
+  shader.uniforms.bpBacksideLogoRect = {
+    value: bpBacksideLogoRect
+  };
+
+  shader.uniforms.bpBacksideLogoEnabled = {
+    value: bpBacksideLogoEnabled
+  };
+
+  bpBacksideLogoTextureUniform =
+    shader.uniforms.bpBacksideLogoTexture;
+
+  bpBacksideLogoRectUniform =
+    shader.uniforms.bpBacksideLogoRect;
+
+  bpBacksideLogoEnabledUniform =
+    shader.uniforms.bpBacksideLogoEnabled;
+
   const commonChunk = "#include <common>";
 
   if (
@@ -594,7 +689,10 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
     commonChunk,
     commonChunk +
       "\nuniform sampler2D bpBacksideGaussianTexture;" +
-      "\nuniform float bpBacksideBlackFade;"
+      "\nuniform float bpBacksideBlackFade;" +
+      "\nuniform sampler2D bpBacksideLogoTexture;" +
+      "\nuniform vec4 bpBacksideLogoRect;" +
+      "\nuniform float bpBacksideLogoEnabled;"
   );
 
   const mapChunk = "#include <map_fragment>";
@@ -625,6 +723,39 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
     sampledDiffuseColor.rgb *=
       (1.0 - bpBacksideBlackFade);
 
+    // BP V3 — logo overlay on CD backside only.
+    if (bpBacksideLogoEnabled > 0.5) {
+
+      vec2 bpLogoSize =
+        bpBacksideLogoRect.zw -
+        bpBacksideLogoRect.xy;
+
+      if (
+        vMapUv.x >= bpBacksideLogoRect.x &&
+        vMapUv.x <= bpBacksideLogoRect.z &&
+        vMapUv.y >= bpBacksideLogoRect.y &&
+        vMapUv.y <= bpBacksideLogoRect.w
+      ) {
+
+        vec2 bpLogoUv =
+          (vMapUv - bpBacksideLogoRect.xy) /
+          bpLogoSize;
+
+        bpLogoUv.y = 1.0 - bpLogoUv.y;
+
+        vec4 bpLogoSample = texture2D(
+          bpBacksideLogoTexture,
+          bpLogoUv
+        );
+
+        sampledDiffuseColor.rgb = mix(
+          sampledDiffuseColor.rgb,
+          bpLogoSample.rgb,
+          bpLogoSample.a
+        );
+      }
+    }
+
   } else {
 
     // Front: original sharp display texture.
@@ -645,7 +776,7 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 };
 
 unifiedDisplayMaterial.customProgramCacheKey = () =>
-  "BP_V3_SEPARABLE_GAUSSIAN_2PASS_V1";
+  "BP_V3_SEPARABLE_GAUSSIAN_2PASS_LOGO_V1";
 
 
 
@@ -2506,6 +2637,215 @@ backsideBlackFadeSlider.addEventListener("input", () => {
       backsideBlackFade;
   }
 });
+
+
+// ============================================================
+// BP V3 — CD BACKSIDE LOGO LOADER
+// One transparent overlay texture.
+// No second display mesh or video texture.
+// ============================================================
+
+const bpLogoFileInput =
+  document.getElementById("bpBacksideLogoFile");
+
+const bpLogoResetButton =
+  document.getElementById("bpBacksideLogoReset");
+
+const bpLogoStatus =
+  document.getElementById("bpBacksideLogoStatus");
+
+const bpLogoLoader = new THREE.TextureLoader();
+
+let bpLogoObjectUrl = null;
+
+function bpSetLogoStatus(message) {
+  bpLogoStatus.textContent = message;
+}
+
+function bpUpdateLogoRect(texture) {
+
+  const totalLength =
+    PLATE_LENGTH * 2 + OLED_DEVELOPED_LENGTH;
+
+  const cdStart =
+    (PLATE_LENGTH + OLED_DEVELOPED_LENGTH) /
+    totalLength;
+
+  const cdEnd = 1.0;
+  const cdCenter = (cdStart + cdEnd) * 0.5;
+
+  const imageWidth =
+    texture.image.width || 1;
+
+  const imageHeight =
+    texture.image.height || 1;
+
+  const aspect = imageWidth / imageHeight;
+
+  // Logo fits inside an approximately 80 mm square area.
+  let physicalWidth = 80;
+  let physicalHeight = 80;
+
+  if (aspect >= 1) {
+    physicalHeight = 80 / aspect;
+  } else {
+    physicalWidth = 80 * aspect;
+  }
+
+  const uWidth = physicalWidth / totalLength;
+  const vHeight = physicalHeight / PLATE_WIDTH;
+
+  const uMin = Math.max(
+    cdStart,
+    cdCenter - uWidth * 0.5
+  );
+
+  const uMax = Math.min(
+    cdEnd,
+    cdCenter + uWidth * 0.5
+  );
+
+  const vMin = 0.5 - vHeight * 0.5;
+  const vMax = 0.5 + vHeight * 0.5;
+
+  bpBacksideLogoRect.set(
+    uMin,
+    vMin,
+    uMax,
+    vMax
+  );
+
+  if (bpBacksideLogoRectUniform) {
+    bpBacksideLogoRectUniform.value.copy(
+      bpBacksideLogoRect
+    );
+  }
+}
+
+function bpApplyLogoTexture(texture, label) {
+
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+
+  const previousTexture = bpBacksideLogoTexture;
+
+  bpBacksideLogoTexture = texture;
+
+  bpUpdateLogoRect(texture);
+
+  if (bpBacksideLogoTextureUniform) {
+    bpBacksideLogoTextureUniform.value = texture;
+  }
+
+  bpBacksideLogoEnabled = 1.0;
+
+  if (bpBacksideLogoEnabledUniform) {
+    bpBacksideLogoEnabledUniform.value = 1.0;
+  }
+
+  if (
+    previousTexture &&
+    previousTexture !== bpLogoPlaceholder &&
+    previousTexture !== texture
+  ) {
+    previousTexture.dispose();
+  }
+
+  bpSetLogoStatus(label + " loaded. CD backside only.");
+}
+
+function bpLoadDefaultLogo() {
+
+  bpLogoLoader.load(
+    "../assets/cd-backside-overlay.png",
+
+    (texture) => {
+      bpApplyLogoTexture(
+        texture,
+        "Default logo"
+      );
+    },
+
+    undefined,
+
+    (error) => {
+      bpBacksideLogoEnabled = 0.0;
+
+      if (bpBacksideLogoEnabledUniform) {
+        bpBacksideLogoEnabledUniform.value = 0.0;
+      }
+
+      bpSetLogoStatus(
+        "Default logo unavailable. Upload a transparent PNG."
+      );
+
+      console.error(
+        "BP V3 default logo loading failed:",
+        error
+      );
+    }
+  );
+}
+
+bpLogoFileInput.addEventListener("change", (event) => {
+
+  const file = event.target.files &&
+               event.target.files[0];
+
+  if (!file) return;
+
+  if (file.type !== "image/png") {
+    bpSetLogoStatus("Please select a PNG image.");
+    return;
+  }
+
+  if (bpLogoObjectUrl) {
+    URL.revokeObjectURL(bpLogoObjectUrl);
+    bpLogoObjectUrl = null;
+  }
+
+  bpLogoObjectUrl = URL.createObjectURL(file);
+
+  bpLogoLoader.load(
+    bpLogoObjectUrl,
+
+    (texture) => {
+      bpApplyLogoTexture(
+        texture,
+        "Uploaded PNG"
+      );
+    },
+
+    undefined,
+
+    (error) => {
+      bpSetLogoStatus("Could not load selected PNG.");
+      console.error(error);
+    }
+  );
+});
+
+bpLogoResetButton.addEventListener("click", () => {
+
+  if (bpLogoObjectUrl) {
+    URL.revokeObjectURL(bpLogoObjectUrl);
+    bpLogoObjectUrl = null;
+  }
+
+  bpLogoFileInput.value = "";
+
+  bpSetLogoStatus("Restoring default logo...");
+
+  bpLoadDefaultLogo();
+});
+
+bpLoadDefaultLogo();
+
 
 // ============================================================
 // INITIAL CAMERA VIEW
