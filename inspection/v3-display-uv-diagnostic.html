@@ -1,0 +1,2964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLUCKY — Foldable OLED V3 | Stage 02</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #080e18;
+  color: #e7f0fa;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#viewport {
+  height: 60%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #080e18;
+}
+
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#controls {
+  height: 40%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  background: #0d1929;
+  border-top: 1px solid #29415e;
+}
+
+.heading {
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.description {
+  color: #9fb4cc;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+
+button {
+  background: #12365b;
+  color: white;
+  border: 1px solid #3975ad;
+  border-radius: 7px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+button:active {
+  background: #1b4b78;
+}
+
+.control-label {
+  display: block;
+  font-size: 12px;
+  color: #b6c9dc;
+  margin: 12px 0 8px;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: #55aaff;
+  margin-bottom: 12px;
+}
+
+.angle-readout {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.status {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #b6c9dc;
+  border: 1px solid #29415e;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+strong {
+  color: #ffffff;
+}
+
+/* BP V3 SCREENSHOT WORKFLOW */
+#bpV3SSPanel {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #3975ad;
+  border-radius: 9px;
+  background: #091525;
+}
+
+#bpV3SSPanel .bpV3SSTitle {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+#bpV3SSPanel .bpV3SSDescription {
+  color: #9fb4cc;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+#bpV3SSPanel input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 7px;
+  border: 1px solid #3975ad;
+  background: #07101c;
+  color: white;
+  font-size: 13px;
+}
+
+#bpV3SSPanel button {
+  margin-bottom: 9px;
+}
+
+#bpV3SSStatus {
+  padding: 9px;
+  border-radius: 6px;
+  border: 1px solid #29415e;
+  color: #b6c9dc;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+#bpV3SSModal {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0,0,0,.96);
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+#bpV3SSModal .bpV3SSModalTitle {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+#bpV3SSModal .bpV3SSModalHint {
+  color: #b6c9dc;
+  font-size: 12px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+#bpV3SSCropWrap {
+  position: relative;
+  display: inline-block;
+  max-width: 94vw;
+  max-height: 68vh;
+  overflow: hidden;
+  border: 1px solid #3975ad;
+  touch-action: none;
+}
+
+#bpV3SSCropCanvas {
+  display: block;
+  max-width: 94vw;
+  max-height: 68vh;
+  width: auto;
+  height: auto;
+  touch-action: none;
+}
+
+#bpV3SSCropFrame {
+  position: absolute;
+  display: none;
+  border: 2px solid #55aaff;
+  background: rgba(85,170,255,.10);
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,.42);
+}
+
+#bpV3SSModal .bpV3SSActions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+  margin-top: 12px;
+}
+
+#bpV3SSModal .bpV3SSActions button {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  padding: 12px 8px;
+}
+
+#bpV3SSModal .bpV3SSCancel {
+  background: #26384d;
+  border-color: #536b85;
+}
+
+
+.bpRearUpload {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #3975ad;
+  border-radius: 9px;
+  background: #071321;
+}
+.bpRearUpload input {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  color: #dcecff;
+  font-size: 12px;
+}
+#bpRearImageStatus {
+  color: #9fb4cc;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#displayVideoControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+#videoPlayPause {
+  width: auto;
+  min-width: 110px;
+  margin: 0;
+}
+#videoState {
+  font-size: 11px;
+  color: #8fbfff;
+}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script id="bp-v3-html2canvas" src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+</head>
+
+<body>
+<div id="app">
+
+  <div id="viewport">
+  </div>
+
+  <div id="controls">
+
+    <!-- BP V3 SCREENSHOT WORKFLOW PANEL -->
+    <section id="bpV3SSPanel">
+      <div class="bpV3SSTitle">V3 INSPECTION / SCREENSHOT</div>
+
+      <div class="bpV3SSDescription">
+        Validate a GitHub token, capture the OLED viewport,
+        crop the image and upload the PNG with its technical report.
+      </div>
+
+      <input
+        id="bpV3SSToken"
+        type="password"
+        autocomplete="off"
+        placeholder="Paste GitHub token"
+      >
+
+      <button id="bpV3SSTokenSave" type="button">
+        VALIDATE TOKEN
+      </button>
+
+      <button id="bpV3SSForget" type="button">
+        FORGET TOKEN
+      </button>
+
+      <button id="bpV3SSCapture" type="button">
+        CAPTURE OLED VIEWPORT
+      </button>
+
+      <div id="bpV3SSStatus">
+        Token not validated.
+      </div>
+
+      <div class="bpRearUpload">
+        <div class="bpV3SSTitle">CD REAR SURFACE IMAGE</div>
+        <div class="bpV3SSDescription">
+          Upload a transparent PNG overlay for the outside
+          rear surface of the CD plate.
+        </div>
+        <input
+          id="bpRearImageInput"
+          type="file"
+          accept="image/png,.png"
+        >
+        <button id="bpRearImageUpload" type="button">
+          UPLOAD PNG TO GITHUB
+        </button>
+        <div id="bpRearImageStatus">
+          No new image selected.
+        </div>
+      </div>
+
+      <div class="bpRearUpload">
+        <div class="bpV3SSTitle">V2 DISPLAY TEST ANIMATION</div>
+        <div id="displayVideoControls">
+          <button id="videoPlayPause" type="button" class="active">
+            Pause video
+          </button>
+          <span id="videoState">DISPLAY TEST VIDEO · PLAYING</span>
+        </div>
+      </div>
+    </section>
+    
+    <div class="heading">MECHANICAL ASSEMBLY</div>
+
+    <div class="description">
+      AB fixed plate + CD upper plate.<br>
+      Both plates are in full surface contact.
+    </div>
+
+    <button id="labelsButton">HIDE CORNER LABELS</button>
+
+    <button id="guideLineButton">HIDE OLED GUIDE LINE</button>
+
+    <label class="control-label" for="rotationSlider">
+      CD PLATE ROTATION
+    </label>
+
+    <input
+      id="rotationSlider"
+      type="range"
+      min="0"
+      max="135"
+      step="1"
+      value="0"
+    >
+
+    <div class="angle-readout">
+      Angle: <span id="angleValue">0</span>°
+    </div>
+
+
+    <div class="status">
+      <strong>AB PLATE</strong><br>
+      Length: 215.625 mm<br>
+      Width: 400 mm<br>
+      Thickness: 0.5 mm<br>
+      Position: Fixed / Horizontal
+
+      <br><br>
+
+      <strong>CD PLATE</strong><br>
+      Length: 215.625 mm<br>
+      Width: 400 mm<br>
+      Thickness: 0.5 mm<br>
+      Position: Above AB / Full contact
+
+      <br><br>
+
+      <strong>ASSEMBLY STATUS</strong><br>
+      AB plate: Created<br>
+      CD plate: Created<br>
+      Corner labels: A, B, A′, B′, C, D, C′, D′<br>
+      Rotation axis: Invisible / Virtual<br>
+      OLED: Physical flexible sheet<br>
+      Developed length: 38.5 mm<br>
+      Width: 400 mm · Thickness: 0.5 mm<br>
+      Flexibility: 7% · V2 handle ratio: 0.278<br>
+      Solver: Fixed-length two-section Water-drop geometry<br>
+      Measured length: <span id="oledLengthValue">38.50 / 38.50 mm</span><br>
+      Solver status: <span id="oledSolverValue">Initializing</span>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// ============================================================
+// FIXED V3 DIMENSIONS — MILLIMETRES
+// ============================================================
+
+const PLATE_LENGTH = 215.625;
+const PLATE_WIDTH = 400;
+const PLATE_THICKNESS = 0.5;
+
+// ============================================================
+// SCENE
+// ============================================================
+
+const viewport = document.getElementById("viewport");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080e18);
+
+const camera = new THREE.PerspectiveCamera(
+  38,
+  viewport.clientWidth / viewport.clientHeight,
+  0.1,
+  3000
+);
+
+camera.position.set(300, 260, 390);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: true
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+viewport.appendChild(renderer.domElement);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.06;
+orbit.target.set(0, 0, 0);
+orbit.update();
+
+// ============================================================
+// LIGHTING
+// ============================================================
+
+scene.add(
+  new THREE.HemisphereLight(0xd8e8ff, 0x17243a, 2.0)
+);
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+keyLight.position.set(250, 400, 300);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x4c91ff, 1.5);
+rimLight.position.set(-300, 180, -300);
+scene.add(rimLight);
+
+// ============================================================
+// MATERIALS
+// ============================================================
+
+const abMaterial = new THREE.MeshStandardMaterial({
+  color: 0x17436b,
+  metalness: 0.55,
+  roughness: 0.32
+});
+
+const cdMaterial = new THREE.MeshStandardMaterial({
+  color: 0xa9c1d8,
+  metalness: 0.58,
+  roughness: 0.28
+});
+
+const edgeMaterial = new THREE.MeshStandardMaterial({
+  color: 0x506b86,
+  metalness: 0.7,
+  roughness: 0.24
+});
+
+// ============================================================
+// FIXED OLED SPECIFICATIONS — FROM V2 DEFAULT SETTINGS
+// ============================================================
+
+const OLED_WIDTH = 400;
+const OLED_THICKNESS = 0.5;
+const OLED_DEVELOPED_LENGTH = 38.5;
+const OLED_FLEXIBILITY_PERCENT = 7;
+
+// Exact V2 formula:
+// handleRatio = 0.25 + (flexibility / 100) * 0.40
+const OLED_HANDLE_RATIO =
+  0.25 + (OLED_FLEXIBILITY_PERCENT / 100) * 0.40;
+
+// Expected V2 result at 7% = 0.278
+if (Math.abs(OLED_HANDLE_RATIO - 0.278) > 1e-10) {
+  throw new Error("V2 flexibility formula validation failed.");
+}
+
+const oledMaterial = new THREE.MeshStandardMaterial({
+  color: 0xe8f2f5,
+  metalness: 0.08,
+  roughness: 0.32,
+  side: THREE.DoubleSide
+});
+
+const oledMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  oledMaterial
+);
+
+oledMesh.frustumCulled = false;
+scene.add(oledMesh);
+
+// The physical OLED solver mesh remains available for
+// calculations, but the visible display is one continuous mesh.
+oledMesh.visible = false;
+
+const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  side: THREE.DoubleSide,
+  toneMapped: false
+});
+
+const unifiedDisplayMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  unifiedDisplayMaterial
+);
+
+unifiedDisplayMesh.name = "BP_V3_UNIFIED_DISPLAY_SURFACE";
+unifiedDisplayMesh.frustumCulled = false;
+unifiedDisplayMesh.renderOrder = 8;
+scene.add(unifiedDisplayMesh);
+
+
+// ============================================================
+// ============================================================
+// ORIGINAL V2 DISPLAY TEST ANIMATION
+// Exact 1280x720 CanvasTexture and drawing logic from V2.
+// One texture across AB + OLED + CD unified surface.
+// ============================================================
+
+const displayCanvas=document.createElement("canvas");
+displayCanvas.width=1280;
+displayCanvas.height=720;
+
+const displayContext=displayCanvas.getContext("2d",{alpha:false});
+const displayTexture=new THREE.CanvasTexture(displayCanvas);
+
+displayTexture.colorSpace=THREE.SRGBColorSpace;
+displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
+
+// ============================================================
+// Backside blur uses the original displayTexture directly.
+
+let displayVideoPlaying=false;
+let displayVideoTime=0;
+let displayLastFrameTime=performance.now();
+
+
+function drawDisplayVideo(t){
+ const c=displayContext;
+ const w=displayCanvas.width;
+ const h=displayCanvas.height;
+
+ // Bright warm-white background
+ const bg=c.createLinearGradient(0,0,w,h);
+ bg.addColorStop(0,"#ffffff");
+ bg.addColorStop(.48,"#fffbea");
+ bg.addColorStop(1,"#effff1");
+
+ c.fillStyle=bg;
+ c.fillRect(0,0,w,h);
+
+ // Large soft colorful light fields
+ function glow(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);
+  g.addColorStop(1,"rgba(255,255,255,0)");
+  c.fillStyle=g;
+  c.fillRect(x-r,y-r,r*2,r*2);
+ }
+
+ glow(230,230,330,"rgba(255,40,55,.42)");
+ glow(1000,180,340,"rgba(255,210,0,.48)");
+ glow(720,570,380,"rgba(20,210,90,.38)");
+
+ // Colorful flowing ribbons
+ const ribbons=[
+  {color:"#ff2638",y:210,phase:0,amp:85},
+  {color:"#ffd400",y:350,phase:2,amp:75},
+  {color:"#14c957",y:490,phase:4,amp:95}
+ ];
+
+ ribbons.forEach((r,i)=>{
+  c.beginPath();
+  for(let x=0;x<=w;x+=8){
+   const y=r.y+
+    Math.sin(x*.006+t*.8+r.phase)*r.amp+
+    Math.sin(x*.013-t*.5)*25;
+   if(x===0)c.moveTo(x,y);
+   else c.lineTo(x,y);
+  }
+  c.lineWidth=65;
+  c.lineCap="round";
+  c.strokeStyle=r.color;
+  c.globalAlpha=.78;
+  c.stroke();
+  c.globalAlpha=1;
+ });
+
+ // Bright translucent glass-like circles
+ const shapes=[
+  {x:250,y:350,r:105,color:"#ff2638"},
+  {x:520,y:235,r:90,color:"#ffd400"},
+  {x:790,y:390,r:120,color:"#16c95a"},
+  {x:1050,y:250,r:100,color:"#ff7a24"}
+ ];
+
+ shapes.forEach((s,i)=>{
+  const x=s.x+Math.sin(t*.65+i)*22;
+  const y=s.y+Math.cos(t*.55+i)*16;
+
+  const g=c.createRadialGradient(
+   x-s.r*.35,y-s.r*.4,5,x,y,s.r
+  );
+  g.addColorStop(0,"#ffffff");
+  g.addColorStop(.2,s.color);
+  g.addColorStop(1,s.color);
+
+  c.save();
+  c.shadowColor=s.color;
+  c.shadowBlur=24;
+  c.beginPath();
+  c.arc(x,y,s.r,0,Math.PI*2);
+  c.fillStyle=g;
+  c.fill();
+  c.restore();
+
+  // White highlight
+  c.beginPath();
+  c.arc(x-s.r*.28,y-s.r*.32,s.r*.13,0,Math.PI*2);
+  c.fillStyle="rgba(255,255,255,.72)";
+  c.fill();
+ });
+
+ // Small bright moving particles
+ for(let i=0;i<65;i++){
+  const x=(i*197+t*48)%(w+40)-20;
+  const y=(i*113)%h;
+  const colors=["#ff2638","#ffd400","#12bd50","#ff7a24"];
+
+  c.beginPath();
+  c.arc(x,y,3+(i%4),0,Math.PI*2);
+  c.fillStyle=colors[i%colors.length];
+  c.globalAlpha=.75;
+  c.fill();
+  c.globalAlpha=1;
+ }
+
+ // Fine white highlights
+ const shine=(t*260)%(w+300)-150;
+ const sg=c.createLinearGradient(shine-100,0,shine+100,0);
+ sg.addColorStop(0,"rgba(255,255,255,0)");
+ sg.addColorStop(.5,"rgba(255,255,255,.75)");
+ sg.addColorStop(1,"rgba(255,255,255,0)");
+ c.fillStyle=sg;
+ c.fillRect(shine-100,0,200,h);
+
+ // Branding
+ c.textAlign="left";
+ c.fillStyle="#183b25";
+ c.font="bold 42px Arial";
+ c.letterSpacing="7px";
+ c.fillText("BLUCKY PRIME",64,82);
+
+ c.fillStyle="#536b57";
+ c.font="20px Arial";
+ c.letterSpacing="4px";
+ c.fillText("VIVID FLEX DISPLAY TEST",68,116);
+
+ c.textAlign="right";
+ c.fillStyle="rgba(25,65,35,.7)";
+ c.font="16px Arial";
+ c.letterSpacing="3px";
+ c.fillText("RED  /  YELLOW  /  GREEN",w-65,h-48);
+
+ displayTexture.needsUpdate=true;
+
+ // Keep the backside synchronized with the same image.
+ // Backside shader samples displayTexture directly.
+}
+
+
+
+// TEMPORARY UV DIAGNOSTIC — ORIGINAL V3 COPY ONLY
+(function drawUVDiagnosticChart(){
+  const c = displayContext;
+  const w = displayCanvas.width;
+  const h = displayCanvas.height;
+
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, w, h);
+
+  const colors = [
+    "#ff3030", "#30d060", "#3070ff", "#ffd030"
+  ];
+
+  const cellW = 160;
+  const cellH = 120;
+
+  for(let y=0; y<h; y+=cellH){
+    for(let x=0; x<w; x+=cellW){
+      const col = Math.floor(x/cellW);
+      const row = Math.floor(y/cellH);
+      c.fillStyle = colors[(col+row)%4];
+      c.fillRect(x,y,cellW,cellH);
+
+      c.strokeStyle = "#101820";
+      c.lineWidth = 3;
+      c.strokeRect(x,y,cellW,cellH);
+
+      c.fillStyle = "#ffffff";
+      c.font = "bold 25px Arial";
+      c.fillText(
+        "U"+col+" V"+row,
+        x+12,y+38
+      );
+    }
+  }
+
+  c.strokeStyle = "#000000";
+  c.lineWidth = 8;
+  c.strokeRect(4,4,w-8,h-8);
+
+  c.fillStyle = "#000000";
+  c.font = "bold 32px Arial";
+  c.fillText("BLUCKY V3 UV TEST", 24, h-24);
+
+  displayTexture.needsUpdate = true;
+})();
+
+
+function updateDisplayVideoControl(){
+ const b=document.getElementById("videoPlayPause");
+ const s=document.getElementById("videoState");
+
+ b.textContent=displayVideoPlaying
+  ?"Pause video":"Play video";
+
+ b.classList.toggle("active",displayVideoPlaying);
+
+ s.textContent=displayVideoPlaying
+  ?"DISPLAY TEST VIDEO · PLAYING"
+  :"DISPLAY TEST VIDEO · PAUSED";
+}
+
+document.getElementById("videoPlayPause").addEventListener(
+ "click",()=>{
+  displayVideoPlaying=!displayVideoPlaying;
+  displayLastFrameTime=performance.now();
+  updateDisplayVideoControl();
+ }
+);
+
+updateDisplayVideoControl();
+
+
+unifiedDisplayMaterial.map = displayTexture;
+unifiedDisplayMaterial.needsUpdate = true;
+
+// V2-STYLE RIGID PLATE BUILDER
+// ============================================================
+
+function makePlate(material) {
+
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      PLATE_LENGTH,
+      PLATE_THICKNESS,
+      PLATE_WIDTH
+    ),
+    material
+  );
+
+  group.add(body);
+
+  const accent = edgeMaterial;
+
+  function addEdge(x, y, z, sx, sy, sz) {
+
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(sx, sy, sz),
+      accent
+    );
+
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  }
+
+  // Same edge construction concept as V2.
+  // Keep edge details inside the nominal plate envelope.
+
+  addEdge(
+    0,
+    PLATE_THICKNESS / 2,
+    PLATE_WIDTH / 2 - 0.4,
+    PLATE_LENGTH,
+    0.08,
+    0.8
+  );
+
+  addEdge(
+    0,
+    PLATE_THICKNESS / 2,
+    -PLATE_WIDTH / 2 + 0.4,
+    PLATE_LENGTH,
+    0.08,
+    0.8
+  );
+
+  addEdge(
+    -PLATE_LENGTH / 2 + 0.4,
+    PLATE_THICKNESS / 2,
+    0,
+    0.8,
+    0.08,
+    PLATE_WIDTH
+  );
+
+  addEdge(
+    PLATE_LENGTH / 2 - 0.4,
+    PLATE_THICKNESS / 2,
+    0,
+    0.8,
+    0.08,
+    PLATE_WIDTH
+  );
+
+  return group;
+}
+
+// ============================================================
+// PLATE AB — FIXED
+// ============================================================
+
+// AB top surface is at Y = 0.
+// Its centre is therefore at -0.25 mm.
+
+const fixedGroup = new THREE.Group();
+scene.add(fixedGroup);
+
+const fixedPlate = makePlate(abMaterial);
+
+fixedPlate.position.y = -PLATE_THICKNESS / 2;
+fixedGroup.add(fixedPlate);
+
+// ============================================================
+// PLATE CD — UPPER PLATE
+// ============================================================
+
+// CD bottom surface is at Y = 0.
+// Its centre is therefore at +0.25 mm.
+// The two nominal plate surfaces touch exactly.
+
+const movingGroup = new THREE.Group();
+scene.add(movingGroup);
+
+// Pivot axis is 20 mm beyond the right-hand plate edge.
+const PIVOT_OFFSET = 20;
+const PIVOT_X = PLATE_LENGTH / 2 + PIVOT_OFFSET;
+
+// The moving group origin is the actual pivot axis.
+movingGroup.position.set(PIVOT_X, 0, 0);
+
+// Keep the plate centred over AB at zero degrees.
+const movingPlateAssembly = new THREE.Group();
+movingPlateAssembly.position.x = -PIVOT_X;
+movingGroup.add(movingPlateAssembly);
+
+const movingPlate = makePlate(cdMaterial);
+
+movingPlate.position.y = PLATE_THICKNESS / 2;
+movingPlateAssembly.add(movingPlate);
+
+// Transparent PNG overlay on the OUTSIDE / rear face of CD.
+// It follows the moving plate because it is its child.
+const cdRearImageMaterial = new THREE.MeshBasicMaterial({
+  transparent: true,
+  depthTest: true,
+  depthWrite: false,
+  side: THREE.FrontSide,
+  toneMapped: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1
+});
+
+const cdRearImageMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(PLATE_LENGTH, PLATE_WIDTH),
+  cdRearImageMaterial
+);
+
+cdRearImageMesh.name = "BP_V3_CD_REAR_TRANSPARENT_IMAGE";
+// Unified display occupies the CD underside (-Y).
+// Rear artwork belongs on the opposite outer face (+Y).
+cdRearImageMesh.rotation.x = -Math.PI / 2;
+cdRearImageMesh.position.y =
+  PLATE_THICKNESS / 2 + 0.035;
+
+movingPlate.add(cdRearImageMesh);
+
+window.bpV3ApplyBacksideImage = function(source) {
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin("anonymous");
+
+  loader.load(
+    source,
+    texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy =
+        renderer.capabilities.getMaxAnisotropy();
+
+      const previous = cdRearImageMaterial.map;
+      cdRearImageMaterial.map = texture;
+      cdRearImageMaterial.needsUpdate = true;
+
+      if (previous) previous.dispose();
+    },
+    undefined,
+    error => {
+      console.warn("CD rear PNG could not be loaded:", error);
+    }
+  );
+};
+
+// ============================================================
+// V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
+// Mathematical boundary only. Attached to movingGroup.
+// ============================================================
+
+const OLED_GUIDE_EXTRA_LENGTH = 20;
+const OLED_GUIDE_VERTICAL_OFFSET = 0.3;
+
+// Keep original left edge fixed.
+// Extend 20 mm toward the pivot-side/right edge.
+const OLED_GUIDE_MIN_X =
+  movingPlateAssembly.position.x - PLATE_LENGTH / 2;
+
+const OLED_GUIDE_MAX_X =
+  movingPlateAssembly.position.x +
+  PLATE_LENGTH / 2 +
+  OLED_GUIDE_EXTRA_LENGTH;
+
+// CD top surface + 0.3 mm vertical offset.
+const OLED_GUIDE_Y =
+  movingPlate.position.y +
+  PLATE_THICKNESS / 2 +
+  OLED_GUIDE_VERTICAL_OFFSET;
+
+// Thin visual reference line only.
+// No BoxGeometry, barrier thickness, or collision body.
+const oledGuideLineGeometry = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(OLED_GUIDE_MIN_X, OLED_GUIDE_Y, 0),
+  new THREE.Vector3(OLED_GUIDE_MAX_X, OLED_GUIDE_Y, 0)
+]);
+
+const oledGuideLine = new THREE.Line(
+  oledGuideLineGeometry,
+  new THREE.LineBasicMaterial({
+    color: 0xff4568,
+    transparent: true,
+    opacity: 0.95,
+    depthTest: false
+  })
+);
+
+oledGuideLine.renderOrder = 10;
+movingGroup.add(oledGuideLine);
+
+
+
+// ============================================================
+
+// ============================================================
+
+// ============================================================
+
+// ============================================================
+// V3 UNIFIED DISPLAY SURFACE
+// One BufferGeometry / one Mesh:
+// AB top -> physical OLED Water-drop -> CD underside.
+// Uses the exact samples returned by the existing V3 solver.
+// ============================================================
+
+function updateUnifiedDisplaySurface(samples) {
+
+  if (!samples || samples.length < 2) {
+    throw new Error("Unified display: invalid OLED samples.");
+  }
+
+  const widthSegments = 32;
+  const abSegments = 24;
+  const cdSegments = 24;
+
+  const rows = [];
+  const totalLength =
+    PLATE_LENGTH * 2 + OLED_DEVELOPED_LENGTH;
+
+  // AB top face: left edge to right edge.
+  const abY =
+    fixedPlate.position.y +
+    PLATE_THICKNESS / 2 +
+    0.12;
+
+  for (let i = 0; i <= abSegments; i++) {
+    const f = i / abSegments;
+
+    rows.push({
+      x: -PLATE_LENGTH / 2 + PLATE_LENGTH * f,
+      y: abY,
+      z: 0,
+      distance: PLATE_LENGTH * f
+    });
+  }
+
+  // OLED: exact V3 solver samples.
+  // Skip first sample because AB already ends there.
+  for (let i = 1; i < samples.length; i++) {
+
+    const item = samples[i];
+
+    const normal = new THREE.Vector3(
+      -item.tangent.y,
+      item.tangent.x,
+      0
+    ).normalize();
+
+    const point = item.point.clone().addScaledVector(
+      normal,
+      OLED_THICKNESS / 2 + 0.12
+    );
+
+    rows.push({
+      x: point.x,
+      y: point.y,
+      z: 0,
+      distance:
+        PLATE_LENGTH +
+        OLED_DEVELOPED_LENGTH *
+        (i / (samples.length - 1))
+    });
+  }
+
+  // CD underside: start at the same right-side attachment
+  // as P3, then continue across the moving plate.
+  const cdY =
+    movingPlate.position.y -
+    PLATE_THICKNESS / 2 -
+    0.12;
+
+  for (let i = 1; i <= cdSegments; i++) {
+
+    const f = i / cdSegments;
+
+    const localPoint = new THREE.Vector3(
+      movingPlateAssembly.position.x +
+        PLATE_LENGTH / 2 -
+        PLATE_LENGTH * f,
+      cdY,
+      0
+    );
+
+    const worldPoint = localPoint
+      .applyEuler(movingGroup.rotation)
+      .add(movingGroup.position);
+
+    rows.push({
+      x: worldPoint.x,
+      y: worldPoint.y,
+      z: worldPoint.z,
+      distance:
+        PLATE_LENGTH +
+        OLED_DEVELOPED_LENGTH +
+        PLATE_LENGTH * f
+    });
+  }
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const rowSize = widthSegments + 1;
+
+  for (let i = 0; i < rows.length; i++) {
+
+    const row = rows[i];
+    const u = row.distance / totalLength;
+
+    for (let j = 0; j <= widthSegments; j++) {
+
+      const v = j / widthSegments;
+      const z = -PLATE_WIDTH / 2 + PLATE_WIDTH * v;
+
+      positions.push(
+        row.x,
+        row.y,
+        row.z + z
+      );
+
+      uvs.push(u, 1 - v);
+    }
+  }
+
+  for (let i = 0; i < rows.length - 1; i++) {
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = i * rowSize + j;
+      const b = (i + 1) * rowSize + j;
+      const c = i * rowSize + j + 1;
+      const d = (i + 1) * rowSize + j + 1;
+
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const next = new THREE.BufferGeometry();
+
+  next.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
+
+  next.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(uvs, 2)
+  );
+
+  next.setIndex(indices);
+  next.computeVertexNormals();
+  next.computeBoundingBox();
+  next.computeBoundingSphere();
+
+  const previous = unifiedDisplayMesh.geometry;
+  unifiedDisplayMesh.geometry = next;
+  unifiedDisplayMesh.visible = true;
+
+  if (previous) previous.dispose();
+}
+
+// PHYSICAL FLEXIBLE OLED — CONTINUOUS WATER-DROP WORKFLOW
+//
+// Restored V2 two-section Bezier construction.
+// No red barrier / collision-push workflow.
+//
+// At 0 degrees, the limiting chord direction is derived
+// analytically from the moving pivot geometry.
+// It is not an arbitrary downward fallback.
+// ============================================================
+
+function oledBezierPoint(curve, t) {
+
+  const u = 1 - t;
+
+  return curve.P0.clone().multiplyScalar(u*u*u)
+    .addScaledVector(curve.P1, 3*u*u*t)
+    .addScaledVector(curve.P2, 3*u*t*t)
+    .addScaledVector(curve.P3, t*t*t);
+}
+
+
+function oledBezierTangent(curve, t) {
+
+  const u = 1 - t;
+
+  const tangent = curve.P1.clone()
+    .sub(curve.P0)
+    .multiplyScalar(3*u*u)
+    .add(
+      curve.P2.clone()
+        .sub(curve.P1)
+        .multiplyScalar(6*u*t)
+    )
+    .add(
+      curve.P3.clone()
+        .sub(curve.P2)
+        .multiplyScalar(3*t*t)
+    );
+
+  if (tangent.lengthSq() < 1e-16) {
+    return new THREE.Vector3(1, 0, 0);
+  }
+
+  return tangent.normalize();
+}
+
+
+function oledMeasureCurve(curve, steps = 600) {
+
+  let total = 0;
+
+  let previous = oledBezierPoint(curve, 0);
+
+  for (let i = 1; i <= steps; i++) {
+
+    const point = oledBezierPoint(
+      curve,
+      i / steps
+    );
+
+    total += point.distanceTo(previous);
+
+    previous = point;
+  }
+
+  return total;
+}
+
+
+// ------------------------------------------------------------
+// TWO CONNECTED BEZIER CURVES
+// ------------------------------------------------------------
+
+function oledMakeWaterDropCurves(
+  P0,
+  P3,
+  startTangent,
+  endTangent,
+  direction,
+  outward,
+  depth
+) {
+
+  const middle = P0.clone()
+    .add(P3)
+    .multiplyScalar(0.5)
+    .addScaledVector(outward, depth);
+
+  const leftLength = P0.distanceTo(middle);
+  const rightLength = middle.distanceTo(P3);
+
+  const h1 = Math.max(
+    0.001,
+    leftLength * OLED_HANDLE_RATIO
+  );
+
+  const h2 = Math.max(
+    0.001,
+    rightLength * OLED_HANDLE_RATIO
+  );
+
+  const first = {
+
+    P0: P0.clone(),
+
+    P1: P0.clone().addScaledVector(
+      startTangent,
+      h1
+    ),
+
+    P2: middle.clone().addScaledVector(
+      direction,
+      -h1
+    ),
+
+    P3: middle.clone()
+  };
+
+  const second = {
+
+    P0: middle.clone(),
+
+    P1: middle.clone().addScaledVector(
+      direction,
+      h2
+    ),
+
+    P2: P3.clone().sub(
+      endTangent.clone().multiplyScalar(h2)
+    ),
+
+    P3: P3.clone()
+  };
+
+  return {
+    first,
+    second,
+    middle
+  };
+}
+
+
+function oledMeasureWaterDrop(curves) {
+
+  return (
+    oledMeasureCurve(curves.first, 600) +
+    oledMeasureCurve(curves.second, 600)
+  );
+}
+
+
+// ------------------------------------------------------------
+// FIXED-LENGTH WATER-DROP SOLVER
+// ------------------------------------------------------------
+
+function oledSolveWaterDrop(
+  P0,
+  P3,
+  startTangent,
+  endTangent,
+  sampleCount = 160
+) {
+
+  const chordVector = P3.clone().sub(P0);
+  const chord = chordVector.length();
+
+  // For positive plate rotation:
+  //
+  // P3 - P0 =
+  // (PIVOT_OFFSET * (1 - cos(angle)),
+  //  +PIVOT_OFFSET * sin(angle))
+  //
+  // Its exact zero-angle limiting direction is therefore
+  // (0, +1, 0). This is the analytic limit of the pivot path,
+  // not a manually inserted downward curve direction.
+
+  let direction;
+
+  if (chord > 1e-8) {
+
+    direction = chordVector.clone().normalize();
+
+  } else {
+
+    direction = new THREE.Vector3(
+      0,
+      1,
+      0
+    );
+  }
+
+  // Preserve the V2 perpendicular outward direction.
+  const outward = new THREE.Vector3(
+    direction.y,
+    -direction.x,
+    0
+  );
+
+  if (outward.lengthSq() < 1e-16) {
+    return {
+      feasible: false,
+      reason: "Water-drop outward direction is undefined."
+    };
+  }
+
+  outward.normalize();
+
+  // V2-style guide constraint in CD-local coordinates.
+  // This is a mathematical boundary, not a physical barrier.
+  const inverseRotation = new THREE.Quaternion()
+    .setFromEuler(movingGroup.rotation)
+    .invert();
+
+  const safeGuideY =
+    OLED_GUIDE_Y -
+    OLED_THICKNESS / 2 -
+    0.20;
+
+  // Push direction: CD-local -Y, toward the AB/base side.
+  const pushDirection = new THREE.Vector3(0, -1, 0)
+    .applyEuler(movingGroup.rotation)
+    .normalize();
+
+  function makeCurves(depth, push = 0) {
+
+    const middle = P0.clone()
+      .add(P3)
+      .multiplyScalar(0.5)
+      .addScaledVector(outward, depth)
+      .addScaledVector(pushDirection, push);
+
+    const leftLength = P0.distanceTo(middle);
+    const rightLength = middle.distanceTo(P3);
+
+    const h1 = Math.max(0.001, leftLength * OLED_HANDLE_RATIO);
+    const h2 = Math.max(0.001, rightLength * OLED_HANDLE_RATIO);
+
+    const first = {
+      P0: P0.clone(),
+      P1: P0.clone().addScaledVector(startTangent, h1),
+      P2: middle.clone().addScaledVector(direction, -h1),
+      P3: middle.clone()
+    };
+
+    const second = {
+      P0: middle.clone(),
+      P1: middle.clone().addScaledVector(direction, h2),
+      P2: P3.clone().sub(endTangent.clone().multiplyScalar(h2)),
+      P3: P3.clone()
+    };
+
+    return { first, second, middle };
+  }
+
+  function isGuideClear(curves) {
+
+    const steps = 240;
+
+    for (const curve of [curves.first, curves.second]) {
+
+      for (let i = 0; i <= steps; i++) {
+
+        const point = oledBezierPoint(curve, i / steps);
+
+        const localPoint = point.clone()
+          .sub(movingGroup.position)
+          .applyQuaternion(inverseRotation);
+
+        const insideGuideX =
+          localPoint.x >= OLED_GUIDE_MIN_X &&
+          localPoint.x <= OLED_GUIDE_MAX_X;
+
+        const insideGuideZ =
+          Math.abs(localPoint.z) <= OLED_WIDTH / 2 + 0.01;
+
+        if (
+          insideGuideX &&
+          insideGuideZ &&
+          localPoint.y > safeGuideY
+        ) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  const targetLength = OLED_DEVELOPED_LENGTH;
+
+  // Re-solve the original fixed OLED length for every push.
+  function solveAtPush(push) {
+
+    const minimumCurves = makeCurves(0, push);
+    const minimumLength = oledMeasureWaterDrop(minimumCurves);
+
+    if (targetLength < minimumLength - 0.02) {
+      return null;
+    }
+
+    let low = 0;
+    let high = Math.max(20, targetLength * 2);
+
+    while (
+      oledMeasureWaterDrop(makeCurves(high, push)) < targetLength &&
+      high < 10000
+    ) {
+      high *= 2;
+    }
+
+    if (
+      high >= 10000 &&
+      oledMeasureWaterDrop(makeCurves(high, push)) < targetLength
+    ) {
+      return null;
+    }
+
+    for (let i = 0; i < 48; i++) {
+
+      const mid = (low + high) / 2;
+      const measured = oledMeasureWaterDrop(makeCurves(mid, push));
+
+      if (measured < targetLength) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+
+    const depth = (low + high) / 2;
+    const curves = makeCurves(depth, push);
+
+    return {
+      curves,
+      depth,
+      push,
+      measuredLength: oledMeasureWaterDrop(curves)
+    };
+  }
+
+  // Preserve original curve if it already satisfies the guide.
+  let solution = solveAtPush(0);
+
+  if (!solution) {
+    return {
+      feasible: false,
+      measuredLength: 0,
+      reason: "Requested OLED length is infeasible with the guide constraint."
+    };
+  }
+
+  if (!isGuideClear(solution.curves)) {
+
+    let lowPush = 0;
+    let highPush = 1;
+    let clearSolution = null;
+
+    // Exponential search for a guide-clear downward push.
+    while (highPush <= 512) {
+
+      const candidate = solveAtPush(highPush);
+
+      if (!candidate) break;
+
+      if (isGuideClear(candidate.curves)) {
+        clearSolution = candidate;
+        break;
+      }
+
+      lowPush = highPush;
+      highPush *= 2;
+    }
+
+    if (!clearSolution) {
+      return {
+        feasible: false,
+        measuredLength: solution.measuredLength,
+        reason:
+          "No guide-clear curve found within the available fixed OLED length."
+      };
+    }
+
+    // Binary search for the smallest successful push.
+    for (let i = 0; i < 28; i++) {
+
+      const midPush = (lowPush + highPush) / 2;
+      const candidate = solveAtPush(midPush);
+
+      if (candidate && isGuideClear(candidate.curves)) {
+        highPush = midPush;
+        clearSolution = candidate;
+      } else {
+        lowPush = midPush;
+      }
+    }
+
+    solution = clearSolution;
+  }
+
+  const depth = solution.depth;
+  const curves = solution.curves;
+
+  // ----------------------------------------------------------
+  // CONTINUOUS ARC-LENGTH LOOKUP
+  // ----------------------------------------------------------
+
+  const lookup = [];
+
+  let total = 0;
+  let previous = null;
+
+  function addCurve(curve, steps) {
+
+    for (let i = 0; i <= steps; i++) {
+
+      // Do not duplicate the shared midpoint.
+      if (lookup.length > 0 && i === 0) {
+        continue;
+      }
+
+      const t = i / steps;
+
+      const point = oledBezierPoint(curve, t);
+      const tangent = oledBezierTangent(curve, t);
+
+      if (previous) {
+        total += point.distanceTo(previous);
+      }
+
+      lookup.push({
+        point: point.clone(),
+        tangent: tangent.clone(),
+        distance: total
+      });
+
+      previous = point.clone();
+    }
+  }
+
+  addCurve(curves.first, 1200);
+  addCurve(curves.second, 1200);
+
+  // ----------------------------------------------------------
+  // EQUAL ARC-LENGTH SAMPLES
+  // ----------------------------------------------------------
+
+  const samples = [];
+
+  for (let i = 0; i <= sampleCount; i++) {
+
+    const target = total * i / sampleCount;
+
+    let lo = 0;
+    let hi = lookup.length - 1;
+
+    while (hi - lo > 1) {
+
+      const mid = Math.floor((lo + hi) / 2);
+
+      if (lookup[mid].distance < target) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    const a = lookup[lo];
+    const b = lookup[hi];
+
+    const span = b.distance - a.distance;
+
+    const ratio = span > 0
+      ? (target - a.distance) / span
+      : 0;
+
+    const point = a.point.clone().lerp(
+      b.point,
+      ratio
+    );
+
+    const tangent = a.tangent.clone()
+      .lerp(b.tangent, ratio);
+
+    if (tangent.lengthSq() > 1e-16) {
+      tangent.normalize();
+    }
+
+    samples.push({
+      point,
+      tangent
+    });
+  }
+
+  return {
+    feasible: true,
+    samples,
+    measuredLength: total,
+    minimumLength: oledMeasureWaterDrop(
+      makeCurves(0, solution.push)
+    ),
+    waterDropDepth: depth,
+    guidePush: solution.push,
+    guideClear: true,
+    handleRatio: OLED_HANDLE_RATIO,
+    curveType: "continuous-two-section-water-drop-with-guide-constraint"
+  };
+}
+
+
+// ============================================================
+// PHYSICAL OLED MESH UPDATE
+// ============================================================
+
+function updateOLED() {
+
+  // Attach at the centre of the AB plate's exposed end face.
+  // Both skins of the OLED then match the 0.5 mm plate edges.
+  const P0 = new THREE.Vector3(
+    PLATE_LENGTH / 2,
+    fixedPlate.position.y,
+    0
+  );
+
+  // Attach at the centre of the CD end face in movingGroup space.
+  const P3 = new THREE.Vector3(
+    -PIVOT_OFFSET,
+    movingPlate.position.y,
+    0
+  )
+    .applyEuler(movingGroup.rotation)
+    .add(movingGroup.position);
+
+  const startTangent = new THREE.Vector3(
+    1,
+    0,
+    0
+  );
+
+  const endTangent = new THREE.Vector3(
+    -1,
+    0,
+    0
+  )
+    .applyEuler(movingGroup.rotation)
+    .normalize();
+
+  const solved = oledSolveWaterDrop(
+    P0,
+    P3,
+    startTangent,
+    endTangent,
+    160
+  );
+
+  if (!solved.feasible) {
+
+    document.getElementById(
+      "oledLengthValue"
+    ).textContent =
+      "INFEASIBLE — " +
+      (solved.measuredLength || 0).toFixed(2) +
+      " mm";
+
+    document.getElementById(
+      "oledSolverValue"
+    ).textContent = solved.reason;
+
+    return solved;
+  }
+
+  const samples = solved.samples;
+
+  const lengthCount = samples.length;
+  const widthSegments = 32;
+  const rowSize = widthSegments + 1;
+  const layerSize = lengthCount * rowSize;
+
+  const positions = [];
+  const indices = [];
+
+  function vertexIndex(layer, i, j) {
+    return layer * layerSize + i * rowSize + j;
+  }
+
+  // Two physical skins with fixed 0.5 mm thickness.
+  for (let layer = 0; layer < 2; layer++) {
+
+    const thicknessOffset = layer === 0
+      ? OLED_THICKNESS / 2
+      : -OLED_THICKNESS / 2;
+
+    for (let i = 0; i < lengthCount; i++) {
+
+      const item = samples[i];
+
+      const normal = new THREE.Vector3(
+        -item.tangent.y,
+        item.tangent.x,
+        0
+      );
+
+      if (normal.lengthSq() > 1e-16) {
+        normal.normalize();
+      }
+
+      for (let j = 0; j <= widthSegments; j++) {
+
+        const z =
+          -OLED_WIDTH / 2 +
+          (j / widthSegments) * OLED_WIDTH;
+
+        const vertex = item.point.clone()
+          .addScaledVector(
+            normal,
+            thicknessOffset
+          );
+
+        vertex.z = z;
+
+        positions.push(
+          vertex.x,
+          vertex.y,
+          vertex.z
+        );
+      }
+    }
+  }
+
+  // Front and back surfaces.
+  for (let i = 0; i < lengthCount - 1; i++) {
+
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i + 1, j);
+      const c = vertexIndex(0, i, j + 1);
+      const d = vertexIndex(0, i + 1, j + 1);
+
+      indices.push(a, b, c, b, d, c);
+
+      const A = vertexIndex(1, i, j);
+      const B = vertexIndex(1, i + 1, j);
+      const C = vertexIndex(1, i, j + 1);
+      const D = vertexIndex(1, i + 1, j + 1);
+
+      indices.push(A, C, B, B, C, D);
+    }
+  }
+
+  // Long side walls.
+  for (let i = 0; i < lengthCount - 1; i++) {
+
+    for (const j of [0, widthSegments]) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i + 1, j);
+      const c = vertexIndex(1, i, j);
+      const d = vertexIndex(1, i + 1, j);
+
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  // End caps.
+  for (const i of [0, lengthCount - 1]) {
+
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i, j + 1);
+      const c = vertexIndex(1, i, j);
+      const d = vertexIndex(1, i, j + 1);
+
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const nextGeometry = new THREE.BufferGeometry();
+
+  nextGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      positions,
+      3
+    )
+  );
+
+  nextGeometry.setIndex(indices);
+  nextGeometry.computeVertexNormals();
+
+  const previousGeometry = oledMesh.geometry;
+
+  oledMesh.geometry = nextGeometry;
+
+  previousGeometry.dispose();
+
+  // Update the single visible AB + OLED + CD display surface.
+  updateUnifiedDisplaySurface(samples);
+
+  document.getElementById(
+    "oledLengthValue"
+  ).textContent =
+    solved.measuredLength.toFixed(2) +
+    " / " +
+    OLED_DEVELOPED_LENGTH.toFixed(2) +
+    " mm";
+
+  document.getElementById(
+    "oledSolverValue"
+  ).textContent =
+    "Two-section Water-drop — active";
+
+  return solved;
+}
+
+
+// ============================================================
+// END OF PHYSICAL OLED WORKFLOW
+// ============================================================
+
+// ============================================================
+
+// Rotation state.
+let currentAngle = 0;
+
+function setPlateAngle(degrees) {
+
+  currentAngle = THREE.MathUtils.clamp(
+    Number(degrees),
+    0,
+    135
+  );
+
+  // Negative Z rotation raises the CD plate.
+  movingGroup.rotation.z =
+    THREE.MathUtils.degToRad(-currentAngle);
+
+  document.getElementById("angleValue").textContent =
+    currentAngle.toFixed(0);
+
+  updateOLED();
+}
+
+// Initial position.
+setPlateAngle(0);
+
+// ============================================================
+// CORNER LABEL SPRITES
+// ============================================================
+
+function makeLabel(text, color) {
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.font = "bold 64px Arial";
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 128, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false
+    })
+  );
+
+  sprite.scale.set(20, 10, 1);
+
+  return sprite;
+}
+
+const labels = {};
+
+const labelDefinitions = [
+  ["A",  "#70aaff"],
+  ["B",  "#70aaff"],
+  ["A′", "#70aaff"],
+  ["B′", "#70aaff"],
+
+  ["C",  "#ffffff"],
+  ["D",  "#ffffff"],
+  ["C′", "#ffffff"],
+  ["D′", "#ffffff"]
+];
+
+for (const [name, color] of labelDefinitions) {
+  labels[name] = makeLabel(name, color);
+}
+
+// ============================================================
+// CORNER POSITIONS
+//
+// X = short direction / plate length
+// Z = long direction / plate width
+//
+// A-B   = 215.625 mm
+// B-B′  = 400 mm
+// ============================================================
+
+const xLeft = -PLATE_LENGTH / 2;
+const xRight = PLATE_LENGTH / 2;
+
+const zFront = -PLATE_WIDTH / 2;
+const zBack = PLATE_WIDTH / 2;
+
+const labelOffset = 12;
+
+// AB labels are attached to fixedGroup.
+
+labels["A"].position.set(
+  xLeft - labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["B"].position.set(
+  xRight + labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["A′"].position.set(
+  xLeft - labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+labels["B′"].position.set(
+  xRight + labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+fixedGroup.add(
+  labels["A"],
+  labels["B"],
+  labels["A′"],
+  labels["B′"]
+);
+
+// CD labels are attached to movingGroup.
+
+labels["C"].position.set(
+  xLeft - labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["D"].position.set(
+  xRight + labelOffset,
+  8,
+  zFront - labelOffset
+);
+
+labels["C′"].position.set(
+  xLeft - labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+labels["D′"].position.set(
+  xRight + labelOffset,
+  8,
+  zBack + labelOffset
+);
+
+movingPlateAssembly.add(
+  labels["C"],
+  labels["D"],
+  labels["C′"],
+  labels["D′"]
+);
+
+// ============================================================
+// LABEL VISIBILITY
+// ============================================================
+
+let labelsVisible = true;
+
+document.getElementById("labelsButton").addEventListener(
+  "click",
+  () => {
+
+    labelsVisible = !labelsVisible;
+
+    Object.values(labels).forEach(label => {
+      label.visible = labelsVisible;
+    });
+
+    document.getElementById("labelsButton").textContent =
+      labelsVisible
+        ? "HIDE CORNER LABELS"
+        : "SHOW CORNER LABELS";
+  }
+);
+
+// ============================================================
+// OLED GUIDE LINE VISIBILITY — VISUAL ONLY
+// Hiding the line never disables its calculation.
+// ============================================================
+
+let oledGuideVisible = true;
+
+document.getElementById("guideLineButton").addEventListener(
+  "click",
+  () => {
+
+    oledGuideVisible = !oledGuideVisible;
+    oledGuideLine.visible = oledGuideVisible;
+
+    document.getElementById("guideLineButton").textContent =
+      oledGuideVisible
+        ? "HIDE OLED GUIDE LINE"
+        : "SHOW OLED GUIDE LINE";
+  }
+);
+
+// ============================================================
+// ROTATION SLIDER
+// ============================================================
+
+const rotationSlider =
+  document.getElementById("rotationSlider");
+
+rotationSlider.addEventListener("input", () => {
+  setPlateAngle(rotationSlider.value);
+});
+
+// ============================================================
+// INITIAL CAMERA VIEW
+// ============================================================
+
+const grid = new THREE.GridHelper(
+  700,
+  35,
+  0x29415e,
+  0x17283d
+);
+
+grid.position.y = -1;
+grid.visible = false;
+scene.add(grid);
+
+// ============================================================
+// RESIZE
+// ============================================================
+
+function resize() {
+
+  const width = viewport.clientWidth;
+  const height = viewport.clientHeight;
+
+  if (!width || !height) return;
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height);
+}
+
+window.addEventListener("resize", resize);
+
+// ============================================================
+// ANIMATION
+// ============================================================
+
+function animate() {
+
+  requestAnimationFrame(animate);
+
+  const now = performance.now();
+
+  if (displayVideoPlaying) {
+    displayVideoTime += Math.min(
+      (now - displayLastFrameTime) / 1000,
+      0.05
+    );
+
+    drawDisplayVideo(displayVideoTime);
+  }
+
+  displayLastFrameTime = now;
+
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ============================================================
+// BASIC DESIGN VALIDATION
+// ============================================================
+
+console.log("BLUCKY V3 STAGE 01");
+console.log("AB plate:", fixedPlate);
+console.log("CD plate:", movingPlate);
+console.log("Length:", PLATE_LENGTH, "mm");
+console.log("Width:", PLATE_WIDTH, "mm");
+console.log("Thickness:", PLATE_THICKNESS, "mm");
+console.log("AB top surface Y:", 0);
+console.log("CD bottom surface Y:", 0);
+console.log("Surface contact: EXACT");
+console.log("Corner labels:", Object.keys(labels));
+
+
+
+// BP V3 SCREENSHOT STATE BRIDGE — ADDITIVE ONLY
+window.renderSheetNow = function() {
+  orbit.update();
+  renderer.render(scene, camera);
+};
+
+window.getSheetState = function() {
+  const geometry = oledMesh.geometry;
+  const positionAttribute = geometry
+    ? geometry.attributes.position
+    : null;
+
+  const lengthText =
+    document.getElementById("oledLengthValue")?.textContent || "";
+
+  const solverText =
+    document.getElementById("oledSolverValue")?.textContent || "";
+
+  return {
+    project: "BLUCKY PRIME FOLDABLE OLED V3",
+    capturedAt: new Date().toISOString(),
+
+    fixedDesign: {
+      plateLengthMM: PLATE_LENGTH,
+      plateWidthMM: PLATE_WIDTH,
+      plateThicknessMM: PLATE_THICKNESS,
+      oledWidthMM: OLED_WIDTH,
+      oledThicknessMM: OLED_THICKNESS,
+      oledDevelopedLengthMM: OLED_DEVELOPED_LENGTH,
+      oledFlexibilityPercent: OLED_FLEXIBILITY_PERCENT
+    },
+
+    guide: {
+      extraLengthMM: OLED_GUIDE_EXTRA_LENGTH,
+      verticalOffsetMM: OLED_GUIDE_VERTICAL_OFFSET,
+      minX: OLED_GUIDE_MIN_X,
+      maxX: OLED_GUIDE_MAX_X,
+      y: OLED_GUIDE_Y,
+      visible: oledGuideVisible,
+      calculationIndependentOfVisibility: true
+    },
+
+    controls: {
+      currentAngleDegrees: currentAngle,
+      rotationSliderValue:
+        document.getElementById("rotationSlider")?.value ?? null,
+      displayedAngle:
+        document.getElementById("angleValue")?.textContent ?? null,
+      labelsVisible: labelsVisible,
+      guideLineVisible: oledGuideVisible
+    },
+
+    oled: {
+      displayedLengthAndStatus: lengthText,
+      solverStatus: solverText,
+      vertexCount: positionAttribute
+        ? positionAttribute.count
+        : 0,
+      indexCount: geometry && geometry.index
+        ? geometry.index.count
+        : 0
+    },
+
+    movement: {
+      movingGroupRotationZRadians: movingGroup.rotation.z,
+      movingGroupPosition: {
+        x: movingGroup.position.x,
+        y: movingGroup.position.y,
+        z: movingGroup.position.z
+      }
+    },
+
+    camera: {
+      position: {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z
+      },
+      orbitTarget: {
+        x: orbit.target.x,
+        y: orbit.target.y,
+        z: orbit.target.z
+      }
+    },
+
+    browser: {
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      viewport: {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        devicePixelRatio: window.devicePixelRatio
+      },
+      errors: (window.__bpV3Errors || []).slice(-50)
+    },
+
+    simulator: {
+      renderer: "Three.js 0.160.0",
+      webGLCanvasAvailable: !!renderer.domElement,
+      preserveDrawingBuffer: true,
+      screenshotWorkflow: "V3 independent workflow"
+    }
+  };
+};
+// END BP V3 SCREENSHOT STATE BRIDGE
+</script>
+
+<script id="bp-v3-ss-workflow">
+// ============================================================
+// BLUCKY V3 SCREENSHOT WORKFLOW
+// ============================================================
+
+(() => {
+  "use strict";
+
+  const REPO = "bluckyprime/virtual-laptop";
+  const BRANCH = "main";
+
+  const tokenInput = document.getElementById("bpV3SSToken");
+  const tokenSave = document.getElementById("bpV3SSTokenSave");
+  const forgetButton = document.getElementById("bpV3SSForget");
+  const captureButton = document.getElementById("bpV3SSCapture");
+  const statusBox = document.getElementById("bpV3SSStatus");
+  const viewport = document.getElementById("viewport");
+
+  let cachedToken = null;
+  let busy = false;
+
+  window.__bpV3Errors = window.__bpV3Errors || [];
+
+  function recordError(type, message) {
+    window.__bpV3Errors.push({
+      time: new Date().toISOString(),
+      type: String(type),
+      message: String(message)
+    });
+
+    if (window.__bpV3Errors.length > 100) {
+      window.__bpV3Errors.shift();
+    }
+  }
+
+  window.addEventListener("error", event => {
+    recordError(
+      "window.error",
+      event.message || "Unknown browser error"
+    );
+  });
+
+  window.addEventListener("unhandledrejection", event => {
+    recordError(
+      "unhandledrejection",
+      event.reason?.message || event.reason || "Unknown rejection"
+    );
+  });
+
+  function setStatus(message) {
+    statusBox.textContent = message;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    tokenSave.disabled = value;
+    forgetButton.disabled = value;
+    captureButton.disabled = value;
+  }
+
+  function apiHeaders() {
+    if (!cachedToken) {
+      throw new Error("GitHub token is not validated.");
+    }
+
+    return {
+      "Authorization": "Bearer " + cachedToken,
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+  }
+
+  function contentURL(path) {
+    const safePath = path
+      .split("/")
+      .map(part => encodeURIComponent(part))
+      .join("/");
+
+    return "https://api.github.com/repos/" +
+      REPO + "/contents/" + safePath;
+  }
+
+  async function validateToken(token) {
+    const response = await fetch(
+      "https://api.github.com/repos/" + REPO,
+      {
+        method: "GET",
+        headers: {
+          "Authorization": "Bearer " + token,
+          "Accept": "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28"
+        }
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        "GitHub validation failed (HTTP " + response.status + ")."
+      );
+    }
+
+    return true;
+  }
+
+  tokenSave.addEventListener("click", async () => {
+    if (busy) return;
+
+    const entered = tokenInput.value.trim();
+
+    if (!entered) {
+      setStatus("Enter a GitHub token first.");
+      return;
+    }
+
+    setBusy(true);
+    setStatus("Validating GitHub token...");
+
+    try {
+      await validateToken(entered);
+
+      cachedToken = entered;
+      tokenInput.value = "";
+
+      setStatus(
+        "TOKEN VALIDATED — kept only in this page's memory. " +
+        "Refresh or Forget Token clears it."
+      );
+    } catch (error) {
+      cachedToken = null;
+      recordError("token-validation", error.message);
+      setStatus(error.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  forgetButton.addEventListener("click", () => {
+    cachedToken = null;
+    tokenInput.value = "";
+    setStatus("GitHub token cleared from page memory.");
+  });
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const comma = result.indexOf(",");
+
+        if (comma < 0) {
+          reject(new Error("Unable to encode image."));
+          return;
+        }
+
+        resolve(result.slice(comma + 1));
+      };
+
+      reader.onerror = () => reject(
+        new Error("FileReader failed while encoding image.")
+      );
+
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function textToBase64(value) {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(
+        ...bytes.subarray(i, i + 0x8000)
+      );
+    }
+
+    return btoa(binary);
+  }
+
+  async function uploadGitHubFile(path, base64Content, message) {
+    const url = contentURL(path);
+    const headers = apiHeaders();
+
+    let existingSha = null;
+
+    const check = await fetch(url + "?ref=" + BRANCH, {
+      method: "GET",
+      headers
+    });
+
+    if (check.status === 200) {
+      const existing = await check.json();
+      existingSha = existing.sha;
+    } else if (check.status !== 404) {
+      throw new Error(
+        "Could not check GitHub path " + path +
+        " (HTTP " + check.status + ")."
+      );
+    }
+
+    const body = {
+      message,
+      content: base64Content,
+      branch: BRANCH
+    };
+
+    if (existingSha) {
+      body.sha = existingSha;
+    }
+
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        "GitHub upload failed for " + path +
+        " (HTTP " + response.status + "): " +
+        (result.message || "Unknown error")
+      );
+    }
+
+    return {
+      path,
+      sha: result.content?.sha || null,
+      html_url: result.content?.html_url || null
+    };
+  }
+
+
+  // ----------------------------------------------------------
+  // CD REAR TRANSPARENT PNG — USES THE SAME VALIDATED TOKEN
+  // ----------------------------------------------------------
+
+  const rearInput = document.getElementById("bpRearImageInput");
+  const rearButton = document.getElementById("bpRearImageUpload");
+  const rearStatus = document.getElementById("bpRearImageStatus");
+
+  const REAR_IMAGE_PATH = "assets/cd-backside-overlay.png";
+  let rearUploadBusy = false;
+
+  rearButton.addEventListener("click", async () => {
+
+    if (rearUploadBusy) return;
+
+    if (!cachedToken) {
+      rearStatus.textContent =
+        "Validate your GitHub token above first.";
+      return;
+    }
+
+    const file = rearInput.files && rearInput.files[0];
+
+    if (!file) {
+      rearStatus.textContent = "Select a transparent PNG first.";
+      return;
+    }
+
+    if (file.type !== "image/png") {
+      rearStatus.textContent = "Only PNG images are accepted.";
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      rearStatus.textContent = "PNG is too large. Maximum: 15 MB.";
+      return;
+    }
+
+    rearUploadBusy = true;
+    rearButton.disabled = true;
+    rearStatus.textContent = "Preparing PNG...";
+
+    try {
+
+      const encoded = await blobToBase64(file);
+
+      rearStatus.textContent = "Uploading PNG to GitHub...";
+
+      const result = await uploadGitHubFile(
+        REAR_IMAGE_PATH,
+        encoded,
+        "Update V3 CD rear transparent PNG overlay"
+      );
+
+      // Apply the exact uploaded image immediately.
+      window.bpV3ApplyBacksideImage(
+        "data:image/png;base64," + encoded
+      );
+
+      rearStatus.textContent =
+        "SUCCESS — PNG uploaded and applied to CD rear surface. " +
+        "GitHub: " + REAR_IMAGE_PATH;
+
+      if (result.html_url) {
+        const link = document.createElement("a");
+        link.href = result.html_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open uploaded PNG on GitHub";
+        link.style.display = "block";
+        link.style.color = "#75baff";
+        rearStatus.appendChild(link);
+      }
+
+    } catch (error) {
+
+      rearStatus.textContent =
+        "PNG upload failed: " +
+        String(error.message || error);
+
+      recordError("cd-rear-image-upload", error.message);
+
+    } finally {
+      rearUploadBusy = false;
+      rearButton.disabled = false;
+    }
+  });
+
+  function openCropper(sourceCanvas) {
+    return new Promise((resolve, reject) => {
+      const modal = document.createElement("div");
+      modal.id = "bpV3SSModal";
+
+      modal.innerHTML = `
+        <div class="bpV3SSModalTitle">
+          CROP V3 OLED SCREENSHOT
+        </div>
+        <div class="bpV3SSModalHint">
+          Drag over the image to select the crop area.
+        </div>
+        <div id="bpV3SSCropWrap">
+          <canvas id="bpV3SSCropCanvas"></canvas>
+          <div id="bpV3SSCropFrame"></div>
+        </div>
+        <div class="bpV3SSActions">
+          <button id="bpV3SSCropCancel" class="bpV3SSCancel">
+            CANCEL
+          </button>
+          <button id="bpV3SSCropConfirm">
+            USE CROP
+          </button>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+
+      const canvas = modal.querySelector("#bpV3SSCropCanvas");
+      const frame = modal.querySelector("#bpV3SSCropFrame");
+      const wrap = modal.querySelector("#bpV3SSCropWrap");
+
+      canvas.width = sourceCanvas.width;
+      canvas.height = sourceCanvas.height;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(sourceCanvas, 0, 0);
+
+      let startX = 0;
+      let startY = 0;
+      let currentRect = null;
+      let selecting = false;
+
+      function pointerPosition(event) {
+        const rect = canvas.getBoundingClientRect();
+
+        return {
+          x: Math.max(0, Math.min(rect.width, event.clientX - rect.left)),
+          y: Math.max(0, Math.min(rect.height, event.clientY - rect.top))
+        };
+      }
+
+      function showRect(x1, y1, x2, y2) {
+        const left = Math.min(x1, x2);
+        const top = Math.min(y1, y2);
+        const width = Math.abs(x2 - x1);
+        const height = Math.abs(y2 - y1);
+
+        currentRect = { left, top, width, height };
+
+        frame.style.display = "block";
+        frame.style.left = left + "px";
+        frame.style.top = top + "px";
+        frame.style.width = width + "px";
+        frame.style.height = height + "px";
+      }
+
+      canvas.addEventListener("pointerdown", event => {
+        event.preventDefault();
+
+        const p = pointerPosition(event);
+        startX = p.x;
+        startY = p.y;
+        selecting = true;
+
+        canvas.setPointerCapture(event.pointerId);
+        showRect(startX, startY, startX, startY);
+      });
+
+      canvas.addEventListener("pointermove", event => {
+        if (!selecting) return;
+
+        const p = pointerPosition(event);
+        showRect(startX, startY, p.x, p.y);
+      });
+
+      canvas.addEventListener("pointerup", event => {
+        if (!selecting) return;
+
+        const p = pointerPosition(event);
+        selecting = false;
+        showRect(startX, startY, p.x, p.y);
+      });
+
+      function close() {
+        modal.remove();
+      }
+
+      modal.querySelector("#bpV3SSCropCancel")
+        .addEventListener("click", () => {
+          close();
+          reject(new Error("Crop cancelled by user."));
+        });
+
+      modal.querySelector("#bpV3SSCropConfirm")
+        .addEventListener("click", () => {
+          if (
+            !currentRect ||
+            currentRect.width < 5 ||
+            currentRect.height < 5
+          ) {
+            alert("Select a crop area first.");
+            return;
+          }
+
+          const bounds = canvas.getBoundingClientRect();
+          const scaleX = canvas.width / bounds.width;
+          const scaleY = canvas.height / bounds.height;
+
+          const sx = Math.round(currentRect.left * scaleX);
+          const sy = Math.round(currentRect.top * scaleY);
+          const sw = Math.round(currentRect.width * scaleX);
+          const sh = Math.round(currentRect.height * scaleY);
+
+          const output = document.createElement("canvas");
+          output.width = Math.max(1, sw);
+          output.height = Math.max(1, sh);
+
+          output.getContext("2d").drawImage(
+            canvas,
+            sx, sy, sw, sh,
+            0, 0, output.width, output.height
+          );
+
+          close();
+
+          output.toBlob(blob => {
+            if (!blob) {
+              reject(new Error("Could not create cropped PNG."));
+              return;
+            }
+
+            resolve({
+              blob,
+              crop: {
+                x: sx,
+                y: sy,
+                width: sw,
+                height: sh
+              },
+              original: {
+                width: sourceCanvas.width,
+                height: sourceCanvas.height
+              },
+              cropped: {
+                width: output.width,
+                height: output.height
+              }
+            });
+          }, "image/png");
+        });
+    });
+  }
+
+  captureButton.addEventListener("click", async () => {
+    if (busy) return;
+
+    if (!cachedToken) {
+      setStatus("Validate your GitHub token before capturing.");
+      return;
+    }
+
+    if (typeof window.html2canvas !== "function") {
+      setStatus("HTML2Canvas has not loaded. Refresh and try again.");
+      return;
+    }
+
+    if (typeof window.getSheetState !== "function") {
+      setStatus("V3 technical state bridge is unavailable.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      setStatus("Preparing OLED viewport capture...");
+
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
+      if (typeof window.renderSheetNow === "function") {
+        window.renderSheetNow();
+      }
+
+      await new Promise(resolve => requestAnimationFrame(
+        () => requestAnimationFrame(resolve)
+      ));
+
+      const sourceCanvas = await window.html2canvas(viewport, {
+        backgroundColor: "#080e18",
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        width: viewport.scrollWidth,
+        height: viewport.scrollHeight
+      });
+
+      setStatus("Select the required crop area...");
+
+      const selection = await openCropper(sourceCanvas);
+
+      const now = new Date();
+      const stamp = now.toISOString().replace(/[:.]/g, "-");
+      const baseName = "v3-" + stamp;
+
+      const pngPath = "inspection/crops/" + baseName + ".png";
+      const jsonPath = "inspection/reports/" + baseName + ".json";
+
+      const technicalReport = {
+        reportType: "BLUCKY_V3_SCREENSHOT_INSPECTION",
+        project: "BLUCKY PRIME Foldable OLED V3",
+        createdAt: now.toISOString(),
+
+        screenshot: {
+          file: pngPath,
+          format: "image/png",
+          originalViewportCapture: selection.original,
+          crop: selection.crop,
+          finalImage: selection.cropped
+        },
+
+        technicalState: window.getSheetState(),
+
+        browserErrors: (window.__bpV3Errors || []).slice(-50),
+
+        workflow: {
+          version: "V3 independent screenshot workflow",
+          html2canvas: "1.4.1",
+          manualCrop: true,
+          tokenStorage: "page memory only",
+          tokenPersistedToLocalStorage: false
+        }
+      };
+
+      const pngBase64 = await blobToBase64(selection.blob);
+      const jsonBase64 = textToBase64(
+        JSON.stringify(technicalReport, null, 2)
+      );
+
+      setStatus("Uploading cropped PNG to GitHub...");
+
+      const pngResult = await uploadGitHubFile(
+        pngPath,
+        pngBase64,
+        "V3 inspection screenshot: " + baseName
+      );
+
+      setStatus("PNG uploaded. Uploading technical JSON report...");
+
+      technicalReport.screenshot.github = pngResult;
+
+      const finalJsonBase64 = textToBase64(
+        JSON.stringify(technicalReport, null, 2)
+      );
+
+      const jsonResult = await uploadGitHubFile(
+        jsonPath,
+        finalJsonBase64,
+        "V3 technical inspection report: " + baseName
+      );
+
+      setStatus(
+        "UPLOAD COMPLETE\n" +
+        "PNG: " + pngPath + "\n" +
+        "JSON: " + jsonPath + "\n" +
+        "PNG SHA: " + (pngResult.sha || "Unavailable") + "\n" +
+        "JSON SHA: " + (jsonResult.sha || "Unavailable")
+      );
+
+      const links = document.createElement("div");
+      links.style.marginTop = "10px";
+      links.style.fontSize = "11px";
+
+      if (pngResult.html_url) {
+        const a = document.createElement("a");
+        a.href = pngResult.html_url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Open uploaded PNG";
+        a.style.display = "block";
+        a.style.color = "#75baff";
+        links.appendChild(a);
+      }
+
+      if (jsonResult.html_url) {
+        const a = document.createElement("a");
+        a.href = jsonResult.html_url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Open technical JSON report";
+        a.style.display = "block";
+        a.style.color = "#75baff";
+        links.appendChild(a);
+      }
+
+      statusBox.appendChild(links);
+
+    } catch (error) {
+      recordError("screenshot-workflow", error.message);
+      setStatus("WORKFLOW ERROR: " + error.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  // Load the previously uploaded image only after the screenshot handler
+  // has been registered, so a texture-loader failure cannot disable capture.
+  try {
+    window.bpV3ApplyBacksideImage(
+      "https://raw.githubusercontent.com/" +
+      REPO + "/" + BRANCH + "/" +
+      REAR_IMAGE_PATH + "?v=" + Date.now()
+    );
+  } catch (error) {
+    recordError("cd-rear-image-startup", error.message || error);
+    console.warn("CD rear PNG startup load failed:", error);
+  }
+
+  setStatus("Token not validated. Enter a GitHub token to begin.");
+})();
+</script>
+
+</body>
+</html>
