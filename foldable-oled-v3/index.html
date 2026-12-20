@@ -238,6 +238,27 @@ strong {
   border-color: #536b85;
 }
 
+
+.bpRearUpload {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #3975ad;
+  border-radius: 9px;
+  background: #071321;
+}
+.bpRearUpload input {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  color: #dcecff;
+  font-size: 12px;
+}
+#bpRearImageStatus {
+  color: #9fb4cc;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 </style>
 
 <script type="importmap">
@@ -291,6 +312,25 @@ strong {
 
       <div id="bpV3SSStatus">
         Token not validated.
+      </div>
+
+      <div class="bpRearUpload">
+        <div class="bpV3SSTitle">CD REAR SURFACE IMAGE</div>
+        <div class="bpV3SSDescription">
+          Upload a transparent PNG overlay for the outside
+          rear surface of the CD plate.
+        </div>
+        <input
+          id="bpRearImageInput"
+          type="file"
+          accept="image/png,.png"
+        >
+        <button id="bpRearImageUpload" type="button">
+          UPLOAD PNG TO GITHUB
+        </button>
+        <div id="bpRearImageStatus">
+          No new image selected.
+        </div>
       </div>
     </section>
     
@@ -478,6 +518,27 @@ const oledMesh = new THREE.Mesh(
 oledMesh.frustumCulled = false;
 scene.add(oledMesh);
 
+// The physical OLED solver mesh remains available for
+// calculations, but the visible display is one continuous mesh.
+oledMesh.visible = false;
+
+const unifiedDisplayMaterial = new THREE.MeshStandardMaterial({
+  color: 0xe8f2f5,
+  metalness: 0.08,
+  roughness: 0.32,
+  side: THREE.DoubleSide
+});
+
+const unifiedDisplayMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  unifiedDisplayMaterial
+);
+
+unifiedDisplayMesh.name = "BP_V3_UNIFIED_DISPLAY_SURFACE";
+unifiedDisplayMesh.frustumCulled = false;
+unifiedDisplayMesh.renderOrder = 8;
+scene.add(unifiedDisplayMesh);
+
 
 
 // ============================================================
@@ -597,6 +658,55 @@ const movingPlate = makePlate(cdMaterial);
 movingPlate.position.y = PLATE_THICKNESS / 2;
 movingPlateAssembly.add(movingPlate);
 
+// Transparent PNG overlay on the OUTSIDE / rear face of CD.
+// It follows the moving plate because it is its child.
+const cdRearImageMaterial = new THREE.MeshBasicMaterial({
+  transparent: true,
+  depthTest: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1
+});
+
+const cdRearImageMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(PLATE_LENGTH, PLATE_WIDTH),
+  cdRearImageMaterial
+);
+
+cdRearImageMesh.name = "BP_V3_CD_REAR_TRANSPARENT_IMAGE";
+cdRearImageMesh.rotation.x = -Math.PI / 2;
+cdRearImageMesh.position.y =
+  PLATE_THICKNESS / 2 + 0.035;
+
+movingPlate.add(cdRearImageMesh);
+
+window.bpV3ApplyBacksideImage = function(source) {
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin("anonymous");
+
+  loader.load(
+    source,
+    texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy =
+        renderer.capabilities.getMaxAnisotropy();
+
+      const previous = cdRearImageMaterial.map;
+      cdRearImageMaterial.map = texture;
+      cdRearImageMaterial.needsUpdate = true;
+
+      if (previous) previous.dispose();
+    },
+    undefined,
+    error => {
+      console.warn("CD rear PNG could not be loaded:", error);
+    }
+  );
+};
+
 // ============================================================
 // V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
 // Mathematical boundary only. Attached to movingGroup.
@@ -648,6 +758,168 @@ movingGroup.add(oledGuideLine);
 // ============================================================
 
 // ============================================================
+
+// ============================================================
+// V3 UNIFIED DISPLAY SURFACE
+// One BufferGeometry / one Mesh:
+// AB top -> physical OLED Water-drop -> CD underside.
+// Uses the exact samples returned by the existing V3 solver.
+// ============================================================
+
+function updateUnifiedDisplaySurface(samples) {
+
+  if (!samples || samples.length < 2) {
+    throw new Error("Unified display: invalid OLED samples.");
+  }
+
+  const widthSegments = 32;
+  const abSegments = 24;
+  const cdSegments = 24;
+
+  const rows = [];
+  const totalLength =
+    PLATE_LENGTH * 2 + OLED_DEVELOPED_LENGTH;
+
+  // AB top face: left edge to right edge.
+  const abY =
+    fixedPlate.position.y +
+    PLATE_THICKNESS / 2 +
+    0.12;
+
+  for (let i = 0; i <= abSegments; i++) {
+    const f = i / abSegments;
+
+    rows.push({
+      x: -PLATE_LENGTH / 2 + PLATE_LENGTH * f,
+      y: abY,
+      z: 0,
+      distance: PLATE_LENGTH * f
+    });
+  }
+
+  // OLED: exact V3 solver samples.
+  // Skip first sample because AB already ends there.
+  for (let i = 1; i < samples.length; i++) {
+
+    const item = samples[i];
+
+    const normal = new THREE.Vector3(
+      -item.tangent.y,
+      item.tangent.x,
+      0
+    ).normalize();
+
+    const point = item.point.clone().addScaledVector(
+      normal,
+      OLED_THICKNESS / 2 + 0.12
+    );
+
+    rows.push({
+      x: point.x,
+      y: point.y,
+      z: 0,
+      distance:
+        PLATE_LENGTH +
+        OLED_DEVELOPED_LENGTH *
+        (i / (samples.length - 1))
+    });
+  }
+
+  // CD underside: start at the same right-side attachment
+  // as P3, then continue across the moving plate.
+  const cdY =
+    movingPlate.position.y -
+    PLATE_THICKNESS / 2 -
+    0.12;
+
+  for (let i = 1; i <= cdSegments; i++) {
+
+    const f = i / cdSegments;
+
+    const localPoint = new THREE.Vector3(
+      movingPlateAssembly.position.x +
+        PLATE_LENGTH / 2 -
+        PLATE_LENGTH * f,
+      cdY,
+      0
+    );
+
+    const worldPoint = localPoint
+      .applyEuler(movingGroup.rotation)
+      .add(movingGroup.position);
+
+    rows.push({
+      x: worldPoint.x,
+      y: worldPoint.y,
+      z: worldPoint.z,
+      distance:
+        PLATE_LENGTH +
+        OLED_DEVELOPED_LENGTH +
+        PLATE_LENGTH * f
+    });
+  }
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const rowSize = widthSegments + 1;
+
+  for (let i = 0; i < rows.length; i++) {
+
+    const row = rows[i];
+    const u = row.distance / totalLength;
+
+    for (let j = 0; j <= widthSegments; j++) {
+
+      const v = j / widthSegments;
+      const z = -PLATE_WIDTH / 2 + PLATE_WIDTH * v;
+
+      positions.push(
+        row.x,
+        row.y,
+        row.z + z
+      );
+
+      uvs.push(u, 1 - v);
+    }
+  }
+
+  for (let i = 0; i < rows.length - 1; i++) {
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = i * rowSize + j;
+      const b = (i + 1) * rowSize + j;
+      const c = i * rowSize + j + 1;
+      const d = (i + 1) * rowSize + j + 1;
+
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const next = new THREE.BufferGeometry();
+
+  next.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
+
+  next.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(uvs, 2)
+  );
+
+  next.setIndex(indices);
+  next.computeVertexNormals();
+  next.computeBoundingBox();
+  next.computeBoundingSphere();
+
+  const previous = unifiedDisplayMesh.geometry;
+  unifiedDisplayMesh.geometry = next;
+  unifiedDisplayMesh.visible = true;
+
+  if (previous) previous.dispose();
+}
+
 // PHYSICAL FLEXIBLE OLED — CONTINUOUS WATER-DROP WORKFLOW
 //
 // Restored V2 two-section Bezier construction.
@@ -1344,6 +1616,9 @@ function updateOLED() {
 
   previousGeometry.dispose();
 
+  // Update the single visible AB + OLED + CD display surface.
+  updateUnifiedDisplaySurface(samples);
+
   document.getElementById(
     "oledLengthValue"
   ).textContent =
@@ -1988,6 +2263,102 @@ window.getSheetState = function() {
       html_url: result.content?.html_url || null
     };
   }
+
+
+  // ----------------------------------------------------------
+  // CD REAR TRANSPARENT PNG — USES THE SAME VALIDATED TOKEN
+  // ----------------------------------------------------------
+
+  const rearInput = document.getElementById("bpRearImageInput");
+  const rearButton = document.getElementById("bpRearImageUpload");
+  const rearStatus = document.getElementById("bpRearImageStatus");
+
+  const REAR_IMAGE_PATH = "assets/cd-backside-overlay.png";
+  let rearUploadBusy = false;
+
+  rearButton.addEventListener("click", async () => {
+
+    if (rearUploadBusy) return;
+
+    if (!cachedToken) {
+      rearStatus.textContent =
+        "Validate your GitHub token above first.";
+      return;
+    }
+
+    const file = rearInput.files && rearInput.files[0];
+
+    if (!file) {
+      rearStatus.textContent = "Select a transparent PNG first.";
+      return;
+    }
+
+    if (file.type !== "image/png") {
+      rearStatus.textContent = "Only PNG images are accepted.";
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      rearStatus.textContent = "PNG is too large. Maximum: 15 MB.";
+      return;
+    }
+
+    rearUploadBusy = true;
+    rearButton.disabled = true;
+    rearStatus.textContent = "Preparing PNG...";
+
+    try {
+
+      const encoded = await blobToBase64(file);
+
+      rearStatus.textContent = "Uploading PNG to GitHub...";
+
+      const result = await uploadGitHubFile(
+        REAR_IMAGE_PATH,
+        encoded,
+        "Update V3 CD rear transparent PNG overlay"
+      );
+
+      // Apply the exact uploaded image immediately.
+      window.bpV3ApplyBacksideImage(
+        "data:image/png;base64," + encoded
+      );
+
+      rearStatus.textContent =
+        "SUCCESS — PNG uploaded and applied to CD rear surface. " +
+        "GitHub: " + REAR_IMAGE_PATH;
+
+      if (result.html_url) {
+        const link = document.createElement("a");
+        link.href = result.html_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open uploaded PNG on GitHub";
+        link.style.display = "block";
+        link.style.color = "#75baff";
+        rearStatus.appendChild(link);
+      }
+
+    } catch (error) {
+
+      rearStatus.textContent =
+        "PNG upload failed: " +
+        String(error.message || error);
+
+      recordError("cd-rear-image-upload", error.message);
+
+    } finally {
+      rearUploadBusy = false;
+      rearButton.disabled = false;
+    }
+  });
+
+  // Load the previously uploaded image when V3 opens.
+  window.bpV3ApplyBacksideImage(
+    "https://raw.githubusercontent.com/" +
+    REPO + "/" + BRANCH + "/" +
+    REAR_IMAGE_PATH + "?v=" + Date.now()
+  );
 
   function openCropper(sourceCanvas) {
     return new Promise((resolve, reject) => {
