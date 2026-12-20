@@ -362,6 +362,23 @@ strong {
       Angle: <span id="angleValue">0</span>°
     </div>
 
+    <label class="control-label" for="backsideBlurSlider">
+      BACKSIDE BLUR STRENGTH
+    </label>
+
+    <input
+      id="backsideBlurSlider"
+      type="range"
+      min="0"
+      max="60"
+      step="1"
+      value="32"
+    >
+
+    <div class="angle-readout">
+      Blur radius: <span id="backsideBlurValue">32</span> px
+    </div>
+
 
     <div class="status">
       <strong>AB PLATE</strong><br>
@@ -521,9 +538,32 @@ const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
 // Opposite physical side receives a soft blur.
 // ============================================================
 
-const BACKSIDE_BLUR_RADIUS_PX = 9.0;
+let backsideBlurRadiusPx = 32.0;
+let backsideBlurUniform = null;
 
 unifiedDisplayMaterial.onBeforeCompile = (shader) => {
+
+  shader.uniforms.bpBacksideBlurRadius = {
+    value: backsideBlurRadiusPx
+  };
+
+  backsideBlurUniform =
+    shader.uniforms.bpBacksideBlurRadius;
+
+  const commonChunk = "#include <common>";
+
+  if (
+    shader.fragmentShader.split(commonChunk).length - 1 !== 1
+  ) {
+    throw new Error(
+      "BP V3 — common shader anchor mismatch."
+    );
+  }
+
+  shader.fragmentShader = shader.fragmentShader.replace(
+    commonChunk,
+    commonChunk + "\\nuniform float bpBacksideBlurRadius;"
+  );
 
   const mapChunk = "#include <map_fragment>";
 
@@ -545,7 +585,7 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
     // Opposite physical side: soft blur.
     vec2 bpBlurStep =
       vec2(1.0 / 1280.0, 1.0 / 720.0)
-      * ${BACKSIDE_BLUR_RADIUS_PX.toFixed(1)};
+      * bpBacksideBlurRadius;
 
     sampledDiffuseColor =
       texture2D(map, vMapUv) * 0.20;
@@ -2168,6 +2208,30 @@ const rotationSlider =
 
 rotationSlider.addEventListener("input", () => {
   setPlateAngle(rotationSlider.value);
+});
+
+// ============================================================
+// BACKSIDE BLUR STRENGTH CONTROL
+// ============================================================
+
+const backsideBlurSlider =
+  document.getElementById("backsideBlurSlider");
+
+const backsideBlurValue =
+  document.getElementById("backsideBlurValue");
+
+backsideBlurSlider.addEventListener("input", () => {
+
+  backsideBlurRadiusPx =
+    Number(backsideBlurSlider.value);
+
+  backsideBlurValue.textContent =
+    String(backsideBlurRadiusPx);
+
+  if (backsideBlurUniform) {
+    backsideBlurUniform.value =
+      backsideBlurRadiusPx;
+  }
 });
 
 // ============================================================
