@@ -1,0 +1,129 @@
+{
+  "reportType": "BLUCKY_V3_SCREENSHOT_INSPECTION",
+  "project": "BLUCKY PRIME Foldable OLED V3",
+  "createdAt": "2026-12-20T06:37:57.312Z",
+  "screenshot": {
+    "file": "inspection/crops/v3-2026-12-20T06-37-57-312Z.png",
+    "format": "image/png",
+    "originalViewportCapture": {
+      "width": 848,
+      "height": 896
+    },
+    "crop": {
+      "x": 52,
+      "y": 352,
+      "width": 794,
+      "height": 544
+    },
+    "finalImage": {
+      "width": 794,
+      "height": 544
+    },
+    "github": {
+      "path": "inspection/crops/v3-2026-12-20T06-37-57-312Z.png",
+      "sha": "5895766971f5ed7cd4d5b28c3d7cabb5138b3408",
+      "html_url": "https://github.com/bluckyprime/virtual-laptop/blob/main/inspection/crops/v3-2026-12-20T06-37-57-312Z.png"
+    }
+  },
+  "technicalState": {
+    "project": "BLUCKY PRIME FOLDABLE OLED V3",
+    "capturedAt": "2026-12-20T06:37:57.313Z",
+    "fixedDesign": {
+      "plateLengthMM": 215.625,
+      "plateWidthMM": 400,
+      "plateThicknessMM": 0.5,
+      "oledWidthMM": 400,
+      "oledThicknessMM": 0.5,
+      "oledDevelopedLengthMM": 38.5,
+      "oledFlexibilityPercent": 7
+    },
+    "guide": {
+      "extraLengthMM": 20,
+      "verticalOffsetMM": 0.3,
+      "minX": -235.625,
+      "maxX": 0,
+      "y": 0.8,
+      "visible": true,
+      "calculationIndependentOfVisibility": true
+    },
+    "controls": {
+      "currentAngleDegrees": 0,
+      "rotationSliderValue": "0",
+      "displayedAngle": "0",
+      "labelsVisible": true,
+      "guideLineVisible": true
+    },
+    "oled": {
+      "displayedLengthAndStatus": "38.50 / 38.50 mm",
+      "solverStatus": "Two-section Water-drop — active",
+      "vertexCount": 10626,
+      "indexCount": 63744
+    },
+    "movement": {
+      "movingGroupRotationZRadians": 0,
+      "movingGroupPosition": {
+        "x": 127.8125,
+        "y": 0,
+        "z": 0
+      }
+    },
+    "camera": {
+      "position": {
+        "x": -120.39133599745128,
+        "y": 45.51159536108379,
+        "z": 541.4190806615867
+      },
+      "orbitTarget": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    "browser": {
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "language": "en-GB",
+      "viewport": {
+        "width": 423,
+        "height": 746,
+        "devicePixelRatio": 1.7000000476837158
+      },
+      "errors": [
+        {
+          "time": "2026-12-20T06:37:41.000Z",
+          "type": "cd-rear-image-startup",
+          "message": "window.bpV3ApplyBacksideImage is not a function"
+        },
+        {
+          "time": "2026-12-20T06:37:54.253Z",
+          "type": "screenshot-workflow",
+          "message": "Crop cancelled by user."
+        }
+      ]
+    },
+    "simulator": {
+      "renderer": "Three.js 0.160.0",
+      "webGLCanvasAvailable": true,
+      "preserveDrawingBuffer": true,
+      "screenshotWorkflow": "V3 independent workflow"
+    }
+  },
+  "browserErrors": [
+    {
+      "time": "2026-12-20T06:37:41.000Z",
+      "type": "cd-rear-image-startup",
+      "message": "window.bpV3ApplyBacksideImage is not a function"
+    },
+    {
+      "time": "2026-12-20T06:37:54.253Z",
+      "type": "screenshot-workflow",
+      "message": "Crop cancelled by user."
+    }
+  ],
+  "workflow": {
+    "version": "V3 independent screenshot workflow",
+    "html2canvas": "1.4.1",
+    "manualCrop": true,
+    "tokenStorage": "page memory only",
+    "tokenPersistedToLocalStorage": false
+  }
+}
