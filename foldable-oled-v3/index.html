@@ -422,6 +422,23 @@ strong {
       Separation: <span id="bodyPlateGapValue">10.0</span> mm
     </div>
 
+    <label class="control-label" for="bodyPlateExtensionSlider">
+      OLED SIDE PLATE EXTENSION
+    </label>
+
+    <input
+      id="bodyPlateExtensionSlider"
+      type="range"
+      min="0"
+      max="215.625"
+      step="0.5"
+      value="0"
+    >
+
+    <div class="angle-readout">
+      Extension: <span id="bodyPlateExtensionValue">0.0</span> mm
+    </div>
+
     <label class="control-label" for="backsideBlurSlider">
       BACKSIDE BLUR STRENGTH
     </label>
@@ -1576,17 +1593,46 @@ const bodyPlateGeometry = new THREE.BoxGeometry(
   PLATE_WIDTH
 );
 
-const bodyPlateMaterial = new THREE.MeshStandardMaterial({
-  color: 0xf2f2ed,
-  metalness: 0.12,
-  roughness: 0.72,
-  emissive: 0x000000,
-  emissiveIntensity: 0
-});
+// Separate physical finishes for top, underside and edges.
+// BoxGeometry material order: +X, -X, +Y, -Y, +Z, -Z.
+const bodyPlateMaterials = [
+  new THREE.MeshStandardMaterial({
+    color: 0xd5d8dc,
+    metalness: 0.12,
+    roughness: 0.72
+  }),
+  new THREE.MeshStandardMaterial({
+    color: 0xd5d8dc,
+    metalness: 0.12,
+    roughness: 0.72
+  }),
+  // Top surface
+  new THREE.MeshStandardMaterial({
+    color: 0xf2f2ed,
+    metalness: 0.12,
+    roughness: 0.72
+  }),
+  // Bottom / underside surface
+  new THREE.MeshStandardMaterial({
+    color: 0xe2e5e8,
+    metalness: 0.12,
+    roughness: 0.72
+  }),
+  new THREE.MeshStandardMaterial({
+    color: 0xd5d8dc,
+    metalness: 0.12,
+    roughness: 0.72
+  }),
+  new THREE.MeshStandardMaterial({
+    color: 0xd5d8dc,
+    metalness: 0.12,
+    roughness: 0.72
+  })
+];
 
 const bodyPlateMesh = new THREE.Mesh(
   bodyPlateGeometry,
-  bodyPlateMaterial
+  bodyPlateMaterials
 );
 
 bodyPlateMesh.position.set(
@@ -1617,6 +1663,26 @@ function setBodyPlateGap(value) {
 }
 
 setBodyPlateGap(BODY_PLATE_INITIAL_GAP);
+
+// Extend only toward the OLED / pivot (+X) side.
+// The opposite edge remains fixed.
+function setBodyPlateExtension(value) {
+  const extension = THREE.MathUtils.clamp(
+    Number(value),
+    0,
+    215.625
+  );
+
+  const totalLength = PLATE_LENGTH + extension;
+
+  bodyPlateMesh.scale.x = totalLength / PLATE_LENGTH;
+  bodyPlateMesh.position.x = extension / 2;
+
+  document.getElementById("bodyPlateExtensionValue").textContent =
+    extension.toFixed(1);
+}
+
+setBodyPlateExtension(0);
 
 // ============================================================
 // PLATE CD — UPPER PLATE
@@ -2620,6 +2686,13 @@ const bodyPlateGapSlider =
 
 bodyPlateGapSlider.addEventListener("input", () => {
   setBodyPlateGap(bodyPlateGapSlider.value);
+});
+
+const bodyPlateExtensionSlider =
+  document.getElementById("bodyPlateExtensionSlider");
+
+bodyPlateExtensionSlider.addEventListener("input", () => {
+  setBodyPlateExtension(bodyPlateExtensionSlider.value);
 });
 
 // ============================================================
