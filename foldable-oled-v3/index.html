@@ -40,19 +40,6 @@ html, body {
   height: 100%;
 }
 
-#info {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  padding: 10px 12px;
-  background: rgba(5, 13, 25, .82);
-  border: 1px solid #29415e;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.7;
-  pointer-events: none;
-}
-
 #controls {
   height: 40%;
   min-height: 0;
@@ -270,11 +257,6 @@ strong {
 <div id="app">
 
   <div id="viewport">
-    <div id="info">
-      BLUCKY PRIME<br>
-      FOLDABLE OLED V3<br>
-      STAGE 02 — FLEXIBLE OLED
-    </div>
   </div>
 
   <div id="controls">
@@ -1181,17 +1163,18 @@ function oledSolveWaterDrop(
 
 function updateOLED() {
 
-  // AB right/pivot-side attachment.
+  // Attach at the centre of the AB plate's exposed end face.
+  // Both skins of the OLED then match the 0.5 mm plate edges.
   const P0 = new THREE.Vector3(
     PLATE_LENGTH / 2,
-    0,
+    fixedPlate.position.y,
     0
   );
 
-  // Corresponding CD pivot-side attachment.
+  // Attach at the centre of the CD end face in movingGroup space.
   const P3 = new THREE.Vector3(
     -PIVOT_OFFSET,
-    0,
+    movingPlate.position.y,
     0
   )
     .applyEuler(movingGroup.rotation)
