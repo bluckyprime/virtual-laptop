@@ -355,7 +355,12 @@ strong {
       </div>
 
       <div class="bpRearUpload">
-        <div class="bpV3SSTitle">V2 DISPLAY TEST ANIMATION</div>
+        <div class="bpV3SSTitle">DISPLAY VIDEO INPUT</div>
+        <input
+          id="bpDisplayVideoFile"
+          type="file"
+          accept="video/mp4,video/webm,video/ogg"
+        >
         <div id="displayVideoControls">
           <button id="videoPlayPause" type="button" class="active">
             Pause video
@@ -1233,6 +1238,25 @@ function drawDisplayVideo(t){
  const w=displayCanvas.width;
  const h=displayCanvas.height;
 
+ // Uploaded video is drawn into the SAME display canvas/texture.
+ if (
+   window.bpUploadedDisplayVideo &&
+   window.bpUploadedDisplayVideo.readyState >= 2
+ ) {
+   const v = window.bpUploadedDisplayVideo;
+   const scale = Math.max(w / v.videoWidth, h / v.videoHeight);
+   const dw = v.videoWidth * scale;
+   const dh = v.videoHeight * scale;
+   const dx = (w - dw) / 2;
+   const dy = (h - dh) / 2;
+
+   c.fillStyle = "#000000";
+   c.fillRect(0, 0, w, h);
+   c.drawImage(v, dx, dy, dw, dh);
+   displayTexture.needsUpdate = true;
+   return;
+ }
+
  // Bright warm-white background
  const bg=c.createLinearGradient(0,0,w,h);
  bg.addColorStop(0,"#ffffff");
@@ -1387,6 +1411,69 @@ document.getElementById("videoPlayPause").addEventListener(
 );
 
 updateDisplayVideoControl();
+
+const bpVideoInput = document.getElementById("bpDisplayVideoFile");
+
+bpVideoInput.addEventListener("change", async () => {
+  const file = bpVideoInput.files && bpVideoInput.files[0];
+  if (!file) return;
+
+  if (window.bpUploadedDisplayVideo) {
+    window.bpUploadedDisplayVideo.pause();
+    window.bpUploadedDisplayVideo.removeAttribute("src");
+    window.bpUploadedDisplayVideo.load();
+    if (window.bpUploadedDisplayVideoURL) {
+      URL.revokeObjectURL(window.bpUploadedDisplayVideoURL);
+    }
+  }
+
+  const video = document.createElement("video");
+  const videoURL = URL.createObjectURL(file);
+
+  video.src = videoURL;
+  video.loop = true;
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+
+  window.bpUploadedDisplayVideo = video;
+  window.bpUploadedDisplayVideoURL = videoURL;
+
+  const status = document.getElementById("videoState");
+  status.textContent = "LOADING VIDEO...";
+
+  try {
+    await new Promise((resolve, reject) => {
+      video.addEventListener("loadeddata", resolve, { once: true });
+      video.addEventListener("error", reject, { once: true });
+      video.load();
+    });
+
+    displayVideoPlaying = true;
+    displayLastFrameTime = performance.now();
+    await video.play();
+
+    status.textContent = "UPLOADED · " + file.name;
+    updateDisplayVideoControl();
+  } catch (error) {
+    status.textContent = "VIDEO ERROR · " + error.message;
+    console.error("BLUCKY video upload error:", error);
+  }
+});
+
+const bpOriginalPlayHandler = document.getElementById("videoPlayPause");
+bpOriginalPlayHandler.addEventListener("click", () => {
+  const video = window.bpUploadedDisplayVideo;
+  if (!video) return;
+
+  if (displayVideoPlaying) {
+    video.pause();
+  } else {
+    video.play().catch(error => {
+      console.error("Video playback error:", error);
+    });
+  }
+});
 
 
 unifiedDisplayMaterial.map = displayTexture;
@@ -2864,7 +2951,13 @@ function animate() {
       0.05
     );
 
-    drawDisplayVideo(displayVideoTime);
+    if (window.bpUploadedDisplayVideo) {
+      if (!window.bpUploadedDisplayVideo.paused) {
+        displayTexture.needsUpdate = true;
+      }
+    } else {
+      drawDisplayVideo(displayVideoTime);
+    }
   }
 
   displayLastFrameTime = now;
