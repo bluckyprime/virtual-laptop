@@ -415,7 +415,7 @@ strong {
       min="0"
       max="100"
       step="0.5"
-      value="10"
+      value="0"
     >
 
     <div class="angle-readout">
@@ -874,6 +874,7 @@ const displayEdgeHighlight = new THREE.LineSegments(
 displayEdgeHighlight.name = "BP_V3_DISPLAY_EDGE_HIGHLIGHT";
 displayEdgeHighlight.frustumCulled = false;
 displayEdgeHighlight.renderOrder = 10;
+displayEdgeHighlight.visible = false;
 scene.add(displayEdgeHighlight);
 
 function updateDisplayEdgeShell(rows) {
@@ -1582,7 +1583,7 @@ const fixedBodyY = -DISPLAY_BODY_THICKNESS / 2;
 // ============================================================
 
 const BODY_PLATE_THICKNESS = 4.5;
-const BODY_PLATE_INITIAL_GAP = 10;
+const BODY_PLATE_INITIAL_GAP = 0;
 
 const bodyPlateGroup = new THREE.Group();
 scene.add(bodyPlateGroup);
