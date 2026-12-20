@@ -253,20 +253,26 @@ strong {
   color: #dcecff;
   font-size: 12px;
 }
-#bpRearImageStatus,
-#bpV3VideoStatus {
+#bpRearImageStatus {
   color: #9fb4cc;
   font-size: 11px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.bpVideoActions {
+#displayVideoControls {
   display: flex;
-  gap: 8px;
-  margin: 8px 0;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
 }
-.bpVideoActions button {
-  flex: 1;
+#videoPlayPause {
+  width: auto;
+  min-width: 110px;
+  margin: 0;
+}
+#videoState {
+  font-size: 11px;
+  color: #8fbfff;
 }
 </style>
 
@@ -343,22 +349,12 @@ strong {
       </div>
 
       <div class="bpRearUpload">
-        <div class="bpV3SSTitle">CONTINUOUS DISPLAY VIDEO</div>
-        <div class="bpV3SSDescription">
-          Select an MP4 or WebM video to test it across
-          the AB plate, flexible OLED and CD display surface.
-        </div>
-        <input
-          id="bpV3VideoInput"
-          type="file"
-          accept="video/mp4,video/webm,.mp4,.webm"
-        >
-        <div class="bpVideoActions">
-          <button id="bpV3VideoPlay" type="button">PLAY VIDEO</button>
-          <button id="bpV3VideoPause" type="button">PAUSE</button>
-        </div>
-        <div id="bpV3VideoStatus">
-          Select a video to begin.
+        <div class="bpV3SSTitle">V2 DISPLAY TEST ANIMATION</div>
+        <div id="displayVideoControls">
+          <button id="videoPlayPause" type="button" class="active">
+            Pause video
+          </button>
+          <span id="videoState">DISPLAY TEST VIDEO · PLAYING</span>
         </div>
       </div>
     </section>
@@ -551,11 +547,10 @@ scene.add(oledMesh);
 // calculations, but the visible display is one continuous mesh.
 oledMesh.visible = false;
 
-const unifiedDisplayMaterial = new THREE.MeshStandardMaterial({
-  color: 0xe8f2f5,
-  metalness: 0.08,
-  roughness: 0.32,
-  side: THREE.DoubleSide
+const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  side: THREE.DoubleSide,
+  toneMapped: false
 });
 
 const unifiedDisplayMesh = new THREE.Mesh(
@@ -570,97 +565,195 @@ scene.add(unifiedDisplayMesh);
 
 
 // ============================================================
-// V3 LOCAL VIDEO DISPLAY
-// One VideoTexture mapped to the unified AB/OLED/CD mesh.
-// The video is local to this browser session; no upload.
+// ============================================================
+// ORIGINAL V2 DISPLAY TEST ANIMATION
+// Exact 1280x720 CanvasTexture and drawing logic from V2.
+// One texture across AB + OLED + CD unified surface.
 // ============================================================
 
-const bpV3Video = document.createElement("video");
-bpV3Video.loop = true;
-bpV3Video.muted = true;
-bpV3Video.playsInline = true;
-bpV3Video.preload = "auto";
+const displayCanvas=document.createElement("canvas");
+displayCanvas.width=1280;
+displayCanvas.height=720;
 
-let bpV3VideoObjectURL = null;
-let bpV3VideoTexture = null;
+const displayContext=displayCanvas.getContext("2d",{alpha:false});
+const displayTexture=new THREE.CanvasTexture(displayCanvas);
 
-const bpV3VideoInput =
-  document.getElementById("bpV3VideoInput");
-
-const bpV3VideoPlay =
-  document.getElementById("bpV3VideoPlay");
-
-const bpV3VideoPause =
-  document.getElementById("bpV3VideoPause");
-
-const bpV3VideoStatus =
-  document.getElementById("bpV3VideoStatus");
-
-bpV3VideoInput.addEventListener("change", () => {
-
-  const file = bpV3VideoInput.files &&
-    bpV3VideoInput.files[0];
-
-  if (!file) return;
-
-  if (!["video/mp4", "video/webm"].includes(file.type)) {
-    bpV3VideoStatus.textContent =
-      "Please select an MP4 or WebM video.";
-    return;
-  }
-
-  if (bpV3VideoObjectURL) {
-    URL.revokeObjectURL(bpV3VideoObjectURL);
-  }
-
-  bpV3Video.pause();
-
-  bpV3VideoObjectURL = URL.createObjectURL(file);
-  bpV3Video.src = bpV3VideoObjectURL;
-  bpV3Video.load();
-
-  if (!bpV3VideoTexture) {
-    bpV3VideoTexture = new THREE.VideoTexture(bpV3Video);
-    bpV3VideoTexture.colorSpace = THREE.SRGBColorSpace;
-    bpV3VideoTexture.minFilter = THREE.LinearFilter;
-    bpV3VideoTexture.magFilter = THREE.LinearFilter;
-    bpV3VideoTexture.generateMipmaps = false;
-  }
-
-  unifiedDisplayMaterial.map = bpV3VideoTexture;
-  unifiedDisplayMaterial.color.set(0xffffff);
-  unifiedDisplayMaterial.needsUpdate = true;
-
-  bpV3VideoStatus.textContent =
-    "Video loaded — press PLAY VIDEO.";
-});
-
-bpV3VideoPlay.addEventListener("click", async () => {
-  if (!bpV3Video.src) {
-    bpV3VideoStatus.textContent =
-      "Select a video file first.";
-    return;
-  }
-
-  try {
-    await bpV3Video.play();
-    bpV3VideoStatus.textContent = "VIDEO PLAYING";
-  } catch (error) {
-    bpV3VideoStatus.textContent =
-      "Playback error: " + error.message;
-  }
-});
-
-bpV3VideoPause.addEventListener("click", () => {
-  bpV3Video.pause();
-  bpV3VideoStatus.textContent = "VIDEO PAUSED";
-});
-
-
-
+displayTexture.colorSpace=THREE.SRGBColorSpace;
+displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 
 
 // ============================================================
+// Backside blur uses the original displayTexture directly.
+
+let displayVideoPlaying=true;
+let displayVideoTime=0;
+let displayLastFrameTime=performance.now();
+
+
+function drawDisplayVideo(t){
+ const c=displayContext;
+ const w=displayCanvas.width;
+ const h=displayCanvas.height;
+
+ // Bright warm-white background
+ const bg=c.createLinearGradient(0,0,w,h);
+ bg.addColorStop(0,"#ffffff");
+ bg.addColorStop(.48,"#fffbea");
+ bg.addColorStop(1,"#effff1");
+
+ c.fillStyle=bg;
+ c.fillRect(0,0,w,h);
+
+ // Large soft colorful light fields
+ function glow(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);
+  g.addColorStop(1,"rgba(255,255,255,0)");
+  c.fillStyle=g;
+  c.fillRect(x-r,y-r,r*2,r*2);
+ }
+
+ glow(230,230,330,"rgba(255,40,55,.42)");
+ glow(1000,180,340,"rgba(255,210,0,.48)");
+ glow(720,570,380,"rgba(20,210,90,.38)");
+
+ // Colorful flowing ribbons
+ const ribbons=[
+  {color:"#ff2638",y:210,phase:0,amp:85},
+  {color:"#ffd400",y:350,phase:2,amp:75},
+  {color:"#14c957",y:490,phase:4,amp:95}
+ ];
+
+ ribbons.forEach((r,i)=>{
+  c.beginPath();
+  for(let x=0;x<=w;x+=8){
+   const y=r.y+
+    Math.sin(x*.006+t*.8+r.phase)*r.amp+
+    Math.sin(x*.013-t*.5)*25;
+   if(x===0)c.moveTo(x,y);
+   else c.lineTo(x,y);
+  }
+  c.lineWidth=65;
+  c.lineCap="round";
+  c.strokeStyle=r.color;
+  c.globalAlpha=.78;
+  c.stroke();
+  c.globalAlpha=1;
+ });
+
+ // Bright translucent glass-like circles
+ const shapes=[
+  {x:250,y:350,r:105,color:"#ff2638"},
+  {x:520,y:235,r:90,color:"#ffd400"},
+  {x:790,y:390,r:120,color:"#16c95a"},
+  {x:1050,y:250,r:100,color:"#ff7a24"}
+ ];
+
+ shapes.forEach((s,i)=>{
+  const x=s.x+Math.sin(t*.65+i)*22;
+  const y=s.y+Math.cos(t*.55+i)*16;
+
+  const g=c.createRadialGradient(
+   x-s.r*.35,y-s.r*.4,5,x,y,s.r
+  );
+  g.addColorStop(0,"#ffffff");
+  g.addColorStop(.2,s.color);
+  g.addColorStop(1,s.color);
+
+  c.save();
+  c.shadowColor=s.color;
+  c.shadowBlur=24;
+  c.beginPath();
+  c.arc(x,y,s.r,0,Math.PI*2);
+  c.fillStyle=g;
+  c.fill();
+  c.restore();
+
+  // White highlight
+  c.beginPath();
+  c.arc(x-s.r*.28,y-s.r*.32,s.r*.13,0,Math.PI*2);
+  c.fillStyle="rgba(255,255,255,.72)";
+  c.fill();
+ });
+
+ // Small bright moving particles
+ for(let i=0;i<65;i++){
+  const x=(i*197+t*48)%(w+40)-20;
+  const y=(i*113)%h;
+  const colors=["#ff2638","#ffd400","#12bd50","#ff7a24"];
+
+  c.beginPath();
+  c.arc(x,y,3+(i%4),0,Math.PI*2);
+  c.fillStyle=colors[i%colors.length];
+  c.globalAlpha=.75;
+  c.fill();
+  c.globalAlpha=1;
+ }
+
+ // Fine white highlights
+ const shine=(t*260)%(w+300)-150;
+ const sg=c.createLinearGradient(shine-100,0,shine+100,0);
+ sg.addColorStop(0,"rgba(255,255,255,0)");
+ sg.addColorStop(.5,"rgba(255,255,255,.75)");
+ sg.addColorStop(1,"rgba(255,255,255,0)");
+ c.fillStyle=sg;
+ c.fillRect(shine-100,0,200,h);
+
+ // Branding
+ c.textAlign="left";
+ c.fillStyle="#183b25";
+ c.font="bold 42px Arial";
+ c.letterSpacing="7px";
+ c.fillText("BLUCKY PRIME",64,82);
+
+ c.fillStyle="#536b57";
+ c.font="20px Arial";
+ c.letterSpacing="4px";
+ c.fillText("VIVID FLEX DISPLAY TEST",68,116);
+
+ c.textAlign="right";
+ c.fillStyle="rgba(25,65,35,.7)";
+ c.font="16px Arial";
+ c.letterSpacing="3px";
+ c.fillText("RED  /  YELLOW  /  GREEN",w-65,h-48);
+
+ displayTexture.needsUpdate=true;
+
+ // Keep the backside synchronized with the same image.
+ // Backside shader samples displayTexture directly.
+}
+
+
+drawDisplayVideo(0);
+
+function updateDisplayVideoControl(){
+ const b=document.getElementById("videoPlayPause");
+ const s=document.getElementById("videoState");
+
+ b.textContent=displayVideoPlaying
+  ?"Pause video":"Play video";
+
+ b.classList.toggle("active",displayVideoPlaying);
+
+ s.textContent=displayVideoPlaying
+  ?"DISPLAY TEST VIDEO · PLAYING"
+  :"DISPLAY TEST VIDEO · PAUSED";
+}
+
+document.getElementById("videoPlayPause").addEventListener(
+ "click",()=>{
+  displayVideoPlaying=!displayVideoPlaying;
+  displayLastFrameTime=performance.now();
+  updateDisplayVideoControl();
+ }
+);
+
+updateDisplayVideoControl();
+
+
+unifiedDisplayMaterial.map = displayTexture;
+unifiedDisplayMaterial.needsUpdate = true;
+
 // V2-STYLE RIGID PLATE BUILDER
 // ============================================================
 
@@ -796,10 +889,11 @@ const cdRearImageMesh = new THREE.Mesh(
 );
 
 cdRearImageMesh.name = "BP_V3_CD_REAR_TRANSPARENT_IMAGE";
-// Plane normal points toward the physical rear (-Y) face.
-cdRearImageMesh.rotation.x = Math.PI / 2;
+// Unified display occupies the CD underside (-Y).
+// Rear artwork belongs on the opposite outer face (+Y).
+cdRearImageMesh.rotation.x = -Math.PI / 2;
 cdRearImageMesh.position.y =
-  -PLATE_THICKNESS / 2 - 0.035;
+  PLATE_THICKNESS / 2 + 0.035;
 
 movingPlate.add(cdRearImageMesh);
 
@@ -2017,6 +2111,19 @@ window.addEventListener("resize", resize);
 function animate() {
 
   requestAnimationFrame(animate);
+
+  const now = performance.now();
+
+  if (displayVideoPlaying) {
+    displayVideoTime += Math.min(
+      (now - displayLastFrameTime) / 1000,
+      0.05
+    );
+
+    drawDisplayVideo(displayVideoTime);
+  }
+
+  displayLastFrameTime = now;
 
   orbit.update();
   renderer.render(scene, camera);
