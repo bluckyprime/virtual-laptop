@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLUCKY — Foldable OLED V3 | Stage 02</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #080e18;
+  color: #e7f0fa;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#viewport {
+  height: 88%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #080e18;
+}
+
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#controls {
+  height: 12%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 5px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  background: #0d1929;
+  border-top: 1px solid #29415e;
+}
+
+#controls input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+
+#controls .angle-readout {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+}
+
+.heading {
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.description {
+  color: #9fb4cc;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+
+button {
+  background: #12365b;
+  color: white;
+  border: 1px solid #3975ad;
+  border-radius: 7px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+button:active {
+  background: #1b4b78;
+}
+
+.control-label {
+  display: block;
+  font-size: 12px;
+  color: #b6c9dc;
+  margin: 12px 0 8px;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: #55aaff;
+  margin-bottom: 12px;
+}
+
+.angle-readout {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.status {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #b6c9dc;
+  border: 1px solid #29415e;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+strong {
+  color: #ffffff;
+}
+
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+
+
+</head>
+
+<body>
+<div id="app">
+
+  <div id="viewport">
+  </div>
+
+  <div id="controls">
+    <input
+      id="rotationSlider"
+      type="range"
+      min="0"
+      max="135"
+      step="1"
+      value="0"
+      aria-label="Laptop opening angle, 0 to 135 degrees"
+    >
+
+    <div class="angle-readout">
+      <span id="angleValue">0</span>°
+    </div>
+
+    <!-- Internal solver outputs; intentionally not visible. -->
+    <div hidden>
+      <span id="oledLengthValue">38.50 / 38.50 mm</span>
+      <span id="oledSolverValue">Initializing</span>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// ============================================================
+// FIXED V3 DIMENSIONS — MILLIMETRES
+// ============================================================
+
+const PLATE_LENGTH = 215.625;
+const PLATE_WIDTH = 400;
+const PLATE_THICKNESS = 0.5;
+
+// ============================================================
+// SCENE
+// ============================================================
+
+const viewport = document.getElementById("viewport");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080e18);
+
+const camera = new THREE.PerspectiveCamera(
+  38,
+  viewport.clientWidth / viewport.clientHeight,
+  0.1,
+  3000
+);
+
+camera.position.set(300, 260, 390);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: false
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+viewport.appendChild(renderer.domElement);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.06;
+orbit.target.set(0, 0, 0);
+orbit.update();
+
+// ============================================================
+// LIGHTING
+// ============================================================
+
+scene.add(
+  new THREE.HemisphereLight(0xd8e8ff, 0x17243a, 2.0)
+);
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+keyLight.position.set(250, 400, 300);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x4c91ff, 1.5);
+rimLight.position.set(-300, 180, -300);
+scene.add(rimLight);
+
+// ============================================================
+// MATERIALS
+// ============================================================
+
+const abMaterial = new THREE.MeshStandardMaterial({
+  color: 0x17436b,
+  metalness: 0.55,
+  roughness: 0.32
+});
+
+const cdMaterial = new THREE.MeshStandardMaterial({
+  color: 0xa9c1d8,
+  metalness: 0.58,
+  roughness: 0.28
+});
+
+const edgeMaterial = new THREE.MeshStandardMaterial({
+  color: 0x506b86,
+  metalness: 0.7,
+  roughness: 0.24
+});
+
+// ============================================================
+// FIXED OLED SPECIFICATIONS — FROM V2 DEFAULT SETTINGS
+// ============================================================
+
+const OLED_WIDTH = 400;
+const OLED_THICKNESS = 0.5;
+const OLED_DEVELOPED_LENGTH = 38.5;
+const OLED_FLEXIBILITY_PERCENT = 7;
+
+// Exact V2 formula:
+// handleRatio = 0.25 + (flexibility / 100) * 0.40
+const OLED_HANDLE_RATIO =
+  0.25 + (OLED_FLEXIBILITY_PERCENT / 100) * 0.40;
+
+// Expected V2 result at 7% = 0.278
+if (Math.abs(OLED_HANDLE_RATIO - 0.278) > 1e-10) {
+  throw new Error("V2 flexibility formula validation failed.");
+}
+
+const oledMaterial = new THREE.MeshStandardMaterial({
+  color: 0xe8f2f5,
+  metalness: 0.08,
+  roughness: 0.32,
+  side: THREE.DoubleSide
+});
+
+const oledMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  oledMaterial
+);
+
+oledMesh.frustumCulled = false;
+scene.add(oledMesh);
+
+
+
+// ============================================================
+// V2-STYLE RIGID PLATE BUILDER
+// ============================================================
+
+function makePlate(material) {
+
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      PLATE_LENGTH,
+      PLATE_THICKNESS,
+      PLATE_WIDTH
+    ),
+    material
+  );
+
+  group.add(body);
+
+  const accent = edgeMaterial;
+
+  function addEdge(x, y, z, sx, sy, sz) {
+
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(sx, sy, sz),
+      accent
+    );
+
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  }
+
+  // Same edge construction concept as V2.
+  // Keep edge details inside the nominal plate envelope.
+
+  addEdge(
+    0,
+    PLATE_THICKNESS / 2,
+    PLATE_WIDTH / 2 - 0.4,
+    PLATE_LENGTH,
+    0.08,
+    0.8
+  );
+
+  addEdge(
+    0,
+    PLATE_THICKNESS / 2,
+    -PLATE_WIDTH / 2 + 0.4,
+    PLATE_LENGTH,
+    0.08,
+    0.8
+  );
+
+  addEdge(
+    -PLATE_LENGTH / 2 + 0.4,
+    PLATE_THICKNESS / 2,
+    0,
+    0.8,
+    0.08,
+    PLATE_WIDTH
+  );
+
+  addEdge(
+    PLATE_LENGTH / 2 - 0.4,
+    PLATE_THICKNESS / 2,
+    0,
+    0.8,
+    0.08,
+    PLATE_WIDTH
+  );
+
+  return group;
+}
+
+// ============================================================
+// PLATE AB — FIXED
+// ============================================================
+
+// AB top surface is at Y = 0.
+// Its centre is therefore at -0.25 mm.
+
+const fixedGroup = new THREE.Group();
+scene.add(fixedGroup);
+
+const fixedPlate = makePlate(abMaterial);
+
+fixedPlate.position.y = -PLATE_THICKNESS / 2;
+fixedGroup.add(fixedPlate);
+
+// ============================================================
+// PLATE CD — UPPER PLATE
+// ============================================================
+
+// CD bottom surface is at Y = 0.
+// Its centre is therefore at +0.25 mm.
+// The two nominal plate surfaces touch exactly.
+
+const movingGroup = new THREE.Group();
+scene.add(movingGroup);
+
+// Pivot axis is 20 mm beyond the right-hand plate edge.
+const PIVOT_OFFSET = 20;
+const PIVOT_X = PLATE_LENGTH / 2 + PIVOT_OFFSET;
+
+// The moving group origin is the actual pivot axis.
+movingGroup.position.set(PIVOT_X, 0, 0);
+
+// Keep the plate centred over AB at zero degrees.
+const movingPlateAssembly = new THREE.Group();
+movingPlateAssembly.position.x = -PIVOT_X;
+movingGroup.add(movingPlateAssembly);
+
+const movingPlate = makePlate(cdMaterial);
+
+movingPlate.position.y = PLATE_THICKNESS / 2;
+movingPlateAssembly.add(movingPlate);
+
+// ============================================================
+// V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
+// Mathematical boundary only. Attached to movingGroup.
+// ============================================================
+
+const OLED_GUIDE_EXTRA_LENGTH = 20;
+const OLED_GUIDE_VERTICAL_OFFSET = 0.3;
+
+// Keep original left edge fixed.
+// Extend 20 mm toward the pivot-side/right edge.
+const OLED_GUIDE_MIN_X =
+  movingPlateAssembly.position.x - PLATE_LENGTH / 2;
+
+const OLED_GUIDE_MAX_X =
+  movingPlateAssembly.position.x +
+  PLATE_LENGTH / 2 +
+  OLED_GUIDE_EXTRA_LENGTH;
+
+// CD top surface + 0.3 mm vertical offset.
+const OLED_GUIDE_Y =
+  movingPlate.position.y +
+  PLATE_THICKNESS / 2 +
+  OLED_GUIDE_VERTICAL_OFFSET;
+
+
+
+
+
+// ============================================================
+
+// ============================================================
+
+// ============================================================
+// PHYSICAL FLEXIBLE OLED — CONTINUOUS WATER-DROP WORKFLOW
+//
+// Restored V2 two-section Bezier construction.
+// No red barrier / collision-push workflow.
+//
+// At 0 degrees, the limiting chord direction is derived
+// analytically from the moving pivot geometry.
+// It is not an arbitrary downward fallback.
+// ============================================================
+
+function oledBezierPoint(curve, t) {
+
+  const u = 1 - t;
+
+  return curve.P0.clone().multiplyScalar(u*u*u)
+    .addScaledVector(curve.P1, 3*u*u*t)
+    .addScaledVector(curve.P2, 3*u*t*t)
+    .addScaledVector(curve.P3, t*t*t);
+}
+
+
+function oledBezierTangent(curve, t) {
+
+  const u = 1 - t;
+
+  const tangent = curve.P1.clone()
+    .sub(curve.P0)
+    .multiplyScalar(3*u*u)
+    .add(
+      curve.P2.clone()
+        .sub(curve.P1)
+        .multiplyScalar(6*u*t)
+    )
+    .add(
+      curve.P3.clone()
+        .sub(curve.P2)
+        .multiplyScalar(3*t*t)
+    );
+
+  if (tangent.lengthSq() < 1e-16) {
+    return new THREE.Vector3(1, 0, 0);
+  }
+
+  return tangent.normalize();
+}
+
+
+function oledMeasureCurve(curve, steps = 600) {
+
+  let total = 0;
+
+  let previous = oledBezierPoint(curve, 0);
+
+  for (let i = 1; i <= steps; i++) {
+
+    const point = oledBezierPoint(
+      curve,
+      i / steps
+    );
+
+    total += point.distanceTo(previous);
+
+    previous = point;
+  }
+
+  return total;
+}
+
+
+// ------------------------------------------------------------
+// TWO CONNECTED BEZIER CURVES
+// ------------------------------------------------------------
+
+function oledMakeWaterDropCurves(
+  P0,
+  P3,
+  startTangent,
+  endTangent,
+  direction,
+  outward,
+  depth
+) {
+
+  const middle = P0.clone()
+    .add(P3)
+    .multiplyScalar(0.5)
+    .addScaledVector(outward, depth);
+
+  const leftLength = P0.distanceTo(middle);
+  const rightLength = middle.distanceTo(P3);
+
+  const h1 = Math.max(
+    0.001,
+    leftLength * OLED_HANDLE_RATIO
+  );
+
+  const h2 = Math.max(
+    0.001,
+    rightLength * OLED_HANDLE_RATIO
+  );
+
+  const first = {
+
+    P0: P0.clone(),
+
+    P1: P0.clone().addScaledVector(
+      startTangent,
+      h1
+    ),
+
+    P2: middle.clone().addScaledVector(
+      direction,
+      -h1
+    ),
+
+    P3: middle.clone()
+  };
+
+  const second = {
+
+    P0: middle.clone(),
+
+    P1: middle.clone().addScaledVector(
+      direction,
+      h2
+    ),
+
+    P2: P3.clone().sub(
+      endTangent.clone().multiplyScalar(h2)
+    ),
+
+    P3: P3.clone()
+  };
+
+  return {
+    first,
+    second,
+    middle
+  };
+}
+
+
+function oledMeasureWaterDrop(curves) {
+
+  return (
+    oledMeasureCurve(curves.first, 600) +
+    oledMeasureCurve(curves.second, 600)
+  );
+}
+
+
+// ------------------------------------------------------------
+// FIXED-LENGTH WATER-DROP SOLVER
+// ------------------------------------------------------------
+
+function oledSolveWaterDrop(
+  P0,
+  P3,
+  startTangent,
+  endTangent,
+  sampleCount = 160
+) {
+
+  const chordVector = P3.clone().sub(P0);
+  const chord = chordVector.length();
+
+  // For positive plate rotation:
+  //
+  // P3 - P0 =
+  // (PIVOT_OFFSET * (1 - cos(angle)),
+  //  +PIVOT_OFFSET * sin(angle))
+  //
+  // Its exact zero-angle limiting direction is therefore
+  // (0, +1, 0). This is the analytic limit of the pivot path,
+  // not a manually inserted downward curve direction.
+
+  let direction;
+
+  if (chord > 1e-8) {
+
+    direction = chordVector.clone().normalize();
+
+  } else {
+
+    direction = new THREE.Vector3(
+      0,
+      1,
+      0
+    );
+  }
+
+  // Preserve the V2 perpendicular outward direction.
+  const outward = new THREE.Vector3(
+    direction.y,
+    -direction.x,
+    0
+  );
+
+  if (outward.lengthSq() < 1e-16) {
+    return {
+      feasible: false,
+      reason: "Water-drop outward direction is undefined."
+    };
+  }
+
+  outward.normalize();
+
+  // V2-style guide constraint in CD-local coordinates.
+  // This is a mathematical boundary, not a physical barrier.
+  const inverseRotation = new THREE.Quaternion()
+    .setFromEuler(movingGroup.rotation)
+    .invert();
+
+  const safeGuideY =
+    OLED_GUIDE_Y -
+    OLED_THICKNESS / 2 -
+    0.20;
+
+  // Push direction: CD-local -Y, toward the AB/base side.
+  const pushDirection = new THREE.Vector3(0, -1, 0)
+    .applyEuler(movingGroup.rotation)
+    .normalize();
+
+  function makeCurves(depth, push = 0) {
+
+    const middle = P0.clone()
+      .add(P3)
+      .multiplyScalar(0.5)
+      .addScaledVector(outward, depth)
+      .addScaledVector(pushDirection, push);
+
+    const leftLength = P0.distanceTo(middle);
+    const rightLength = middle.distanceTo(P3);
+
+    const h1 = Math.max(0.001, leftLength * OLED_HANDLE_RATIO);
+    const h2 = Math.max(0.001, rightLength * OLED_HANDLE_RATIO);
+
+    const first = {
+      P0: P0.clone(),
+      P1: P0.clone().addScaledVector(startTangent, h1),
+      P2: middle.clone().addScaledVector(direction, -h1),
+      P3: middle.clone()
+    };
+
+    const second = {
+      P0: middle.clone(),
+      P1: middle.clone().addScaledVector(direction, h2),
+      P2: P3.clone().sub(endTangent.clone().multiplyScalar(h2)),
+      P3: P3.clone()
+    };
+
+    return { first, second, middle };
+  }
+
+  function isGuideClear(curves) {
+
+    const steps = 240;
+
+    for (const curve of [curves.first, curves.second]) {
+
+      for (let i = 0; i <= steps; i++) {
+
+        const point = oledBezierPoint(curve, i / steps);
+
+        const localPoint = point.clone()
+          .sub(movingGroup.position)
+          .applyQuaternion(inverseRotation);
+
+        const insideGuideX =
+          localPoint.x >= OLED_GUIDE_MIN_X &&
+          localPoint.x <= OLED_GUIDE_MAX_X;
+
+        const insideGuideZ =
+          Math.abs(localPoint.z) <= OLED_WIDTH / 2 + 0.01;
+
+        if (
+          insideGuideX &&
+          insideGuideZ &&
+          localPoint.y > safeGuideY
+        ) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  const targetLength = OLED_DEVELOPED_LENGTH;
+
+  // Re-solve the original fixed OLED length for every push.
+  function solveAtPush(push) {
+
+    const minimumCurves = makeCurves(0, push);
+    const minimumLength = oledMeasureWaterDrop(minimumCurves);
+
+    if (targetLength < minimumLength - 0.02) {
+      return null;
+    }
+
+    let low = 0;
+    let high = Math.max(20, targetLength * 2);
+
+    while (
+      oledMeasureWaterDrop(makeCurves(high, push)) < targetLength &&
+      high < 10000
+    ) {
+      high *= 2;
+    }
+
+    if (
+      high >= 10000 &&
+      oledMeasureWaterDrop(makeCurves(high, push)) < targetLength
+    ) {
+      return null;
+    }
+
+    for (let i = 0; i < 48; i++) {
+
+      const mid = (low + high) / 2;
+      const measured = oledMeasureWaterDrop(makeCurves(mid, push));
+
+      if (measured < targetLength) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+
+    const depth = (low + high) / 2;
+    const curves = makeCurves(depth, push);
+
+    return {
+      curves,
+      depth,
+      push,
+      measuredLength: oledMeasureWaterDrop(curves)
+    };
+  }
+
+  // Preserve original curve if it already satisfies the guide.
+  let solution = solveAtPush(0);
+
+  if (!solution) {
+    return {
+      feasible: false,
+      measuredLength: 0,
+      reason: "Requested OLED length is infeasible with the guide constraint."
+    };
+  }
+
+  if (!isGuideClear(solution.curves)) {
+
+    let lowPush = 0;
+    let highPush = 1;
+    let clearSolution = null;
+
+    // Exponential search for a guide-clear downward push.
+    while (highPush <= 512) {
+
+      const candidate = solveAtPush(highPush);
+
+      if (!candidate) break;
+
+      if (isGuideClear(candidate.curves)) {
+        clearSolution = candidate;
+        break;
+      }
+
+      lowPush = highPush;
+      highPush *= 2;
+    }
+
+    if (!clearSolution) {
+      return {
+        feasible: false,
+        measuredLength: solution.measuredLength,
+        reason:
+          "No guide-clear curve found within the available fixed OLED length."
+      };
+    }
+
+    // Binary search for the smallest successful push.
+    for (let i = 0; i < 28; i++) {
+
+      const midPush = (lowPush + highPush) / 2;
+      const candidate = solveAtPush(midPush);
+
+      if (candidate && isGuideClear(candidate.curves)) {
+        highPush = midPush;
+        clearSolution = candidate;
+      } else {
+        lowPush = midPush;
+      }
+    }
+
+    solution = clearSolution;
+  }
+
+  const depth = solution.depth;
+  const curves = solution.curves;
+
+  // ----------------------------------------------------------
+  // CONTINUOUS ARC-LENGTH LOOKUP
+  // ----------------------------------------------------------
+
+  const lookup = [];
+
+  let total = 0;
+  let previous = null;
+
+  function addCurve(curve, steps) {
+
+    for (let i = 0; i <= steps; i++) {
+
+      // Do not duplicate the shared midpoint.
+      if (lookup.length > 0 && i === 0) {
+        continue;
+      }
+
+      const t = i / steps;
+
+      const point = oledBezierPoint(curve, t);
+      const tangent = oledBezierTangent(curve, t);
+
+      if (previous) {
+        total += point.distanceTo(previous);
+      }
+
+      lookup.push({
+        point: point.clone(),
+        tangent: tangent.clone(),
+        distance: total
+      });
+
+      previous = point.clone();
+    }
+  }
+
+  addCurve(curves.first, 1200);
+  addCurve(curves.second, 1200);
+
+  // ----------------------------------------------------------
+  // EQUAL ARC-LENGTH SAMPLES
+  // ----------------------------------------------------------
+
+  const samples = [];
+
+  for (let i = 0; i <= sampleCount; i++) {
+
+    const target = total * i / sampleCount;
+
+    let lo = 0;
+    let hi = lookup.length - 1;
+
+    while (hi - lo > 1) {
+
+      const mid = Math.floor((lo + hi) / 2);
+
+      if (lookup[mid].distance < target) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    const a = lookup[lo];
+    const b = lookup[hi];
+
+    const span = b.distance - a.distance;
+
+    const ratio = span > 0
+      ? (target - a.distance) / span
+      : 0;
+
+    const point = a.point.clone().lerp(
+      b.point,
+      ratio
+    );
+
+    const tangent = a.tangent.clone()
+      .lerp(b.tangent, ratio);
+
+    if (tangent.lengthSq() > 1e-16) {
+      tangent.normalize();
+    }
+
+    samples.push({
+      point,
+      tangent
+    });
+  }
+
+  return {
+    feasible: true,
+    samples,
+    measuredLength: total,
+    minimumLength: oledMeasureWaterDrop(
+      makeCurves(0, solution.push)
+    ),
+    waterDropDepth: depth,
+    guidePush: solution.push,
+    guideClear: true,
+    handleRatio: OLED_HANDLE_RATIO,
+    curveType: "continuous-two-section-water-drop-with-guide-constraint"
+  };
+}
+
+
+// ============================================================
+// PHYSICAL OLED MESH UPDATE
+// ============================================================
+
+function updateOLED() {
+
+  // Attach at the centre of the AB plate's exposed end face.
+  // Both skins of the OLED then match the 0.5 mm plate edges.
+  const P0 = new THREE.Vector3(
+    PLATE_LENGTH / 2,
+    fixedPlate.position.y,
+    0
+  );
+
+  // Attach at the centre of the CD end face in movingGroup space.
+  const P3 = new THREE.Vector3(
+    -PIVOT_OFFSET,
+    movingPlate.position.y,
+    0
+  )
+    .applyEuler(movingGroup.rotation)
+    .add(movingGroup.position);
+
+  const startTangent = new THREE.Vector3(
+    1,
+    0,
+    0
+  );
+
+  const endTangent = new THREE.Vector3(
+    -1,
+    0,
+    0
+  )
+    .applyEuler(movingGroup.rotation)
+    .normalize();
+
+  const solved = oledSolveWaterDrop(
+    P0,
+    P3,
+    startTangent,
+    endTangent,
+    160
+  );
+
+  if (!solved.feasible) {
+
+    document.getElementById(
+      "oledLengthValue"
+    ).textContent =
+      "INFEASIBLE — " +
+      (solved.measuredLength || 0).toFixed(2) +
+      " mm";
+
+    document.getElementById(
+      "oledSolverValue"
+    ).textContent = solved.reason;
+
+    return solved;
+  }
+
+  const samples = solved.samples;
+
+  const lengthCount = samples.length;
+  const widthSegments = 32;
+  const rowSize = widthSegments + 1;
+  const layerSize = lengthCount * rowSize;
+
+  const positions = [];
+  const indices = [];
+
+  function vertexIndex(layer, i, j) {
+    return layer * layerSize + i * rowSize + j;
+  }
+
+  // Two physical skins with fixed 0.5 mm thickness.
+  for (let layer = 0; layer < 2; layer++) {
+
+    const thicknessOffset = layer === 0
+      ? OLED_THICKNESS / 2
+      : -OLED_THICKNESS / 2;
+
+    for (let i = 0; i < lengthCount; i++) {
+
+      const item = samples[i];
+
+      const normal = new THREE.Vector3(
+        -item.tangent.y,
+        item.tangent.x,
+        0
+      );
+
+      if (normal.lengthSq() > 1e-16) {
+        normal.normalize();
+      }
+
+      for (let j = 0; j <= widthSegments; j++) {
+
+        const z =
+          -OLED_WIDTH / 2 +
+          (j / widthSegments) * OLED_WIDTH;
+
+        const vertex = item.point.clone()
+          .addScaledVector(
+            normal,
+            thicknessOffset
+          );
+
+        vertex.z = z;
+
+        positions.push(
+          vertex.x,
+          vertex.y,
+          vertex.z
+        );
+      }
+    }
+  }
+
+  // Front and back surfaces.
+  for (let i = 0; i < lengthCount - 1; i++) {
+
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i + 1, j);
+      const c = vertexIndex(0, i, j + 1);
+      const d = vertexIndex(0, i + 1, j + 1);
+
+      indices.push(a, b, c, b, d, c);
+
+      const A = vertexIndex(1, i, j);
+      const B = vertexIndex(1, i + 1, j);
+      const C = vertexIndex(1, i, j + 1);
+      const D = vertexIndex(1, i + 1, j + 1);
+
+      indices.push(A, C, B, B, C, D);
+    }
+  }
+
+  // Long side walls.
+  for (let i = 0; i < lengthCount - 1; i++) {
+
+    for (const j of [0, widthSegments]) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i + 1, j);
+      const c = vertexIndex(1, i, j);
+      const d = vertexIndex(1, i + 1, j);
+
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  // End caps.
+  for (const i of [0, lengthCount - 1]) {
+
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i, j + 1);
+      const c = vertexIndex(1, i, j);
+      const d = vertexIndex(1, i, j + 1);
+
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const nextGeometry = new THREE.BufferGeometry();
+
+  nextGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      positions,
+      3
+    )
+  );
+
+  nextGeometry.setIndex(indices);
+  nextGeometry.computeVertexNormals();
+
+  const previousGeometry = oledMesh.geometry;
+
+  oledMesh.geometry = nextGeometry;
+
+  previousGeometry.dispose();
+
+  document.getElementById(
+    "oledLengthValue"
+  ).textContent =
+    solved.measuredLength.toFixed(2) +
+    " / " +
+    OLED_DEVELOPED_LENGTH.toFixed(2) +
+    " mm";
+
+  document.getElementById(
+    "oledSolverValue"
+  ).textContent =
+    "Two-section Water-drop — active";
+
+  return solved;
+}
+
+
+// ============================================================
+// END OF PHYSICAL OLED WORKFLOW
+// ============================================================
+
+// ============================================================
+
+// Rotation state.
+let currentAngle = 0;
+
+function setPlateAngle(degrees) {
+
+  currentAngle = THREE.MathUtils.clamp(
+    Number(degrees),
+    0,
+    135
+  );
+
+  // Negative Z rotation raises the CD plate.
+  movingGroup.rotation.z =
+    THREE.MathUtils.degToRad(-currentAngle);
+
+  document.getElementById("angleValue").textContent =
+    currentAngle.toFixed(0);
+
+  updateOLED();
+}
+
+// Initial position.
+setPlateAngle(0);
+
+// ============================================================
+
+// ============================================================
+
+const rotationSlider =
+  document.getElementById("rotationSlider");
+
+rotationSlider.addEventListener("input", () => {
+  setPlateAngle(rotationSlider.value);
+});
+
+// ============================================================
+// INITIAL CAMERA VIEW
+// ============================================================
+
+const grid = new THREE.GridHelper(
+  700,
+  35,
+  0x29415e,
+  0x17283d
+);
+
+grid.position.y = -1;
+grid.visible = false;
+scene.add(grid);
+
+// ============================================================
+// RESIZE
+// ============================================================
+
+function resize() {
+
+  const width = viewport.clientWidth;
+  const height = viewport.clientHeight;
+
+  if (!width || !height) return;
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height);
+}
+
+window.addEventListener("resize", resize);
+
+// ============================================================
+// ANIMATION
+// ============================================================
+
+function animate() {
+
+  requestAnimationFrame(animate);
+
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ============================================================
+// BASIC DESIGN VALIDATION
+// ============================================================
+
+console.log("BLUCKY V3 STAGE 01");
+console.log("AB plate:", fixedPlate);
+console.log("CD plate:", movingPlate);
+console.log("Length:", PLATE_LENGTH, "mm");
+console.log("Width:", PLATE_WIDTH, "mm");
+console.log("Thickness:", PLATE_THICKNESS, "mm");
+console.log("AB top surface Y:", 0);
+console.log("CD bottom surface Y:", 0);
+console.log("Surface contact: EXACT");
+
+
+
+
+
+</script>
+
+
+
+</body>
+</html>
