@@ -524,6 +524,172 @@ unifiedDisplayMesh.frustumCulled = false;
 unifiedDisplayMesh.renderOrder = 8;
 scene.add(unifiedDisplayMesh);
 
+// ============================================================
+// PHYSICAL DISPLAY EDGE — SIDEWALL ONLY
+// One display surface remains the only video interface.
+// This geometry adds the physical perimeter thickness.
+// ============================================================
+
+const displayEdgeMaterial = new THREE.MeshStandardMaterial({
+  color: 0x14243a,
+  metalness: 0.72,
+  roughness: 0.28,
+  side: THREE.DoubleSide
+});
+
+const displayEdgeHighlightMaterial = new THREE.LineBasicMaterial({
+  color: 0x8dbbff,
+  transparent: true,
+  opacity: 0.82,
+  depthTest: true
+});
+
+const displayEdgeMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  displayEdgeMaterial
+);
+
+displayEdgeMesh.name = "BP_V3_PHYSICAL_DISPLAY_SIDEWALL";
+displayEdgeMesh.frustumCulled = false;
+displayEdgeMesh.renderOrder = 9;
+scene.add(displayEdgeMesh);
+
+const displayEdgeHighlight = new THREE.LineSegments(
+  new THREE.BufferGeometry(),
+  displayEdgeHighlightMaterial
+);
+
+displayEdgeHighlight.name = "BP_V3_DISPLAY_EDGE_HIGHLIGHT";
+displayEdgeHighlight.frustumCulled = false;
+displayEdgeHighlight.renderOrder = 10;
+scene.add(displayEdgeHighlight);
+
+function updateDisplayEdgeShell(rows) {
+  if (!rows || rows.length < 2) {
+    throw new Error("Display edge: invalid surface rows.");
+  }
+
+  const thickness = DISPLAY_BODY_THICKNESS;
+  const halfWidth = PLATE_WIDTH / 2;
+
+  const positions = [];
+  const indices = [];
+  const highlightPositions = [];
+
+  function profileNormal(i) {
+    const before = rows[Math.max(0, i - 1)];
+    const after = rows[Math.min(rows.length - 1, i + 1)];
+
+    const dx = after.x - before.x;
+    const dy = after.y - before.y;
+    const length = Math.hypot(dx, dy) || 1;
+
+    return {
+      x: -dy / length,
+      y: dx / length
+    };
+  }
+
+  // Build both long sidewalls.
+  for (const side of [-1, 1]) {
+    const base = positions.length / 3;
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const normal = profileNormal(i);
+
+      const topX = row.x;
+      const topY = row.y;
+      const topZ = row.z + side * halfWidth;
+
+      const bottomX = topX - normal.x * thickness;
+      const bottomY = topY - normal.y * thickness;
+
+      positions.push(
+        topX, topY, topZ,
+        bottomX, bottomY, topZ
+      );
+
+      if (i > 0) {
+        const p = base + (i - 1) * 2;
+        const q = base + i * 2;
+
+        indices.push(
+          p, q, p + 1,
+          q, q + 1, p + 1
+        );
+
+        // Thin highlight along the outer top edge.
+        const previous = rows[i - 1];
+        highlightPositions.push(
+          previous.x,
+          previous.y,
+          previous.z + side * halfWidth,
+          topX,
+          topY,
+          topZ
+        );
+      }
+    }
+  }
+
+  // End caps close the physical perimeter.
+  for (const i of [0, rows.length - 1]) {
+    const row = rows[i];
+    const normal = profileNormal(i);
+
+    const bottomX = row.x - normal.x * thickness;
+    const bottomY = row.y - normal.y * thickness;
+    const base = positions.length / 3;
+
+    positions.push(
+      row.x, row.y, row.z - halfWidth,
+      row.x, row.y, row.z + halfWidth,
+      bottomX, bottomY, row.z - halfWidth,
+      bottomX, bottomY, row.z + halfWidth
+    );
+
+    indices.push(
+      base, base + 1, base + 2,
+      base + 1, base + 3, base + 2
+    );
+
+    // Highlight across the two short end edges.
+    highlightPositions.push(
+      row.x, row.y, row.z - halfWidth,
+      row.x, row.y, row.z + halfWidth
+    );
+  }
+
+  const edgeGeometry = new THREE.BufferGeometry();
+
+  edgeGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
+
+  edgeGeometry.setIndex(indices);
+  edgeGeometry.computeVertexNormals();
+  edgeGeometry.computeBoundingBox();
+  edgeGeometry.computeBoundingSphere();
+
+  const oldEdgeGeometry = displayEdgeMesh.geometry;
+  displayEdgeMesh.geometry = edgeGeometry;
+  if (oldEdgeGeometry) oldEdgeGeometry.dispose();
+
+  const highlightGeometry = new THREE.BufferGeometry();
+
+  highlightGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(highlightPositions, 3)
+  );
+
+  const oldHighlightGeometry = displayEdgeHighlight.geometry;
+  displayEdgeHighlight.geometry = highlightGeometry;
+  if (oldHighlightGeometry) oldHighlightGeometry.dispose();
+}
+
+
 
 
 
@@ -964,6 +1130,9 @@ function updateUnifiedDisplaySurface(samples) {
   const previous = unifiedDisplayMesh.geometry;
   unifiedDisplayMesh.geometry = next;
   unifiedDisplayMesh.visible = true;
+
+  // Keep the physical perimeter attached to the same solver rows.
+  updateDisplayEdgeShell(rows);
 
   if (previous) previous.dispose();
 
