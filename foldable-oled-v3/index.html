@@ -253,11 +253,20 @@ strong {
   color: #dcecff;
   font-size: 12px;
 }
-#bpRearImageStatus {
+#bpRearImageStatus,
+#bpV3VideoStatus {
   color: #9fb4cc;
   font-size: 11px;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+.bpVideoActions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.bpVideoActions button {
+  flex: 1;
 }
 </style>
 
@@ -330,6 +339,26 @@ strong {
         </button>
         <div id="bpRearImageStatus">
           No new image selected.
+        </div>
+      </div>
+
+      <div class="bpRearUpload">
+        <div class="bpV3SSTitle">CONTINUOUS DISPLAY VIDEO</div>
+        <div class="bpV3SSDescription">
+          Select an MP4 or WebM video to test it across
+          the AB plate, flexible OLED and CD display surface.
+        </div>
+        <input
+          id="bpV3VideoInput"
+          type="file"
+          accept="video/mp4,video/webm,.mp4,.webm"
+        >
+        <div class="bpVideoActions">
+          <button id="bpV3VideoPlay" type="button">PLAY VIDEO</button>
+          <button id="bpV3VideoPause" type="button">PAUSE</button>
+        </div>
+        <div id="bpV3VideoStatus">
+          Select a video to begin.
         </div>
       </div>
     </section>
@@ -540,6 +569,96 @@ unifiedDisplayMesh.renderOrder = 8;
 scene.add(unifiedDisplayMesh);
 
 
+// ============================================================
+// V3 LOCAL VIDEO DISPLAY
+// One VideoTexture mapped to the unified AB/OLED/CD mesh.
+// The video is local to this browser session; no upload.
+// ============================================================
+
+const bpV3Video = document.createElement("video");
+bpV3Video.loop = true;
+bpV3Video.muted = true;
+bpV3Video.playsInline = true;
+bpV3Video.preload = "auto";
+
+let bpV3VideoObjectURL = null;
+let bpV3VideoTexture = null;
+
+const bpV3VideoInput =
+  document.getElementById("bpV3VideoInput");
+
+const bpV3VideoPlay =
+  document.getElementById("bpV3VideoPlay");
+
+const bpV3VideoPause =
+  document.getElementById("bpV3VideoPause");
+
+const bpV3VideoStatus =
+  document.getElementById("bpV3VideoStatus");
+
+bpV3VideoInput.addEventListener("change", () => {
+
+  const file = bpV3VideoInput.files &&
+    bpV3VideoInput.files[0];
+
+  if (!file) return;
+
+  if (!["video/mp4", "video/webm"].includes(file.type)) {
+    bpV3VideoStatus.textContent =
+      "Please select an MP4 or WebM video.";
+    return;
+  }
+
+  if (bpV3VideoObjectURL) {
+    URL.revokeObjectURL(bpV3VideoObjectURL);
+  }
+
+  bpV3Video.pause();
+
+  bpV3VideoObjectURL = URL.createObjectURL(file);
+  bpV3Video.src = bpV3VideoObjectURL;
+  bpV3Video.load();
+
+  if (!bpV3VideoTexture) {
+    bpV3VideoTexture = new THREE.VideoTexture(bpV3Video);
+    bpV3VideoTexture.colorSpace = THREE.SRGBColorSpace;
+    bpV3VideoTexture.minFilter = THREE.LinearFilter;
+    bpV3VideoTexture.magFilter = THREE.LinearFilter;
+    bpV3VideoTexture.generateMipmaps = false;
+  }
+
+  unifiedDisplayMaterial.map = bpV3VideoTexture;
+  unifiedDisplayMaterial.color.set(0xffffff);
+  unifiedDisplayMaterial.needsUpdate = true;
+
+  bpV3VideoStatus.textContent =
+    "Video loaded — press PLAY VIDEO.";
+});
+
+bpV3VideoPlay.addEventListener("click", async () => {
+  if (!bpV3Video.src) {
+    bpV3VideoStatus.textContent =
+      "Select a video file first.";
+    return;
+  }
+
+  try {
+    await bpV3Video.play();
+    bpV3VideoStatus.textContent = "VIDEO PLAYING";
+  } catch (error) {
+    bpV3VideoStatus.textContent =
+      "Playback error: " + error.message;
+  }
+});
+
+bpV3VideoPause.addEventListener("click", () => {
+  bpV3Video.pause();
+  bpV3VideoStatus.textContent = "VIDEO PAUSED";
+});
+
+
+
+
 
 // ============================================================
 // V2-STYLE RIGID PLATE BUILDER
@@ -664,7 +783,7 @@ const cdRearImageMaterial = new THREE.MeshBasicMaterial({
   transparent: true,
   depthTest: true,
   depthWrite: false,
-  side: THREE.DoubleSide,
+  side: THREE.FrontSide,
   toneMapped: false,
   polygonOffset: true,
   polygonOffsetFactor: -1,
@@ -677,9 +796,10 @@ const cdRearImageMesh = new THREE.Mesh(
 );
 
 cdRearImageMesh.name = "BP_V3_CD_REAR_TRANSPARENT_IMAGE";
-cdRearImageMesh.rotation.x = -Math.PI / 2;
+// Plane normal points toward the physical rear (-Y) face.
+cdRearImageMesh.rotation.x = Math.PI / 2;
 cdRearImageMesh.position.y =
-  PLATE_THICKNESS / 2 + 0.035;
+  -PLATE_THICKNESS / 2 - 0.035;
 
 movingPlate.add(cdRearImageMesh);
 
