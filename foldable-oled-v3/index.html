@@ -253,12 +253,6 @@ strong {
   color: #dcecff;
   font-size: 12px;
 }
-#bpRearImageStatus {
-  color: #9fb4cc;
-  font-size: 11px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
 #displayVideoControls {
   display: flex;
   align-items: center;
@@ -327,25 +321,6 @@ strong {
 
       <div id="bpV3SSStatus">
         Token not validated.
-      </div>
-
-      <div class="bpRearUpload">
-        <div class="bpV3SSTitle">CD REAR SURFACE IMAGE</div>
-        <div class="bpV3SSDescription">
-          Upload a transparent PNG overlay for the outside
-          rear surface of the CD plate.
-        </div>
-        <input
-          id="bpRearImageInput"
-          type="file"
-          accept="image/png,.png"
-        >
-        <button id="bpRearImageUpload" type="button">
-          UPLOAD PNG TO GITHUB
-        </button>
-        <div id="bpRearImageStatus">
-          No new image selected.
-        </div>
       </div>
 
       <div class="bpRearUpload">
@@ -552,6 +527,49 @@ const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   toneMapped: false
 });
+
+// One continuous mesh, one shared CanvasTexture.
+// The physical front remains sharp; only the opposite face is blurred.
+unifiedDisplayMaterial.onBeforeCompile = (shader) => {
+  const mapChunk = "#include <map_fragment>";
+
+  if (!shader.fragmentShader.includes(mapChunk)) {
+    throw new Error(
+      "V3 display blur: Three.js map_fragment chunk not found."
+    );
+  }
+
+  const faceAwareMapChunk = `if (gl_FrontFacing) {
+    #include <map_fragment>
+  } else {
+    #ifdef USE_MAP
+      vec2 bpBlurStep = vec2(6.0 / 1280.0, 6.0 / 720.0);
+      vec4 bpBlurColor = vec4(0.0);
+
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -1.0)) * 1.0;
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 0.0, -1.0)) * 2.0;
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -1.0)) * 1.0;
+
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  0.0)) * 2.0;
+      bpBlurColor += texture2D(map, vMapUv) * 4.0;
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  0.0)) * 2.0;
+
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  1.0)) * 1.0;
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 0.0,  1.0)) * 2.0;
+      bpBlurColor += texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  1.0)) * 1.0;
+
+      diffuseColor *= bpBlurColor / 16.0;
+    #endif
+  }`;
+
+  shader.fragmentShader = shader.fragmentShader.replace(
+    mapChunk,
+    faceAwareMapChunk
+  );
+};
+
+unifiedDisplayMaterial.customProgramCacheKey = () =>
+  "bp-v3-face-aware-gaussian-3x3-v1";
 
 const unifiedDisplayMesh = new THREE.Mesh(
   new THREE.BufferGeometry(),
@@ -869,57 +887,6 @@ const movingPlate = makePlate(cdMaterial);
 
 movingPlate.position.y = PLATE_THICKNESS / 2;
 movingPlateAssembly.add(movingPlate);
-
-// Transparent PNG overlay on the OUTSIDE / rear face of CD.
-// It follows the moving plate because it is its child.
-const cdRearImageMaterial = new THREE.MeshBasicMaterial({
-  transparent: true,
-  depthTest: true,
-  depthWrite: false,
-  side: THREE.FrontSide,
-  toneMapped: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -1,
-  polygonOffsetUnits: -1
-});
-
-const cdRearImageMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(PLATE_LENGTH, PLATE_WIDTH),
-  cdRearImageMaterial
-);
-
-cdRearImageMesh.name = "BP_V3_CD_REAR_TRANSPARENT_IMAGE";
-// Unified display occupies the CD underside (-Y).
-// Rear artwork belongs on the opposite outer face (+Y).
-cdRearImageMesh.rotation.x = -Math.PI / 2;
-cdRearImageMesh.position.y =
-  PLATE_THICKNESS / 2 + 0.035;
-
-movingPlate.add(cdRearImageMesh);
-
-window.bpV3ApplyBacksideImage = function(source) {
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin("anonymous");
-
-  loader.load(
-    source,
-    texture => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy =
-        renderer.capabilities.getMaxAnisotropy();
-
-      const previous = cdRearImageMaterial.map;
-      cdRearImageMaterial.map = texture;
-      cdRearImageMaterial.needsUpdate = true;
-
-      if (previous) previous.dispose();
-    },
-    undefined,
-    error => {
-      console.warn("CD rear PNG could not be loaded:", error);
-    }
-  );
-};
 
 // ============================================================
 // V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
@@ -2492,94 +2459,6 @@ window.getSheetState = function() {
   }
 
 
-  // ----------------------------------------------------------
-  // CD REAR TRANSPARENT PNG — USES THE SAME VALIDATED TOKEN
-  // ----------------------------------------------------------
-
-  const rearInput = document.getElementById("bpRearImageInput");
-  const rearButton = document.getElementById("bpRearImageUpload");
-  const rearStatus = document.getElementById("bpRearImageStatus");
-
-  const REAR_IMAGE_PATH = "assets/cd-backside-overlay.png";
-  let rearUploadBusy = false;
-
-  rearButton.addEventListener("click", async () => {
-
-    if (rearUploadBusy) return;
-
-    if (!cachedToken) {
-      rearStatus.textContent =
-        "Validate your GitHub token above first.";
-      return;
-    }
-
-    const file = rearInput.files && rearInput.files[0];
-
-    if (!file) {
-      rearStatus.textContent = "Select a transparent PNG first.";
-      return;
-    }
-
-    if (file.type !== "image/png") {
-      rearStatus.textContent = "Only PNG images are accepted.";
-      return;
-    }
-
-    if (file.size > 15 * 1024 * 1024) {
-      rearStatus.textContent = "PNG is too large. Maximum: 15 MB.";
-      return;
-    }
-
-    rearUploadBusy = true;
-    rearButton.disabled = true;
-    rearStatus.textContent = "Preparing PNG...";
-
-    try {
-
-      const encoded = await blobToBase64(file);
-
-      rearStatus.textContent = "Uploading PNG to GitHub...";
-
-      const result = await uploadGitHubFile(
-        REAR_IMAGE_PATH,
-        encoded,
-        "Update V3 CD rear transparent PNG overlay"
-      );
-
-      // Apply the exact uploaded image immediately.
-      window.bpV3ApplyBacksideImage(
-        "data:image/png;base64," + encoded
-      );
-
-      rearStatus.textContent =
-        "SUCCESS — PNG uploaded and applied to CD rear surface. " +
-        "GitHub: " + REAR_IMAGE_PATH;
-
-      if (result.html_url) {
-        const link = document.createElement("a");
-        link.href = result.html_url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Open uploaded PNG on GitHub";
-        link.style.display = "block";
-        link.style.color = "#75baff";
-        rearStatus.appendChild(link);
-      }
-
-    } catch (error) {
-
-      rearStatus.textContent =
-        "PNG upload failed: " +
-        String(error.message || error);
-
-      recordError("cd-rear-image-upload", error.message);
-
-    } finally {
-      rearUploadBusy = false;
-      rearButton.disabled = false;
-    }
-  });
-
   function openCropper(sourceCanvas) {
     return new Promise((resolve, reject) => {
       const modal = document.createElement("div");
@@ -2895,19 +2774,6 @@ window.getSheetState = function() {
       setBusy(false);
     }
   });
-
-  // Load the previously uploaded image only after the screenshot handler
-  // has been registered, so a texture-loader failure cannot disable capture.
-  try {
-    window.bpV3ApplyBacksideImage(
-      "https://raw.githubusercontent.com/" +
-      REPO + "/" + BRANCH + "/" +
-      REAR_IMAGE_PATH + "?v=" + Date.now()
-    );
-  } catch (error) {
-    recordError("cd-rear-image-startup", error.message || error);
-    console.warn("CD rear PNG startup load failed:", error);
-  }
 
   setStatus("Token not validated. Enter a GitHub token to begin.");
 })();
