@@ -538,17 +538,20 @@ const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
 // Opposite physical side receives a soft blur.
 // ============================================================
 
+
 let backsideBlurRadiusPx = 32.0;
-let backsideBlurUniform = null;
+
+let backsideGaussianTexture = null;
+let backsideBlurTextureUniform = null;
 
 unifiedDisplayMaterial.onBeforeCompile = (shader) => {
 
-  shader.uniforms.bpBacksideBlurRadius = {
-    value: backsideBlurRadiusPx
+  shader.uniforms.bpBacksideGaussianTexture = {
+    value: backsideGaussianTexture
   };
 
-  backsideBlurUniform =
-    shader.uniforms.bpBacksideBlurRadius;
+  backsideBlurTextureUniform =
+    shader.uniforms.bpBacksideGaussianTexture;
 
   const commonChunk = "#include <common>";
 
@@ -556,13 +559,14 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
     shader.fragmentShader.split(commonChunk).length - 1 !== 1
   ) {
     throw new Error(
-      "BP V3 — common shader anchor mismatch."
+      "BP V3 — Gaussian common shader anchor mismatch."
     );
   }
 
   shader.fragmentShader = shader.fragmentShader.replace(
     commonChunk,
-    commonChunk + "\nuniform float bpBacksideBlurRadius;"
+    commonChunk +
+      "\nuniform sampler2D bpBacksideGaussianTexture;"
   );
 
   const mapChunk = "#include <map_fragment>";
@@ -571,122 +575,46 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
     shader.fragmentShader.split(mapChunk).length - 1 !== 1
   ) {
     throw new Error(
-      "BP V3 — map_fragment shader anchor mismatch."
+      "BP V3 — Gaussian map shader anchor mismatch."
     );
   }
 
-  const backsideBlurFragment = `
+  const backsideGaussianFragment = `
 #ifdef USE_MAP
 
   vec4 sampledDiffuseColor;
 
   if (gl_FrontFacing) {
 
-    // 5x5 Gaussian blur — backside only.
-    vec2 bpBlurStep =
-      vec2(1.0 / 1280.0, 1.0 / 720.0)
-      * bpBacksideBlurRadius;
-
-    // Center row and surrounding Gaussian samples.
+    // Backside: full-resolution Gaussian result.
     sampledDiffuseColor =
-      texture2D(map, vMapUv) * (36.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -1.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0, -1.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -1.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0, -1.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0, -1.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  0.0)) * (24.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  0.0)) * (24.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0,  0.0)) * (16.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0,  0.0)) * (16.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0,  1.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  1.0)) * (16.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  1.0)) * (16.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0,  1.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0,  1.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0,  2.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0,  2.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0,  2.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0, -2.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-1.0, -2.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 0.0, -2.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 1.0, -2.0)) * (4.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0, -2.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2(-2.0,  2.0)) * (1.0 / 256.0);
-
-    sampledDiffuseColor +=
-      texture2D(map, vMapUv + bpBlurStep * vec2( 2.0,  2.0)) * (1.0 / 256.0);
+      texture2D(
+        bpBacksideGaussianTexture,
+        vMapUv
+      );
 
   } else {
 
-    // Original viewing side: unchanged sharp image.
-    sampledDiffuseColor = texture2D(map, vMapUv);
+    // Front: original sharp display texture.
+    sampledDiffuseColor =
+      texture2D(map, vMapUv);
 
   }
-
-  #ifdef DECODE_VIDEO_TEXTURE
-    sampledDiffuseColor =
-      sRGBTransferEOTF(sampledDiffuseColor);
-  #endif
 
   diffuseColor *= sampledDiffuseColor;
 
 #endif
 `;
+
   shader.fragmentShader = shader.fragmentShader.replace(
     mapChunk,
-    backsideBlurFragment
+    backsideGaussianFragment
   );
 };
 
 unifiedDisplayMaterial.customProgramCacheKey = () =>
-  "BP_V3_BACKSIDE_GAUSSIAN_5X5_V1";
+  "BP_V3_SEPARABLE_GAUSSIAN_2PASS_V1";
+
 
 
 const unifiedDisplayMesh = new THREE.Mesh(
@@ -885,6 +813,248 @@ const displayTexture=new THREE.CanvasTexture(displayCanvas);
 
 displayTexture.colorSpace=THREE.SRGBColorSpace;
 displayTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
+// ============================================================
+// BP V3 — SEPARABLE GAUSSIAN BLUR
+// Full-resolution processing:
+// Pass 1: Horizontal
+// Pass 2: Vertical
+// Temporary GPU targets are not display meshes.
+// ============================================================
+
+const BP_BLUR_WIDTH = 1280;
+const BP_BLUR_HEIGHT = 720;
+
+const bpBlurTargetHorizontal =
+  new THREE.WebGLRenderTarget(
+    BP_BLUR_WIDTH,
+    BP_BLUR_HEIGHT,
+    {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: false,
+      stencilBuffer: false
+    }
+  );
+
+const bpBlurTargetVertical =
+  new THREE.WebGLRenderTarget(
+    BP_BLUR_WIDTH,
+    BP_BLUR_HEIGHT,
+    {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: false,
+      stencilBuffer: false
+    }
+  );
+
+bpBlurTargetHorizontal.texture.generateMipmaps = false;
+bpBlurTargetVertical.texture.generateMipmaps = false;
+
+backsideGaussianTexture =
+  bpBlurTargetVertical.texture;
+
+// Fullscreen processing scene.
+const bpBlurScene = new THREE.Scene();
+
+const bpBlurCamera =
+  new THREE.OrthographicCamera(
+    -1, 1, 1, -1, 0, 1
+  );
+
+const bpGaussianVertexShader = `
+varying vec2 vUv;
+
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const bpGaussianFragmentShader = `
+uniform sampler2D tDiffuse;
+uniform vec2 uTexelSize;
+uniform vec2 uDirection;
+uniform float uSigma;
+
+varying vec2 vUv;
+
+void main() {
+
+  vec4 result = vec4(0.0);
+  float totalWeight = 0.0;
+
+  // One-dimensional Gaussian kernel.
+  // Every pixel is processed by the GPU.
+  for (int i = -4; i <= 4; i++) {
+
+    float offset = float(i);
+
+    float weight = exp(
+      -(offset * offset) /
+      (2.0 * uSigma * uSigma)
+    );
+
+    vec2 sampleUV =
+      vUv +
+      uDirection *
+      uTexelSize *
+      offset *
+      uSigma;
+
+    result +=
+      texture2D(tDiffuse, sampleUV) * weight;
+
+    totalWeight += weight;
+  }
+
+  gl_FragColor = result / totalWeight;
+}
+`;
+
+const bpGaussianTexelSize =
+  new THREE.Vector2(
+    1.0 / BP_BLUR_WIDTH,
+    1.0 / BP_BLUR_HEIGHT
+  );
+
+const bpGaussianHorizontalMaterial =
+  new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: {
+        value: displayTexture
+      },
+      uTexelSize: {
+        value: bpGaussianTexelSize
+      },
+      uDirection: {
+        value: new THREE.Vector2(1.0, 0.0)
+      },
+      uSigma: {
+        value: 8.0
+      }
+    },
+    vertexShader: bpGaussianVertexShader,
+    fragmentShader: bpGaussianFragmentShader,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false
+  });
+
+const bpGaussianVerticalMaterial =
+  new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: {
+        value: bpBlurTargetHorizontal.texture
+      },
+      uTexelSize: {
+        value: bpGaussianTexelSize
+      },
+      uDirection: {
+        value: new THREE.Vector2(0.0, 1.0)
+      },
+      uSigma: {
+        value: 8.0
+      }
+    },
+    vertexShader: bpGaussianVertexShader,
+    fragmentShader: bpGaussianFragmentShader,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false
+  });
+
+const bpBlurQuad = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  bpGaussianHorizontalMaterial
+);
+
+bpBlurScene.add(bpBlurQuad);
+
+// Slider radius maps to Gaussian sigma.
+function setBacksideGaussianStrength(radiusPx) {
+
+  const sigma = Math.max(
+    Number(radiusPx) / 4.0,
+    0.0001
+  );
+
+  bpGaussianHorizontalMaterial.uniforms.uSigma.value =
+    sigma;
+
+  bpGaussianVerticalMaterial.uniforms.uSigma.value =
+    sigma;
+}
+
+setBacksideGaussianStrength(backsideBlurRadiusPx);
+
+// Make the final texture available to the display shader.
+if (backsideBlurTextureUniform) {
+  backsideBlurTextureUniform.value =
+    bpBlurTargetVertical.texture;
+}
+
+// Execute horizontal and vertical passes.
+function updateBacksideGaussianBlur() {
+
+  const previousTarget =
+    renderer.getRenderTarget();
+
+  const previousAutoClear =
+    renderer.autoClear;
+
+  renderer.autoClear = true;
+
+  // PASS 1 — Horizontal.
+  bpBlurQuad.material =
+    bpGaussianHorizontalMaterial;
+
+  bpGaussianHorizontalMaterial.uniforms.tDiffuse.value =
+    displayTexture;
+
+  renderer.setRenderTarget(
+    bpBlurTargetHorizontal
+  );
+
+  renderer.clear();
+
+  renderer.render(
+    bpBlurScene,
+    bpBlurCamera
+  );
+
+  // PASS 2 — Vertical.
+  bpBlurQuad.material =
+    bpGaussianVerticalMaterial;
+
+  bpGaussianVerticalMaterial.uniforms.tDiffuse.value =
+    bpBlurTargetHorizontal.texture;
+
+  renderer.setRenderTarget(
+    bpBlurTargetVertical
+  );
+
+  renderer.clear();
+
+  renderer.render(
+    bpBlurScene,
+    bpBlurCamera
+  );
+
+  renderer.setRenderTarget(previousTarget);
+  renderer.autoClear = previousAutoClear;
+}
+
+// ============================================================
+// END SEPARABLE GAUSSIAN PIPELINE
+// ============================================================
+
+
 
 
 // ============================================================
@@ -2276,10 +2446,9 @@ backsideBlurSlider.addEventListener("input", () => {
   backsideBlurValue.textContent =
     String(backsideBlurRadiusPx);
 
-  if (backsideBlurUniform) {
-    backsideBlurUniform.value =
-      backsideBlurRadiusPx;
-  }
+  setBacksideGaussianStrength(
+    backsideBlurRadiusPx
+  );
 });
 
 // ============================================================
@@ -2338,9 +2507,11 @@ function animate() {
   displayLastFrameTime = now;
 
   orbit.update();
+
+  updateBacksideGaussianBlur();
+
   renderer.render(scene, camera);
 }
-
 animate();
 
 // ============================================================
@@ -2364,6 +2535,7 @@ console.log("Corner labels:", Object.keys(labels));
 // BP V3 SCREENSHOT STATE BRIDGE — ADDITIVE ONLY
 window.renderSheetNow = function() {
   orbit.update();
+  updateBacksideGaussianBlur();
   renderer.render(scene, camera);
 };
 
