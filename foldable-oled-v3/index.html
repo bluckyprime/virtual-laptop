@@ -379,6 +379,23 @@ strong {
       Blur radius: <span id="backsideBlurValue">32</span> px
     </div>
 
+    <label class="control-label" for="backsideBlackFadeSlider">
+      BACKSIDE BLACK FADE
+    </label>
+
+    <input
+      id="backsideBlackFadeSlider"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value="0"
+    >
+
+    <div class="angle-readout">
+      Black fade: <span id="backsideBlackFadeValue">0</span>%
+    </div>
+
 
     <div class="status">
       <strong>AB PLATE</strong><br>
@@ -541,6 +558,9 @@ const unifiedDisplayMaterial = new THREE.MeshBasicMaterial({
 
 let backsideBlurRadiusPx = 32.0;
 
+let backsideBlackFade = 0.0;
+let backsideBlackFadeUniform = null;
+
 let backsideGaussianTexture = null;
 let backsideBlurTextureUniform = null;
 
@@ -549,6 +569,13 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.bpBacksideGaussianTexture = {
     value: backsideGaussianTexture
   };
+
+  shader.uniforms.bpBacksideBlackFade = {
+    value: backsideBlackFade
+  };
+
+  backsideBlackFadeUniform =
+    shader.uniforms.bpBacksideBlackFade;
 
   backsideBlurTextureUniform =
     shader.uniforms.bpBacksideGaussianTexture;
@@ -566,7 +593,8 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     commonChunk,
     commonChunk +
-      "\nuniform sampler2D bpBacksideGaussianTexture;"
+      "\nuniform sampler2D bpBacksideGaussianTexture;" +
+      "\nuniform float bpBacksideBlackFade;"
   );
 
   const mapChunk = "#include <map_fragment>";
@@ -592,6 +620,10 @@ unifiedDisplayMaterial.onBeforeCompile = (shader) => {
         bpBacksideGaussianTexture,
         vMapUv
       );
+
+    // Backside-only fade toward pure black.
+    sampledDiffuseColor.rgb *=
+      (1.0 - bpBacksideBlackFade);
 
   } else {
 
@@ -2449,6 +2481,30 @@ backsideBlurSlider.addEventListener("input", () => {
   setBacksideGaussianStrength(
     backsideBlurRadiusPx
   );
+});
+
+// ============================================================
+// BACKSIDE BLACK FADE CONTROL
+// ============================================================
+
+const backsideBlackFadeSlider =
+  document.getElementById("backsideBlackFadeSlider");
+
+const backsideBlackFadeValue =
+  document.getElementById("backsideBlackFadeValue");
+
+backsideBlackFadeSlider.addEventListener("input", () => {
+
+  backsideBlackFade =
+    Number(backsideBlackFadeSlider.value) / 100.0;
+
+  backsideBlackFadeValue.textContent =
+    String(Math.round(backsideBlackFade * 100));
+
+  if (backsideBlackFadeUniform) {
+    backsideBlackFadeUniform.value =
+      backsideBlackFade;
+  }
 });
 
 // ============================================================
