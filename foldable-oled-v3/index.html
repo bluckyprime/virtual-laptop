@@ -1577,9 +1577,11 @@ const bodyPlateGeometry = new THREE.BoxGeometry(
 );
 
 const bodyPlateMaterial = new THREE.MeshStandardMaterial({
-  color: 0x26384f,
-  metalness: 0.82,
-  roughness: 0.27
+  color: 0xf2f2ed,
+  metalness: 0.12,
+  roughness: 0.72,
+  emissive: 0x000000,
+  emissiveIntensity: 0
 });
 
 const bodyPlateMesh = new THREE.Mesh(
