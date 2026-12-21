@@ -299,6 +299,26 @@ strong {
   font-size: 11px;
   color: #8fbfff;
 }
+
+#displayPowerButton {
+  margin-top: 10px;
+  margin-bottom: 6px;
+  background: #173e62;
+  border-color: #5b9bd5;
+}
+
+#displayPowerState {
+  color: #8fbfff;
+  font-size: 11px;
+  margin: 2px 0 10px;
+  letter-spacing: 0.5px;
+}
+
+#bodyVerticalOffsetValue {
+  color: #ffffff;
+  font-weight: bold;
+}
+
 </style>
 
 <script type="importmap">
@@ -367,6 +387,13 @@ strong {
           </button>
           <span id="videoState">DISPLAY TEST VIDEO · PLAYING</span>
         </div>
+
+        <button id="displayPowerButton" type="button">
+          TURN DISPLAY OFF
+        </button>
+        <div id="displayPowerState">
+          DISPLAY POWER · ON
+        </div>
       </div>
     </section>
     
@@ -403,6 +430,24 @@ strong {
     <div class="description">
       Continuous body surrounding the OLED and extending
       beneath the complete AB plate.
+    </div>
+
+    <label class="control-label" for="bodyVerticalOffsetSlider">
+      BODY VERTICAL OFFSET
+    </label>
+
+    <input
+      id="bodyVerticalOffsetSlider"
+      type="range"
+      min="0"
+      max="30"
+      step="0.1"
+      value="0"
+    >
+
+    <div class="angle-readout">
+      Body downward offset:
+      <span id="bodyVerticalOffsetValue">0.0</span> mm
     </div>
 
     <label class="control-label" for="curvedBodyThicknessSlider">
@@ -654,7 +699,8 @@ scene.add(rimLight);
 // ============================================================
 
 const OLED_WIDTH = 400;
-const OLED_THICKNESS = 0.5;
+const OLED_SOLVER_THICKNESS = 0.5;
+const OLED_VISIBLE_THICKNESS = 0;
 const OLED_DEVELOPED_LENGTH = 38.5;
 const OLED_FLEXIBILITY_PERCENT = 7;
 
@@ -731,6 +777,36 @@ bpCurvedBodyMesh.frustumCulled = false;
 bpCurvedBodyMesh.renderOrder = 7;
 
 scene.add(bpCurvedBodyMesh);
+
+// BP V3 BODY VERTICAL OFFSET CONTROL
+// This translates the complete curved body mesh.
+// It does not modify the OLED solver geometry.
+
+let bodyVerticalOffsetMM = 0;
+
+const bodyVerticalOffsetSlider =
+  document.getElementById("bodyVerticalOffsetSlider");
+
+const bodyVerticalOffsetValue =
+  document.getElementById("bodyVerticalOffsetValue");
+
+function updateBodyVerticalOffset() {
+  bodyVerticalOffsetMM = Number(
+    bodyVerticalOffsetSlider.value
+  );
+
+  bpCurvedBodyMesh.position.y = -bodyVerticalOffsetMM;
+
+  bodyVerticalOffsetValue.textContent =
+    bodyVerticalOffsetMM.toFixed(1);
+}
+
+bodyVerticalOffsetSlider.addEventListener(
+  "input",
+  updateBodyVerticalOffset
+);
+
+updateBodyVerticalOffset();
 
 
 
@@ -968,7 +1044,7 @@ function updateCurvedBody(
 
         const vertex = item.point.clone().addScaledVector(
           normal,
-          -OLED_THICKNESS / 2
+          -OLED_SOLVER_THICKNESS / 2
         );
 
         if (layer === 1) {
@@ -1298,6 +1374,42 @@ displayEdgeHighlight.frustumCulled = false;
 displayEdgeHighlight.renderOrder = 10;
 displayEdgeHighlight.visible = false;
 scene.add(displayEdgeHighlight);
+
+// BP V3 DISPLAY POWER CONTROL
+// OFF hides the visible display surface.
+// Solver geometry and solver thickness remain active.
+// Video playback is intentionally independent.
+
+let displayPowerOn = true;
+
+const displayPowerButton =
+  document.getElementById("displayPowerButton");
+
+const displayPowerState =
+  document.getElementById("displayPowerState");
+
+function updateDisplayPowerControl() {
+  unifiedDisplayMesh.visible = displayPowerOn;
+
+  // Zero visible thickness: no physical sidewall/highlight.
+  displayEdgeMesh.visible = false;
+  displayEdgeHighlight.visible = false;
+
+  displayPowerButton.textContent =
+    displayPowerOn ? "TURN DISPLAY OFF" : "TURN DISPLAY ON";
+
+  displayPowerState.textContent =
+    displayPowerOn
+      ? "DISPLAY POWER · ON"
+      : "DISPLAY POWER · OFF — TRANSPARENT";
+}
+
+displayPowerButton.addEventListener("click", () => {
+  displayPowerOn = !displayPowerOn;
+  updateDisplayPowerControl();
+});
+
+updateDisplayPowerControl();
 
 function updateDisplayEdgeShell(rows) {
   if (!rows || rows.length < 2) {
@@ -2128,7 +2240,7 @@ function updateUnifiedDisplaySurface(samples) {
 
     const point = item.point.clone().addScaledVector(
       normal,
-      OLED_THICKNESS / 2
+      OLED_VISIBLE_THICKNESS / 2
     );
 
     rows.push({
@@ -2231,7 +2343,7 @@ function updateUnifiedDisplaySurface(samples) {
 
   const previous = unifiedDisplayMesh.geometry;
   unifiedDisplayMesh.geometry = next;
-  unifiedDisplayMesh.visible = true;
+  unifiedDisplayMesh.visible = displayPowerOn;
 
   // Keep the physical perimeter attached to the same solver rows.
   updateDisplayEdgeShell(rows);
@@ -2458,7 +2570,7 @@ function oledSolveWaterDrop(
 
   const safeGuideY =
     OLED_GUIDE_Y -
-    OLED_THICKNESS / 2 -
+    OLED_SOLVER_THICKNESS / 2 -
     0.20;
 
   // Push direction: CD-local -Y, toward the AB/base side.
@@ -2831,8 +2943,8 @@ function updateOLED() {
   for (let layer = 0; layer < 2; layer++) {
 
     const thicknessOffset = layer === 0
-      ? OLED_THICKNESS / 2
-      : -OLED_THICKNESS / 2;
+      ? OLED_SOLVER_THICKNESS / 2
+      : -OLED_SOLVER_THICKNESS / 2;
 
     for (let i = 0; i < lengthCount; i++) {
 
@@ -2950,7 +3062,7 @@ function updateOLED() {
   // exactly at the OLED attachment point.
   //
   // fixedBodyY = -0.25 mm.
-  // Contact face = fixedBodyY - OLED_THICKNESS / 2
+  // Contact face = fixedBodyY - OLED_SOLVER_THICKNESS / 2
   //              = -0.50 mm.
   // This matches the underside of the 0.5 mm AB plate.
   // ----------------------------------------------------------
@@ -3750,7 +3862,8 @@ console.log("CD rotating display anchor Y:", movingBodyY);
 console.log("Length:", PLATE_LENGTH, "mm");
 console.log("Width:", PLATE_WIDTH, "mm");
 console.log("Display body thickness:", DISPLAY_BODY_THICKNESS, "mm");
-console.log("OLED thickness:", OLED_THICKNESS, "mm");
+console.log("OLED visible thickness:", OLED_VISIBLE_THICKNESS, "mm");
+console.log("OLED solver thickness:", OLED_SOLVER_THICKNESS, "mm");
 console.log("AB top surface Y:", 0);
 console.log("CD bottom surface Y:", 0);
 console.log("Surface contact: EXACT");
@@ -3787,8 +3900,12 @@ window.getSheetState = function() {
       plateThicknessMM: PLATE_THICKNESS,
       displayBodyThicknessMM: DISPLAY_BODY_THICKNESS,
       oledWidthMM: OLED_WIDTH,
-      oledThicknessMM: OLED_THICKNESS,
+      oledThicknessMM: OLED_VISIBLE_THICKNESS,
+      oledVisibleThicknessMM: OLED_VISIBLE_THICKNESS,
+      oledSolverThicknessMM: OLED_SOLVER_THICKNESS,
       oledDevelopedLengthMM: OLED_DEVELOPED_LENGTH,
+      bodyVerticalOffsetMM: bodyVerticalOffsetMM,
+      displayPowerOn: displayPowerOn,
       oledFlexibilityPercent: OLED_FLEXIBILITY_PERCENT
     },
 
