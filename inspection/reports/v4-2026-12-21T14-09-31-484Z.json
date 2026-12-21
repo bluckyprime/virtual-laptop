@@ -1,0 +1,74 @@
+{
+  "reportType": "BLUCKY_V4_SCREENSHOT_INSPECTION",
+  "project": "BLUCKY PRIME Virtual Laptop V4",
+  "createdAt": "2026-12-21T14:09:31.484Z",
+  "screenshot": {
+    "file": "inspection/crops/v4-2026-12-21T14-09-31-484Z.png",
+    "format": "image/png",
+    "originalViewportCapture": {
+      "width": 848,
+      "height": 1492
+    },
+    "crop": {
+      "x": 187,
+      "y": 283,
+      "width": 481,
+      "height": 1003
+    },
+    "finalImage": {
+      "width": 481,
+      "height": 1003
+    },
+    "github": {
+      "path": "inspection/crops/v4-2026-12-21T14-09-31-484Z.png",
+      "sha": "0592ad02dece5b78ac2adcb168e1187b3e742b3d",
+      "html_url": "https://github.com/bluckyprime/virtual-laptop/blob/main/inspection/crops/v4-2026-12-21T14-09-31-484Z.png"
+    }
+  },
+  "technicalState": {
+    "project": "BLUCKY PRIME Virtual Laptop V4",
+    "stage": "01 — Screenshot Workflow Foundation",
+    "layout": {
+      "objectWorkspaceRatio": "3/5",
+      "controlsRatio": "2/5",
+      "viewport": {
+        "width": 424,
+        "height": 435
+      },
+      "controls": {
+        "width": 424,
+        "height": 310
+      }
+    },
+    "rendering": {
+      "threeJSScene": "Not initialized yet",
+      "objectGeometry": "Not created yet",
+      "screenshotMethod": "html2canvas",
+      "screenshotScale": 2
+    },
+    "browser": {
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "language": "en-GB",
+      "devicePixelRatio": 1.7000000476837158,
+      "screen": {
+        "width": 424,
+        "height": 942
+      },
+      "viewport": {
+        "width": 423,
+        "height": 746
+      }
+    },
+    "errors": []
+  },
+  "browserErrors": [],
+  "workflow": {
+    "version": "V4 independent screenshot workflow",
+    "html2canvas": "1.4.1",
+    "captureTarget": "Complete application interface",
+    "manualCrop": true,
+    "tokenStorage": "Page memory only",
+    "tokenPersistedToLocalStorage": false,
+    "clearTokenAfterUploadAttempt": true
+  }
+}
