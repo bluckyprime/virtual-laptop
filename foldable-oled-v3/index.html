@@ -468,6 +468,24 @@ strong {
       <span id="curvedBodyThicknessValue">4.5</span> mm
     </div>
 
+    <label class="control-label" for="curvedBodyBlackTintSlider">
+      BODY BLACK TINT
+    </label>
+
+    <input
+      id="curvedBodyBlackTintSlider"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value="35"
+    >
+
+    <div class="angle-readout">
+      Black tint:
+      <span id="curvedBodyBlackTintValue">35%</span>
+    </div>
+
     <label class="control-label" for="curvedBodyStartSlider">
       0° BODY ENDPOINT — OLED POSITION
     </label>
@@ -759,12 +777,19 @@ let bpCurvedBodyEndDistance = null;
 let bpLatestBodyPathSamples = null;
 let bpLatestOledLength = 0;
 
+// BP V3 — TRANSPARENT BLACK BODY MATERIAL
+// Physical body geometry remains unchanged.
+// Optical darkness is controlled independently.
+
 const bpCurvedBodyMaterial =
-  new THREE.MeshStandardMaterial({
-    color: 0xe5e9ed,
-    metalness: 0.18,
-    roughness: 0.48,
-    side: THREE.DoubleSide
+  new THREE.MeshBasicMaterial({
+    color: 0x000000,
+    transparent: true,
+    opacity: 0,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false
   });
 
 const bpCurvedBodyMesh = new THREE.Mesh(
@@ -777,6 +802,59 @@ bpCurvedBodyMesh.frustumCulled = false;
 bpCurvedBodyMesh.renderOrder = 7;
 
 scene.add(bpCurvedBodyMesh);
+
+// ============================================================
+// BP V3 — THICKNESS-LINKED BLACK TINT
+// ============================================================
+
+let bpCurvedBodyBlackTint = 35;
+
+const bpCurvedBodyBlackTintSlider =
+  document.getElementById("curvedBodyBlackTintSlider");
+
+const bpCurvedBodyBlackTintValue =
+  document.getElementById("curvedBodyBlackTintValue");
+
+function updateBPCurvedBodyMaterial() {
+
+  const thickness = Math.max(
+    0,
+    Number(bpCurvedBodyThickness) || 0
+  );
+
+  const tint = THREE.MathUtils.clamp(
+    Number(bpCurvedBodyBlackTint),
+    0,
+    100
+  ) / 100;
+
+  // More physical thickness = stronger optical darkening.
+  const thicknessFactor =
+    1 - Math.exp(-thickness / 4.5);
+
+  bpCurvedBodyMaterial.opacity =
+    tint * thicknessFactor;
+
+  bpCurvedBodyBlackTintValue.textContent =
+    bpCurvedBodyBlackTint.toFixed(0) + "%";
+}
+
+bpCurvedBodyBlackTintSlider.addEventListener(
+  "input",
+  () => {
+
+    bpCurvedBodyBlackTint =
+      THREE.MathUtils.clamp(
+        Number(bpCurvedBodyBlackTintSlider.value),
+        0,
+        100
+      );
+
+    updateBPCurvedBodyMaterial();
+  }
+);
+
+updateBPCurvedBodyMaterial();
 
 // BP V3 BODY VERTICAL OFFSET CONTROL
 // This translates the complete curved body mesh.
@@ -3229,12 +3307,17 @@ function updateOLED() {
 
   // The body remains full thickness under AB.
   // Taper begins only after the AB/OLED junction.
+  // BP V3 STAGE 1:
+  // Generate only the continuous body beneath AB.
+  // OLED and CD body sections are intentionally excluded.
+  // The complete AB length remains physically unchanged.
+
   updateCurvedBody(
-    bodyPathSamples,
-    currentEndpointDistance,
+    bodyPathSamples.slice(0, abSegments + 1),
+    abBodyLength,
     abBodyLength,
     bpCurvedBodyThickness,
-    bpCurvedBodyEndpointThickness
+    bpCurvedBodyThickness
   );
 
   document.getElementById(
@@ -3302,6 +3385,8 @@ curvedBodyThicknessSlider.addEventListener("input", () => {
     "curvedBodyThicknessValue"
   ).textContent =
     bpCurvedBodyThickness.toFixed(1);
+
+  updateBPCurvedBodyMaterial();
 
   updateOLED();
 });
