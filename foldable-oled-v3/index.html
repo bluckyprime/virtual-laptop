@@ -439,22 +439,13 @@ strong {
       Extension: <span id="bodyPlateExtensionValue">0.0</span> mm
     </div>
 
-    <label class="control-label" for="curvedBodyEndSlider">
-      CURVED BODY ZERO-THICKNESS EDGE
+    <label class="control-label">
+      ANGLE-DRIVEN CURVED BODY EDGE
     </label>
-
-    <input
-      id="curvedBodyEndSlider"
-      type="range"
-      min="0"
-      max="100"
-      step="0.5"
-      value="100"
-    >
 
     <div class="angle-readout">
       Edge position from AB:
-      <span id="curvedBodyEndValue">100.0</span>%
+      <span id="curvedBodyEndValue">43.5</span>%
     </div>
 
     <label class="control-label" for="backsideBlurSlider">
@@ -3030,6 +3021,39 @@ function setPlateAngle(degrees) {
   document.getElementById("angleValue").textContent =
     currentAngle.toFixed(0);
 
+  // ----------------------------------------------------------
+  // ANGLE-DRIVEN CURVED BODY MORPH
+  //
+  // 0 degrees   -> 43.5% endpoint geometry
+  // 135 degrees -> 100% endpoint geometry
+  //
+  // Smootherstep controls the complete geometry transition:
+  // endpoint position + body length + thickness distribution.
+  // ----------------------------------------------------------
+
+  const angleT = THREE.MathUtils.clamp(
+    currentAngle / 135,
+    0,
+    1
+  );
+
+  const easedAngle =
+    angleT * angleT * angleT *
+    (angleT * (angleT * 6 - 15) + 10);
+
+  bpCurvedBodyEndPercent =
+    43.5 + (100 - 43.5) * easedAngle;
+
+  const endpointReadout =
+    document.getElementById("curvedBodyEndValue");
+
+  if (endpointReadout) {
+    endpointReadout.textContent =
+      bpCurvedBodyEndPercent.toFixed(1);
+  }
+
+  // updateOLED() recalculates the OLED samples and rebuilds
+  // the curved body from the new angle-dependent geometry.
   updateOLED();
 }
 
@@ -3051,24 +3075,7 @@ bodyPlateExtensionSlider.addEventListener("input", () => {
   setBodyPlateExtension(bodyPlateExtensionSlider.value);
 });
 
-const curvedBodyEndSlider =
-  document.getElementById("curvedBodyEndSlider");
 
-curvedBodyEndSlider.addEventListener("input", () => {
-
-  bpCurvedBodyEndPercent = Number(
-    curvedBodyEndSlider.value
-  );
-
-  document.getElementById(
-    "curvedBodyEndValue"
-  ).textContent =
-    bpCurvedBodyEndPercent.toFixed(1);
-
-  if (bpLatestOledSamples) {
-    updateCurvedBody(bpLatestOledSamples);
-  }
-});
 
 // ============================================================
 // CORNER LABEL SPRITES
