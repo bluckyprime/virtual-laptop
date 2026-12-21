@@ -449,7 +449,7 @@ strong {
       id="curvedBodyEndSlider"
       type="range"
       min="16.7475"
-      max="110.375"
+      max="254.125"
       step="0.1"
       value="38.5"
     >
@@ -462,7 +462,25 @@ strong {
     <div class="angle-readout">
       CD plate extension:
       <span id="curvedBodyCDExtensionValue">0.0</span> mm
-      <span style="opacity:0.7;">/ 71.875 mm</span>
+      <span style="opacity:0.7;">/ 215.625 mm</span>
+    </div>
+
+    <label class="control-label" for="curvedBodyEndpointThicknessSlider">
+      ENDPOINT THICKNESS
+    </label>
+
+    <input
+      id="curvedBodyEndpointThicknessSlider"
+      type="range"
+      min="0"
+      max="3"
+      step="0.1"
+      value="0"
+    >
+
+    <div class="angle-readout">
+      Endpoint thickness:
+      <span id="curvedBodyEndpointThicknessValue">0.0</span> mm
     </div>
 
     <label class="control-label" for="backsideBlurSlider">
@@ -680,9 +698,12 @@ const BP_CURVED_BODY_DEFAULT_THICKNESS = 4.5;
 let bpCurvedBodyThickness =
   BP_CURVED_BODY_DEFAULT_THICKNESS;
 
-// Maximum continuation onto CD = one third of CD plate.
+// Thickness at the selected body endpoint.
+let bpCurvedBodyEndpointThickness = 0;
+
+// Maximum continuation onto CD = complete CD plate length.
 const BP_CURVED_BODY_CD_MAX_EXTENSION =
-  PLATE_LENGTH / 3;
+  PLATE_LENGTH;
 
 // Independent endpoint settings.
 let bpCurvedBodyStartPercent = 43.5;
@@ -718,7 +739,8 @@ function updateCurvedBody(
   samples,
   requestedEndDistance,
   taperStartDistance,
-  bodyThickness
+  bodyThickness,
+  endpointThickness
 ) {
 
   if (!samples || samples.length < 2) {
@@ -851,7 +873,12 @@ function updateCurvedBody(
       distance - taperStartDistance
     ) / taperLength;
 
-    return bodyThickness * (1 - smoothStep01(t));
+    // Smoothly transition from complete body thickness
+    // to the independently adjustable endpoint thickness.
+    return bodyThickness +
+      (
+        endpointThickness - bodyThickness
+      ) * smoothStep01(t);
   }
 
   // Layer 0 = contact face.
@@ -2975,14 +3002,18 @@ function updateOLED() {
   startSlider.value =
     bpCurvedBodyStartPercent.toFixed(1);
 
+  // UI values are measured from the AB edge.
+  // Internal endpoint distance includes the AB length.
   endSlider.min =
-    startDistance.toFixed(3);
+    (startDistance - abBodyLength).toFixed(3);
 
   endSlider.max =
-    maximumEndDistance.toFixed(3);
+    (maximumEndDistance - abBodyLength).toFixed(3);
 
   endSlider.value =
-    bpCurvedBodyEndDistance.toFixed(3);
+    (
+      bpCurvedBodyEndDistance - abBodyLength
+    ).toFixed(3);
 
   document.getElementById(
     "curvedBodyStartValue"
@@ -2992,7 +3023,9 @@ function updateOLED() {
   document.getElementById(
     "curvedBodyEndValue"
   ).textContent =
-    bpCurvedBodyEndDistance.toFixed(1);
+    (
+      bpCurvedBodyEndDistance - abBodyLength
+    ).toFixed(1);
 
   const cdExtension = Math.max(
     0,
@@ -3028,7 +3061,8 @@ function updateOLED() {
     bodyPathSamples,
     currentEndpointDistance,
     abBodyLength,
-    bpCurvedBodyThickness
+    bpCurvedBodyThickness,
+    bpCurvedBodyEndpointThickness
   );
 
   document.getElementById(
@@ -3130,12 +3164,41 @@ const curvedBodyEndSlider =
 
 curvedBodyEndSlider.addEventListener("input", () => {
 
-  bpCurvedBodyEndDistance = Number(
-    curvedBodyEndSlider.value
-  );
+  // Convert AB-relative UI distance to absolute path distance.
+  bpCurvedBodyEndDistance =
+    PLATE_LENGTH + Number(curvedBodyEndSlider.value);
 
   updateOLED();
 });
+
+// ------------------------------------------------------------
+// Endpoint thickness controller: 0–3 mm.
+// ------------------------------------------------------------
+
+const curvedBodyEndpointThicknessSlider =
+  document.getElementById(
+    "curvedBodyEndpointThicknessSlider"
+  );
+
+curvedBodyEndpointThicknessSlider.addEventListener(
+  "input",
+  () => {
+
+    bpCurvedBodyEndpointThickness =
+      THREE.MathUtils.clamp(
+        Number(curvedBodyEndpointThicknessSlider.value),
+        0,
+        3
+      );
+
+    document.getElementById(
+      "curvedBodyEndpointThicknessValue"
+    ).textContent =
+      bpCurvedBodyEndpointThickness.toFixed(1);
+
+    updateOLED();
+  }
+);
 
 
 
