@@ -1,0 +1,75 @@
+{
+  "reportType": "BLUCKY_V4_SCREENSHOT_INSPECTION",
+  "project": "BLUCKY PRIME Virtual Laptop V4",
+  "createdAt": "2026-12-21T14:39:36.315Z",
+  "screenshot": {
+    "file": "inspection/crops/v4-2026-12-21T14-39-36-315Z.png",
+    "format": "image/png",
+    "originalViewportCapture": {
+      "width": 848,
+      "height": 1492
+    },
+    "crop": {
+      "x": 179,
+      "y": 258,
+      "width": 669,
+      "height": 975
+    },
+    "finalImage": {
+      "width": 669,
+      "height": 975
+    },
+    "github": {
+      "path": "inspection/crops/v4-2026-12-21T14-39-36-315Z.png",
+      "sha": "6478fc43184ca8053552d2944a9a8a964f1ce327",
+      "html_url": "https://github.com/bluckyprime/virtual-laptop/blob/main/inspection/crops/v4-2026-12-21T14-39-36-315Z.png"
+    }
+  },
+  "technicalState": {
+    "project": "BLUCKY PRIME Virtual Laptop V4",
+    "stage": "01 — Screenshot Workflow Foundation",
+    "layout": {
+      "objectWorkspaceRatio": "3/5",
+      "controlsRatio": "2/5",
+      "viewport": {
+        "width": 424,
+        "height": 435
+      },
+      "controls": {
+        "width": 424,
+        "height": 310
+      }
+    },
+    "rendering": {
+      "threeJSScene": "Not initialized yet",
+      "objectGeometry": "Not created yet",
+      "screenshotMethod": "html2canvas",
+      "screenshotScale": 2
+    },
+    "browser": {
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "language": "en-GB",
+      "devicePixelRatio": 1.7000000476837158,
+      "screen": {
+        "width": 424,
+        "height": 942
+      },
+      "viewport": {
+        "width": 423,
+        "height": 746
+      }
+    },
+    "errors": []
+  },
+  "browserErrors": [],
+  "workflow": {
+    "version": "V4 independent screenshot workflow",
+    "html2canvas": "1.4.1",
+    "captureTarget": "Complete application interface",
+    "manualCrop": true,
+    "tokenStorage": "Page memory only",
+    "tokenPersistedToLocalStorage": false,
+    "clearTokenAfterUploadAttempt": false,
+    "tokenLifetime": "Until forgotten or tab closed"
+  }
+}
