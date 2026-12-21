@@ -398,45 +398,29 @@ strong {
       Angle: <span id="angleValue">0</span>°
     </div>
 
-    <div class="heading">LOWER BODY PLATE</div>
+    <div class="heading">CONTINUOUS BODY</div>
 
     <div class="description">
-      Independent horizontal plate below AB.
-      Vertical movement only.
+      Continuous body surrounding the OLED and extending
+      beneath the complete AB plate.
     </div>
 
-    <label class="control-label" for="bodyPlateGapSlider">
-      BODY PLATE VERTICAL GAP
+    <label class="control-label" for="curvedBodyThicknessSlider">
+      COMPLETE BODY THICKNESS
     </label>
 
     <input
-      id="bodyPlateGapSlider"
+      id="curvedBodyThicknessSlider"
       type="range"
-      min="0"
-      max="100"
-      step="0.5"
-      value="0"
+      min="0.5"
+      max="12"
+      step="0.1"
+      value="4.5"
     >
 
     <div class="angle-readout">
-      Separation: <span id="bodyPlateGapValue">0.0</span> mm
-    </div>
-
-    <label class="control-label" for="bodyPlateExtensionSlider">
-      OLED SIDE PLATE EXTENSION
-    </label>
-
-    <input
-      id="bodyPlateExtensionSlider"
-      type="range"
-      min="0"
-      max="600"
-      step="0.5"
-      value="0"
-    >
-
-    <div class="angle-readout">
-      Extension: <span id="bodyPlateExtensionValue">0.0</span> mm
+      Body thickness:
+      <span id="curvedBodyThicknessValue">4.5</span> mm
     </div>
 
     <label class="control-label" for="curvedBodyStartSlider">
@@ -691,7 +675,10 @@ scene.add(oledMesh);
 // Edge position is measured by physical curve length from AB.
 // ============================================================
 
-const BP_CURVED_BODY_AB_THICKNESS = 4.5;
+// Complete body thickness.
+const BP_CURVED_BODY_DEFAULT_THICKNESS = 4.5;
+let bpCurvedBodyThickness =
+  BP_CURVED_BODY_DEFAULT_THICKNESS;
 
 // Maximum continuation onto CD = one third of CD plate.
 const BP_CURVED_BODY_CD_MAX_EXTENSION =
@@ -701,7 +688,7 @@ const BP_CURVED_BODY_CD_MAX_EXTENSION =
 let bpCurvedBodyStartPercent = 43.5;
 let bpCurvedBodyEndDistance = null;
 
-// Latest composite path: OLED curve + CD continuation.
+// Composite path: full AB underside + OLED + CD.
 let bpLatestBodyPathSamples = null;
 let bpLatestOledLength = 0;
 
@@ -726,22 +713,27 @@ scene.add(bpCurvedBodyMesh);
 
 
 
-function updateCurvedBody(samples, requestedEndDistance) {
+
+function updateCurvedBody(
+  samples,
+  requestedEndDistance,
+  taperStartDistance,
+  bodyThickness
+) {
 
   if (!samples || samples.length < 2) {
-    throw new Error("Invalid composite body path.");
+    throw new Error("Invalid continuous body path.");
   }
 
-  // Measure the actual physical path length.
   const segmentLengths = [0];
   let totalLength = 0;
 
   for (let i = 1; i < samples.length; i++) {
 
-    const segmentLength =
-      samples[i].point.distanceTo(samples[i - 1].point);
+    totalLength += samples[i].point.distanceTo(
+      samples[i - 1].point
+    );
 
-    totalLength += segmentLength;
     segmentLengths.push(totalLength);
   }
 
@@ -756,14 +748,11 @@ function updateCurvedBody(samples, requestedEndDistance) {
     return;
   }
 
-  // Extract the exact path portion up to the selected endpoint.
-  const bodySamples = [];
-
-  bodySamples.push({
+  const bodySamples = [{
     point: samples[0].point.clone(),
     tangent: samples[0].tangent.clone().normalize(),
     distance: 0
-  });
+  }];
 
   let endpointFound = false;
 
@@ -785,7 +774,7 @@ function updateCurvedBody(samples, requestedEndDistance) {
     const previousDistance = segmentLengths[i - 1];
     const segmentLength = currentDistance - previousDistance;
 
-    const localT = segmentLength > 1e-12
+    const t = segmentLength > 1e-12
       ? THREE.MathUtils.clamp(
           (targetLength - previousDistance) / segmentLength,
           0,
@@ -793,19 +782,15 @@ function updateCurvedBody(samples, requestedEndDistance) {
         )
       : 0;
 
-    const point = samples[i - 1].point.clone().lerp(
-      samples[i].point,
-      localT
-    );
-
-    const tangent = samples[i - 1].tangent.clone().lerp(
-      samples[i].tangent,
-      localT
-    ).normalize();
-
     bodySamples.push({
-      point,
-      tangent,
+      point: samples[i - 1].point.clone().lerp(
+        samples[i].point,
+        t
+      ),
+      tangent: samples[i - 1].tangent.clone().lerp(
+        samples[i].tangent,
+        t
+      ).normalize(),
       distance: targetLength
     });
 
@@ -848,8 +833,29 @@ function updateCurvedBody(samples, requestedEndDistance) {
     return t * t * (3 - 2 * t);
   }
 
-  // Layer 0: OLED contact surface.
-  // Layer 1: tapered outer surface.
+  function thicknessAtDistance(distance) {
+
+    // Constant thickness beneath the entire AB plate.
+    if (distance <= taperStartDistance + 1e-8) {
+      return bodyThickness;
+    }
+
+    const taperLength =
+      targetLength - taperStartDistance;
+
+    if (taperLength <= 1e-8) {
+      return bodyThickness;
+    }
+
+    const t = (
+      distance - taperStartDistance
+    ) / taperLength;
+
+    return bodyThickness * (1 - smoothStep01(t));
+  }
+
+  // Layer 0 = contact face.
+  // Layer 1 = outer face.
   for (let layer = 0; layer < 2; layer++) {
 
     for (let i = 0; i < sampleCount; i++) {
@@ -863,11 +869,9 @@ function updateCurvedBody(samples, requestedEndDistance) {
         0
       ).normalize();
 
-      const progress = item.distance / targetLength;
-      const eased = smoothStep01(progress);
-
-      const thickness =
-        BP_CURVED_BODY_AB_THICKNESS * (1 - eased);
+      const thickness = thicknessAtDistance(
+        item.distance
+      );
 
       for (let j = 0; j <= widthSegments; j++) {
 
@@ -875,11 +879,10 @@ function updateCurvedBody(samples, requestedEndDistance) {
           -OLED_WIDTH / 2 +
           (j / widthSegments) * OLED_WIDTH;
 
-        const vertex = item.point.clone()
-          .addScaledVector(
-            normal,
-            -OLED_THICKNESS / 2
-          );
+        const vertex = item.point.clone().addScaledVector(
+          normal,
+          -OLED_THICKNESS / 2
+        );
 
         if (layer === 1) {
           vertex.addScaledVector(normal, -thickness);
@@ -887,16 +890,12 @@ function updateCurvedBody(samples, requestedEndDistance) {
 
         vertex.z = z;
 
-        positions.push(
-          vertex.x,
-          vertex.y,
-          vertex.z
-        );
+        positions.push(vertex.x, vertex.y, vertex.z);
       }
     }
   }
 
-  // OLED-contact face and outer face.
+  // Contact and outer faces.
   for (let i = 0; i < sampleCount - 1; i++) {
 
     for (let j = 0; j < widthSegments; j++) {
@@ -931,7 +930,7 @@ function updateCurvedBody(samples, requestedEndDistance) {
     }
   }
 
-  // AB end cap.
+  // AB outer edge cap.
   for (let j = 0; j < widthSegments; j++) {
 
     const a = vertexIndex(0, 0, j);
@@ -942,7 +941,7 @@ function updateCurvedBody(samples, requestedEndDistance) {
     indices.push(a, b, c, b, d, c);
   }
 
-  // Selected zero-thickness endpoint cap.
+  // Selected endpoint cap.
   for (let j = 0; j < widthSegments; j++) {
 
     const a = vertexIndex(0, sampleCount - 1, j);
@@ -964,11 +963,10 @@ function updateCurvedBody(samples, requestedEndDistance) {
   geometry.computeVertexNormals();
 
   const previous = bpCurvedBodyMesh.geometry;
+
   bpCurvedBodyMesh.geometry = geometry;
 
-  if (previous) {
-    previous.dispose();
-  }
+  if (previous) previous.dispose();
 }
 
 // BP_V3_CURVED_TAPERED_BODY_V2_END
@@ -1913,163 +1911,8 @@ scene.add(fixedGroup);
 // AB remains the fixed geometric reference; no rigid plate mesh.
 const fixedBodyY = -DISPLAY_BODY_THICKNESS / 2;
 
-// ============================================================
-// BP V3 — LOWER BODY PLATE
-// Independent horizontal plate beneath AB.
-// Vertical translation only; no rotation.
-// ============================================================
+// Continuous body replaces the independent lower plate.
 
-const BODY_PLATE_THICKNESS = 4.5;
-const BODY_PLATE_INITIAL_GAP = 0;
-
-const bodyPlateGroup = new THREE.Group();
-scene.add(bodyPlateGroup);
-
-const bodyPlateGeometry = new THREE.BoxGeometry(
-  PLATE_LENGTH,
-  BODY_PLATE_THICKNESS,
-  PLATE_WIDTH
-);
-
-// Separate physical finishes for top, underside and edges.
-// BoxGeometry material order: +X, -X, +Y, -Y, +Z, -Z.
-const bodyPlateMaterials = [
-  new THREE.MeshStandardMaterial({
-    color: 0xd5d8dc,
-    metalness: 0.12,
-    roughness: 0.72
-  }),
-  new THREE.MeshStandardMaterial({
-    color: 0xd5d8dc,
-    metalness: 0.12,
-    roughness: 0.72
-  }),
-  // Top surface
-  new THREE.MeshStandardMaterial({
-    color: 0xf2f2ed,
-    metalness: 0.12,
-    roughness: 0.72
-  }),
-  // Bottom / underside surface
-  new THREE.MeshStandardMaterial({
-    color: 0xe2e5e8,
-    metalness: 0.12,
-    roughness: 0.72
-  }),
-  new THREE.MeshStandardMaterial({
-    color: 0xd5d8dc,
-    metalness: 0.12,
-    roughness: 0.72
-  }),
-  new THREE.MeshStandardMaterial({
-    color: 0xd5d8dc,
-    metalness: 0.12,
-    roughness: 0.72
-  })
-];
-
-const bodyPlateMesh = new THREE.Mesh(
-  bodyPlateGeometry,
-  bodyPlateMaterials
-);
-
-bodyPlateMesh.position.set(
-  0,
-  0,
-  0
-);
-
-bodyPlateGroup.add(bodyPlateMesh);
-
-
-
-// ============================================================
-// BP V3 — ORIGINAL LOWER BODY PLATE SYSTEM
-// Standard rectangular body with independent controls.
-// ============================================================
-
-let bpBodyGap = BODY_PLATE_INITIAL_GAP;
-let bpBodyExtension = 0;
-
-
-// Rebuild the rectangular body when its extension changes.
-// The left edge remains fixed.
-// Extension is towards the OLED / hinge side.
-
-function bpRefreshBody() {
-
-  const geometry = new THREE.BoxGeometry(
-    PLATE_LENGTH + bpBodyExtension,
-    BODY_PLATE_THICKNESS,
-    PLATE_WIDTH
-  );
-
-  // Preserve the original left-hand edge.
-  geometry.translate(
-    bpBodyExtension / 2,
-    0,
-    0
-  );
-
-  const previous = bodyPlateMesh.geometry;
-
-  bodyPlateMesh.geometry = geometry;
-
-  previous.dispose();
-}
-
-
-// Vertical separation control.
-
-function setBodyPlateGap(value) {
-
-  bpBodyGap = THREE.MathUtils.clamp(
-    Number(value),
-    0,
-    100
-  );
-
-  bodyPlateGroup.position.set(
-    0,
-    -PLATE_THICKNESS
-      - bpBodyGap
-      - BODY_PLATE_THICKNESS / 2,
-    0
-  );
-
-  document.getElementById(
-    "bodyPlateGapValue"
-  ).textContent = bpBodyGap.toFixed(1);
-}
-
-
-// Original independent OLED-side extension control.
-
-function setBodyPlateExtension(value) {
-
-  bpBodyExtension = THREE.MathUtils.clamp(
-    Number(value),
-    0,
-    600
-  );
-
-  document.getElementById(
-    "bodyPlateExtensionValue"
-  ).textContent = bpBodyExtension.toFixed(1);
-
-  bpRefreshBody();
-}
-
-
-// Restore original initial position.
-
-setBodyPlateGap(BODY_PLATE_INITIAL_GAP);
-
-setBodyPlateExtension(0);
-
-
-
-// ============================================================
 // PLATE CD — UPPER PLATE
 // ============================================================
 
@@ -3012,27 +2855,62 @@ function updateOLED() {
   // Update the single visible AB + OLED + CD display surface.
   updateUnifiedDisplaySurface(samples);
 
+
   // ----------------------------------------------------------
-  // COMPOSITE BODY PATH
-  // OLED curve + straight continuation onto CD plate.
+  // FULL CONTINUOUS BODY PATH
+  //
+  // AB underside starts at the far AB edge and ends
+  // exactly at the OLED attachment point.
+  //
+  // fixedBodyY = -0.25 mm.
+  // Contact face = fixedBodyY - OLED_THICKNESS / 2
+  //              = -0.50 mm.
+  // This matches the underside of the 0.5 mm AB plate.
   // ----------------------------------------------------------
 
-  const bodyPathSamples = samples.map(item => ({
-    point: item.point.clone(),
-    tangent: item.tangent.clone().normalize()
-  }));
+  const bodyPathSamples = [];
 
-  // Measure OLED length independently from the CD continuation.
+  const abSegments = 32;
+
+  for (let i = 0; i <= abSegments; i++) {
+
+    const f = i / abSegments;
+
+    bodyPathSamples.push({
+      point: new THREE.Vector3(
+        -PLATE_LENGTH / 2 + PLATE_LENGTH * f,
+        fixedBodyY,
+        0
+      ),
+      tangent: new THREE.Vector3(1, 0, 0)
+    });
+  }
+
+  // Actual OLED physical curve length.
   let oledPhysicalLength = 0;
 
   for (let i = 1; i < samples.length; i++) {
     oledPhysicalLength +=
-      samples[i].point.distanceTo(samples[i - 1].point);
+      samples[i].point.distanceTo(
+        samples[i - 1].point
+      );
   }
 
-  // Continue from the CD end tangent into the CD plate.
+  // OLED curve begins at AB right edge.
+  // Skip its first point because AB path already ends there.
+  for (let i = 1; i < samples.length; i++) {
+
+    bodyPathSamples.push({
+      point: samples[i].point.clone(),
+      tangent: samples[i].tangent.clone().normalize()
+    });
+  }
+
+  // Continue the path onto CD using the final OLED tangent.
   const lastOledSample = samples[samples.length - 1];
-  const cdDirection = lastOledSample.tangent.clone().normalize();
+
+  const cdDirection =
+    lastOledSample.tangent.clone().normalize();
 
   const maxCdExtension =
     BP_CURVED_BODY_CD_MAX_EXTENSION;
@@ -3059,8 +2937,12 @@ function updateOLED() {
   bpLatestBodyPathSamples = bodyPathSamples;
   bpLatestOledLength = oledPhysicalLength;
 
-  // 0-degree endpoint is measured as a percentage of OLED length.
+  // AB length is always included.
+  const abBodyLength = PLATE_LENGTH;
+
+  // The 0-degree endpoint percentage is relative to OLED length.
   const startDistance =
+    abBodyLength +
     oledPhysicalLength *
     THREE.MathUtils.clamp(
       bpCurvedBodyStartPercent / 100,
@@ -3068,23 +2950,22 @@ function updateOLED() {
       1
     );
 
-  // 135-degree endpoint is an absolute physical distance from AB.
   const maximumEndDistance =
-    oledPhysicalLength + maxCdExtension;
+    abBodyLength +
+    oledPhysicalLength +
+    maxCdExtension;
 
-  // Default 135-degree endpoint = OLED end.
   if (!Number.isFinite(bpCurvedBodyEndDistance)) {
-    bpCurvedBodyEndDistance = oledPhysicalLength;
+    bpCurvedBodyEndDistance =
+      abBodyLength + oledPhysicalLength;
   }
 
-  // The 135-degree endpoint cannot move behind the 0-degree endpoint.
   bpCurvedBodyEndDistance = THREE.MathUtils.clamp(
     bpCurvedBodyEndDistance,
     startDistance,
     maximumEndDistance
   );
 
-  // Synchronize the two controls with the current physical path.
   const startSlider =
     document.getElementById("curvedBodyStartSlider");
 
@@ -3115,7 +2996,8 @@ function updateOLED() {
 
   const cdExtension = Math.max(
     0,
-    bpCurvedBodyEndDistance - oledPhysicalLength
+    bpCurvedBodyEndDistance -
+      (abBodyLength + oledPhysicalLength)
   );
 
   document.getElementById(
@@ -3123,12 +3005,7 @@ function updateOLED() {
   ).textContent =
     cdExtension.toFixed(1);
 
-  // ----------------------------------------------------------
-  // ANGLE MORPH
-  // 0 degrees   -> saved 0-degree endpoint.
-  // 135 degrees -> saved 135-degree endpoint.
-  // ----------------------------------------------------------
-
+  // Smooth morph between the two saved endpoint positions.
   const angleT = THREE.MathUtils.clamp(
     currentAngle / 135,
     0,
@@ -3145,9 +3022,13 @@ function updateOLED() {
       bpCurvedBodyEndDistance - startDistance
     ) * easedAngle;
 
+  // The body remains full thickness under AB.
+  // Taper begins only after the AB/OLED junction.
   updateCurvedBody(
     bodyPathSamples,
-    currentEndpointDistance
+    currentEndpointDistance,
+    abBodyLength,
+    bpCurvedBodyThickness
   );
 
   document.getElementById(
@@ -3199,19 +3080,24 @@ function setPlateAngle(degrees) {
 // Initial position.
 setPlateAngle(0);
 
-// Lower body plate vertical movement.
-const bodyPlateGapSlider =
-  document.getElementById("bodyPlateGapSlider");
+// Complete continuous body thickness controller.
+const curvedBodyThicknessSlider =
+  document.getElementById("curvedBodyThicknessSlider");
 
-bodyPlateGapSlider.addEventListener("input", () => {
-  setBodyPlateGap(bodyPlateGapSlider.value);
-});
+curvedBodyThicknessSlider.addEventListener("input", () => {
 
-const bodyPlateExtensionSlider =
-  document.getElementById("bodyPlateExtensionSlider");
+  bpCurvedBodyThickness = THREE.MathUtils.clamp(
+    Number(curvedBodyThicknessSlider.value),
+    0.5,
+    12
+  );
 
-bodyPlateExtensionSlider.addEventListener("input", () => {
-  setBodyPlateExtension(bodyPlateExtensionSlider.value);
+  document.getElementById(
+    "curvedBodyThicknessValue"
+  ).textContent =
+    bpCurvedBodyThickness.toFixed(1);
+
+  updateOLED();
 });
 
 // ------------------------------------------------------------
