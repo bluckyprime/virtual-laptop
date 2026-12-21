@@ -1,0 +1,108 @@
+{
+  "reportType": "BLUCKY_V3_SCREENSHOT_INSPECTION",
+  "project": "BLUCKY PRIME Foldable OLED V3",
+  "createdAt": "2026-12-21T07:25:50.582Z",
+  "screenshot": {
+    "file": "inspection/crops/v3-2026-12-21T07-25-50-582Z.png",
+    "format": "image/png",
+    "originalViewportCapture": {
+      "width": 848,
+      "height": 896
+    },
+    "crop": {
+      "x": 220,
+      "y": 341,
+      "width": 511,
+      "height": 167
+    },
+    "finalImage": {
+      "width": 511,
+      "height": 167
+    },
+    "github": {
+      "path": "inspection/crops/v3-2026-12-21T07-25-50-582Z.png",
+      "sha": "e93f2b8efe1198f687ca1d810bed8a23d54203a6",
+      "html_url": "https://github.com/bluckyprime/virtual-laptop/blob/main/inspection/crops/v3-2026-12-21T07-25-50-582Z.png"
+    }
+  },
+  "technicalState": {
+    "project": "BLUCKY PRIME FOLDABLE OLED V3",
+    "capturedAt": "2026-12-21T07:25:50.585Z",
+    "fixedDesign": {
+      "plateLengthMM": 215.625,
+      "plateWidthMM": 400,
+      "plateThicknessMM": 0.5,
+      "displayBodyThicknessMM": 0.5,
+      "oledWidthMM": 400,
+      "oledThicknessMM": 0.5,
+      "oledDevelopedLengthMM": 38.5,
+      "oledFlexibilityPercent": 7
+    },
+    "guide": {
+      "extraLengthMM": 20,
+      "verticalOffsetMM": 0.3,
+      "minX": -235.625,
+      "maxX": 0,
+      "y": 0.8,
+      "visible": false,
+      "calculationIndependentOfVisibility": true
+    },
+    "controls": {
+      "currentAngleDegrees": 0,
+      "rotationSliderValue": "0",
+      "displayedAngle": "0",
+      "labelsVisible": false,
+      "guideLineVisible": false
+    },
+    "oled": {
+      "displayedLengthAndStatus": "38.50 / 38.50 mm",
+      "solverStatus": "Two-section Water-drop — active",
+      "vertexCount": 10626,
+      "indexCount": 63744
+    },
+    "movement": {
+      "movingGroupRotationZRadians": 0,
+      "movingGroupPosition": {
+        "x": 127.8125,
+        "y": 0,
+        "z": 0
+      }
+    },
+    "camera": {
+      "position": {
+        "x": 105.7429255385403,
+        "y": -1.7182134491733003,
+        "z": 369.45906734738713
+      },
+      "orbitTarget": {
+        "x": 73.40573924221066,
+        "y": -4.573131478304508,
+        "z": -3.6685087401656657
+      }
+    },
+    "browser": {
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "language": "en-GB",
+      "viewport": {
+        "width": 423,
+        "height": 746,
+        "devicePixelRatio": 1.7000000476837158
+      },
+      "errors": []
+    },
+    "simulator": {
+      "renderer": "Three.js 0.160.0",
+      "webGLCanvasAvailable": true,
+      "preserveDrawingBuffer": true,
+      "screenshotWorkflow": "V3 independent workflow"
+    }
+  },
+  "browserErrors": [],
+  "workflow": {
+    "version": "V3 independent screenshot workflow",
+    "html2canvas": "1.4.1",
+    "manualCrop": true,
+    "tokenStorage": "page memory only",
+    "tokenPersistedToLocalStorage": false
+  }
+}
