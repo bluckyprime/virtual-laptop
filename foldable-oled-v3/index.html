@@ -785,8 +785,9 @@ let bpLatestBodyPathSamples = null;
 let bpLatestOledLength = 0;
 
 // BP V3 — PHYSICAL CONTINUOUS BODY MATERIAL
-// Solid physical surface with real scene lighting.
-// Thickness controls optical blackness, NOT transparency.
+// Black mode: dark translucent jelly / tinted glass.
+// White mode: original solid satin-white finish.
+// Geometry, solver and body thickness remain unchanged.
 
 const bpCurvedBodyMaterial =
   new THREE.MeshPhysicalMaterial({
@@ -816,17 +817,10 @@ bpCurvedBodyMesh.renderOrder = 7;
 scene.add(bpCurvedBodyMesh);
 
 // ============================================================
-// BP V3 — PHYSICAL THICKNESS-LINKED BLACKNESS
+// BP V3 — BLACK JELLY / WHITE SOLID MATERIAL SWITCH
 // ============================================================
 
 let bpCurvedBodyBlackTint = 35;
-
-// Blackness is controlled by both:
-// 1. Physical body thickness.
-// 2. User-selected black tint strength.
-//
-// Opacity remains 100% in both color modes.
-
 let bpCurvedBodyColorMode = "black";
 
 const bpCurvedBodyBlackTintSlider =
@@ -838,7 +832,6 @@ const bpCurvedBodyBlackTintValue =
 const bpCurvedBodyColorButton =
   document.getElementById("bpCurvedBodyColorButton");
 
-// Material color endpoints.
 const BP_BODY_GRAPHITE_COLOR =
   new THREE.Color(0x737e8b);
 
@@ -848,11 +841,19 @@ const BP_BODY_DEEP_BLACK_COLOR =
 const BP_BODY_SATIN_WHITE_COLOR =
   new THREE.Color(0xe9edf3);
 
+// Jelly optical settings.
+// Three.js transmission keeps the material in the opaque
+// render pass while refracting the scene behind the surface.
+
+const BP_BODY_JELLY_ROUGHNESS = 0.46;
+const BP_BODY_JELLY_TRANSMISSION = 0.88;
+const BP_BODY_JELLY_IOR = 1.38;
+
 function updateBPCurvedBodyMaterial() {
 
   const thickness = Math.max(
-    0,
-    Number(bpCurvedBodyThickness) || 0
+    0.5,
+    Number(bpCurvedBodyThickness) || 0.5
   );
 
   const tint = THREE.MathUtils.clamp(
@@ -861,14 +862,9 @@ function updateBPCurvedBodyMaterial() {
     100
   ) / 100;
 
-  // Non-linear thickness response:
-  // thin body = lighter graphite;
-  // thick body = progressively deeper black.
   const thicknessResponse =
     1 - Math.exp(-thickness / 3.0);
 
-  // Non-linear slider response gives useful adjustment
-  // across the complete 0–100% slider range.
   const tintResponse =
     Math.pow(tint, 0.7);
 
@@ -880,26 +876,65 @@ function updateBPCurvedBodyMaterial() {
 
   if (bpCurvedBodyColorMode === "white") {
 
-    // Solid satin white physical finish.
+    // Restore the original solid white appearance.
     bpCurvedBodyMaterial.color.copy(
       BP_BODY_SATIN_WHITE_COLOR
     );
 
+    bpCurvedBodyMaterial.transmission = 0;
+    bpCurvedBodyMaterial.thickness = 0;
+    bpCurvedBodyMaterial.ior = 1.5;
+    bpCurvedBodyMaterial.attenuationDistance = Infinity;
+    bpCurvedBodyMaterial.attenuationColor.set(0xffffff);
+
+    bpCurvedBodyMaterial.metalness = 0.18;
+    bpCurvedBodyMaterial.roughness = 0.32;
+    bpCurvedBodyMaterial.clearcoat = 0.38;
+    bpCurvedBodyMaterial.clearcoatRoughness = 0.24;
+    bpCurvedBodyMaterial.reflectivity = 0.5;
+
   } else {
 
-    // Solid graphite-to-deep-black physical finish.
-    // Thickness changes actual surface color, not opacity.
-    bpCurvedBodyMaterial.color.lerpColors(
+    // Dark jelly: transmitted scene is tinted and softened.
+    // The black-tint slider controls the optical darkness.
+    bpCurvedBodyMaterial.color.set(0xffffff);
+
+    bpCurvedBodyMaterial.transmission =
+      BP_BODY_JELLY_TRANSMISSION;
+
+    // Use the current body thickness as optical path depth.
+    bpCurvedBodyMaterial.thickness = thickness;
+
+    bpCurvedBodyMaterial.ior =
+      BP_BODY_JELLY_IOR;
+
+    bpCurvedBodyMaterial.attenuationColor.lerpColors(
       BP_BODY_GRAPHITE_COLOR,
       BP_BODY_DEEP_BLACK_COLOR,
-      blackness
+      0.45 + blackness * 0.55
     );
+
+    bpCurvedBodyMaterial.attenuationDistance =
+      Math.max(2, 10 - thickness * 0.35);
+
+    bpCurvedBodyMaterial.metalness = 0;
+    bpCurvedBodyMaterial.roughness =
+      BP_BODY_JELLY_ROUGHNESS;
+
+    bpCurvedBodyMaterial.clearcoat = 0.72;
+    bpCurvedBodyMaterial.clearcoatRoughness = 0.18;
+    bpCurvedBodyMaterial.reflectivity = 0.7;
   }
 
-  // Never fade the physical body using opacity.
+  // Transmission is not ordinary alpha transparency.
+  // Keep depth testing and depth writing enabled to avoid
+  // treating the physical body as a ghost overlay.
   bpCurvedBodyMaterial.transparent = false;
   bpCurvedBodyMaterial.opacity = 1;
+  bpCurvedBodyMaterial.depthTest = true;
   bpCurvedBodyMaterial.depthWrite = true;
+
+  bpCurvedBodyMaterial.needsUpdate = true;
 
   bpCurvedBodyBlackTintValue.textContent =
     bpCurvedBodyBlackTint.toFixed(0) + "%";
