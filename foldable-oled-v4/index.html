@@ -333,6 +333,79 @@ button:disabled {
   line-height: 1.7;
 }
 
+
+/* =================================================
+   V4 COLLAPSIBLE CONTROL GROUPS
+================================================= */
+
+.controlGroup {
+  margin-top: 12px;
+  border: 1px solid #203a53;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #0b1725, #07111c);
+}
+
+.controlGroup > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  list-style: none;
+  color: #d9eaff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  user-select: none;
+}
+
+.controlGroup > summary::-webkit-details-marker {
+  display: none;
+}
+
+.controlGroup > summary::after {
+  content: "+";
+  margin-left: auto;
+  color: #83bce9;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.controlGroup[open] > summary::after {
+  content: "−";
+}
+
+.controlGroup > summary > span:first-child {
+  color: #6caee6;
+  font-size: 9px;
+}
+
+.groupHint {
+  margin-left: auto;
+  color: #54718d;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.controlGroup[open] .groupHint {
+  margin-left: 0;
+}
+
+.groupContent {
+  padding: 12px;
+  border-top: 1px solid #1c344a;
+}
+
+.groupContent > button {
+  margin-top: 9px;
+}
+
+.controlGroup #status {
+  margin-top: 0;
+}
+
 /* =================================================
    CROP MODAL
 ================================================= */
@@ -479,47 +552,87 @@ button:disabled {
       </div>
 
       <div class="panelDescription">
-        Validate a GitHub token, capture the complete
-        V4 interface, select a crop and upload the PNG
-        with its technical JSON report.
+        Capture the V4 interface, crop the image and upload
+        the PNG with its technical JSON report.
       </div>
 
-      <label class="sectionLabel" for="githubToken">
-        GITHUB PERSONAL ACCESS TOKEN
-      </label>
+      <details class="controlGroup" open>
+        <summary>
+          <span>01</span>
+          GITHUB ACCESS
+          <span class="groupHint">TOKEN</span>
+        </summary>
 
-      <input
-        id="githubToken"
-        type="password"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        placeholder="Paste GitHub token"
-      >
+        <div class="groupContent">
 
-      <button id="validateToken" type="button">
-        VALIDATE TOKEN
-      </button>
+          <label class="sectionLabel" for="githubToken">
+            GITHUB PERSONAL ACCESS TOKEN
+          </label>
 
-      <button id="forgetToken"
-              class="secondaryButton"
-              type="button">
-        FORGET TOKEN
-      </button>
+          <input
+            id="githubToken"
+            type="password"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Paste GitHub token"
+          >
 
-      <button id="captureButton" type="button">
-        CAPTURE FULL INTERFACE
-      </button>
+          <button id="validateToken" type="button">
+            VALIDATE TOKEN
+          </button>
 
-      <div id="status">
-        Token not validated.
-      </div>
+          <button
+            id="forgetToken"
+            class="secondaryButton"
+            type="button"
+          >
+            FORGET TOKEN
+          </button>
 
-      <div class="workflowNote">
-        Token is kept in page memory only.
-        It is never saved to localStorage or the page source.
-        The token is cleared after an upload attempt.
-      </div>
+          <div class="workflowNote">
+            Token stays in this browser tab's memory after
+            validation. It is not stored in localStorage.
+            Close the tab or use FORGET TOKEN to clear it.
+          </div>
+
+        </div>
+      </details>
+
+      <details class="controlGroup" open>
+        <summary>
+          <span>02</span>
+          SCREENSHOT CAPTURE
+          <span class="groupHint">CAPTURE</span>
+        </summary>
+
+        <div class="groupContent">
+
+          <button id="captureButton" type="button">
+            CAPTURE FULL INTERFACE
+          </button>
+
+          <div class="workflowNote">
+            Capture the complete interface, select the crop
+            area, then upload the PNG and technical report.
+          </div>
+
+        </div>
+      </details>
+
+      <details class="controlGroup">
+        <summary>
+          <span>03</span>
+          UPLOAD STATUS
+          <span class="groupHint">OUTPUT</span>
+        </summary>
+
+        <div class="groupContent">
+          <div id="status">
+            Token not validated.
+          </div>
+        </div>
+      </details>
 
     </div>
 
@@ -706,7 +819,7 @@ button:disabled {
 
       setStatus(
         "TOKEN VALIDATED. Kept only in page memory. " +
-        "It will be cleared after an upload attempt."
+        "It remains available until you forget it or close this tab."
       );
 
     } catch (error) {
@@ -1096,7 +1209,6 @@ button:disabled {
 
     setBusy(true);
 
-    let uploadAttemptStarted = false;
 
     try {
       setStatus("Preparing full interface screenshot...");
@@ -1167,7 +1279,8 @@ button:disabled {
           manualCrop: true,
           tokenStorage: "Page memory only",
           tokenPersistedToLocalStorage: false,
-          clearTokenAfterUploadAttempt: true
+          clearTokenAfterUploadAttempt: false,
+          tokenLifetime: "Until forgotten or tab closed"
         }
       };
 
@@ -1177,7 +1290,6 @@ button:disabled {
         JSON.stringify(technicalReport, null, 2)
       );
 
-      uploadAttemptStarted = true;
 
       setStatus("Uploading cropped PNG to GitHub...");
 
@@ -1211,16 +1323,23 @@ button:disabled {
         "JSON SHA: " + (jsonResult.sha || "Unavailable")
       );
 
-      if (pngResult.html_url) {
-        addStatusLink("OPEN UPLOADED PNG", pngResult.html_url);
-      }
+      const pngDirectUrl =
+        "https://raw.githubusercontent.com/" +
+        REPO + "/main/" + encodeURI(pngPath);
 
-      if (jsonResult.html_url) {
-        addStatusLink(
-          "OPEN TECHNICAL JSON REPORT",
-          jsonResult.html_url
-        );
-      }
+      const jsonDirectUrl =
+        "https://raw.githubusercontent.com/" +
+        REPO + "/main/" + encodeURI(jsonPath);
+
+      addStatusLink(
+        "OPEN PNG IMAGE",
+        pngDirectUrl
+      );
+
+      addStatusLink(
+        "OPEN TECHNICAL JSON REPORT",
+        jsonDirectUrl
+      );
 
     } catch (error) {
       recordError(
@@ -1233,16 +1352,6 @@ button:disabled {
       );
 
     } finally {
-      if (uploadAttemptStarted) {
-        cachedToken = null;
-        tokenInput.value = "";
-
-        setStatus(
-          statusBox.textContent +
-          "\n\nGitHub token cleared from page memory."
-        );
-      }
-
       setBusy(false);
     }
   });
