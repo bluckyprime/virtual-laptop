@@ -439,6 +439,24 @@ strong {
       Extension: <span id="bodyPlateExtensionValue">0.0</span> mm
     </div>
 
+    <label class="control-label" for="curvedBodyEndSlider">
+      CURVED BODY ZERO-THICKNESS EDGE
+    </label>
+
+    <input
+      id="curvedBodyEndSlider"
+      type="range"
+      min="0"
+      max="100"
+      step="0.5"
+      value="100"
+    >
+
+    <div class="angle-readout">
+      Edge position from AB:
+      <span id="curvedBodyEndValue">100.0</span>%
+    </div>
+
     <label class="control-label" for="backsideBlurSlider">
       BACKSIDE BLUR STRENGTH
     </label>
@@ -641,12 +659,18 @@ scene.add(oledMesh);
 
 
 // ============================================================
-// BP_V3_CURVED_TAPERED_BODY_V1_START
-// OLED-following tapered body.
-// AB = 4.5 mm, CD = 0 mm, contact gap = 0.
+// ============================================================
+// BP_V3_CURVED_TAPERED_BODY_V2_START
+// OLED-following tapered body with movable zero-thickness edge.
+// AB thickness = 4.5 mm.
+// OLED contact gap = 0 mm.
+// Edge position is measured by physical curve length from AB.
 // ============================================================
 
 const BP_CURVED_BODY_AB_THICKNESS = 4.5;
+
+let bpCurvedBodyEndPercent = 100;
+let bpLatestOledSamples = null;
 
 const bpCurvedBodyMaterial =
   new THREE.MeshStandardMaterial({
@@ -674,8 +698,113 @@ function updateCurvedBody(samples) {
     throw new Error("Invalid OLED samples for curved body.");
   }
 
+  bpLatestOledSamples = samples;
+
+  const ratio = THREE.MathUtils.clamp(
+    bpCurvedBodyEndPercent / 100,
+    0,
+    1
+  );
+
+  // Calculate actual physical curve length.
+  const segmentLengths = [0];
+  let totalLength = 0;
+
+  for (let i = 1; i < samples.length; i++) {
+
+    const segmentLength =
+      samples[i].point.distanceTo(samples[i - 1].point);
+
+    totalLength += segmentLength;
+    segmentLengths.push(totalLength);
+  }
+
+  const targetLength = totalLength * ratio;
+
+  // Zero length means the body is fully retracted.
+  if (targetLength < 0.05) {
+    bpCurvedBodyMesh.visible = false;
+    return;
+  }
+
+  // Create a subset of the OLED curve and interpolate
+  // the final sample at the exact slider position.
+  const bodySamples = [];
+
+  bodySamples.push({
+    point: samples[0].point.clone(),
+    tangent: samples[0].tangent.clone().normalize(),
+    distance: 0
+  });
+
+  let endpointFound = false;
+
+  for (let i = 1; i < samples.length; i++) {
+
+    const currentDistance = segmentLengths[i];
+
+    if (currentDistance < targetLength - 1e-8) {
+
+      bodySamples.push({
+        point: samples[i].point.clone(),
+        tangent: samples[i].tangent.clone().normalize(),
+        distance: currentDistance
+      });
+
+      continue;
+    }
+
+    const previousDistance = segmentLengths[i - 1];
+    const segmentLength = currentDistance - previousDistance;
+
+    const localT = segmentLength > 1e-12
+      ? THREE.MathUtils.clamp(
+          (targetLength - previousDistance) / segmentLength,
+          0,
+          1
+        )
+      : 0;
+
+    const point = samples[i - 1].point.clone().lerp(
+      samples[i].point,
+      localT
+    );
+
+    const tangent = samples[i - 1].tangent.clone().lerp(
+      samples[i].tangent,
+      localT
+    ).normalize();
+
+    bodySamples.push({
+      point,
+      tangent,
+      distance: targetLength
+    });
+
+    endpointFound = true;
+    break;
+  }
+
+  if (!endpointFound) {
+
+    const last = samples[samples.length - 1];
+
+    bodySamples.push({
+      point: last.point.clone(),
+      tangent: last.tangent.clone().normalize(),
+      distance: totalLength
+    });
+  }
+
+  if (bodySamples.length < 2) {
+    bpCurvedBodyMesh.visible = false;
+    return;
+  }
+
+  bpCurvedBodyMesh.visible = true;
+
   const widthSegments = 32;
-  const sampleCount = samples.length;
+  const sampleCount = bodySamples.length;
   const rowSize = widthSegments + 1;
   const layerSize = sampleCount * rowSize;
 
@@ -686,13 +815,18 @@ function updateCurvedBody(samples) {
     return layer * layerSize + i * rowSize + j;
   }
 
-  // Layer 0 touches the OLED underside.
-  // Layer 1 forms the tapered outer surface.
+  function smoothStep01(value) {
+    const t = THREE.MathUtils.clamp(value, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // Layer 0: OLED contact surface.
+  // Layer 1: tapered outer surface.
   for (let layer = 0; layer < 2; layer++) {
 
     for (let i = 0; i < sampleCount; i++) {
 
-      const item = samples[i];
+      const item = bodySamples[i];
 
       const tangent = item.tangent.clone().normalize();
 
@@ -702,10 +836,11 @@ function updateCurvedBody(samples) {
         0
       ).normalize();
 
-      const progress = i / (sampleCount - 1);
+      const progress = item.distance / targetLength;
+      const eased = smoothStep01(progress);
 
       const thickness =
-        BP_CURVED_BODY_AB_THICKNESS * (1 - progress);
+        BP_CURVED_BODY_AB_THICKNESS * (1 - eased);
 
       for (let j = 0; j <= widthSegments; j++) {
 
@@ -725,13 +860,18 @@ function updateCurvedBody(samples) {
 
         vertex.z = z;
 
-        positions.push(vertex.x, vertex.y, vertex.z);
+        positions.push(
+          vertex.x,
+          vertex.y,
+          vertex.z
+        );
       }
     }
   }
 
   // OLED-contact face and outer face.
   for (let i = 0; i < sampleCount - 1; i++) {
+
     for (let j = 0; j < widthSegments; j++) {
 
       const a = vertexIndex(0, i, j);
@@ -750,8 +890,9 @@ function updateCurvedBody(samples) {
     }
   }
 
-  // Side walls.
+  // Long side walls.
   for (let i = 0; i < sampleCount - 1; i++) {
+
     for (const j of [0, widthSegments]) {
 
       const a = vertexIndex(0, i, j);
@@ -774,7 +915,7 @@ function updateCurvedBody(samples) {
     indices.push(a, b, c, b, d, c);
   }
 
-  // CD end: zero thickness.
+  // Movable zero-thickness endpoint.
   for (let j = 0; j < widthSegments; j++) {
 
     const a = vertexIndex(0, sampleCount - 1, j);
@@ -798,11 +939,14 @@ function updateCurvedBody(samples) {
   const previous = bpCurvedBodyMesh.geometry;
   bpCurvedBodyMesh.geometry = geometry;
 
-  if (previous) previous.dispose();
+  if (previous) {
+    previous.dispose();
+  }
 }
 
 // ============================================================
-// BP_V3_CURVED_TAPERED_BODY_V1_END
+// BP_V3_CURVED_TAPERED_BODY_V2_END
+// ============================================================
 // ============================================================
 
 
@@ -2905,6 +3049,25 @@ const bodyPlateExtensionSlider =
 
 bodyPlateExtensionSlider.addEventListener("input", () => {
   setBodyPlateExtension(bodyPlateExtensionSlider.value);
+});
+
+const curvedBodyEndSlider =
+  document.getElementById("curvedBodyEndSlider");
+
+curvedBodyEndSlider.addEventListener("input", () => {
+
+  bpCurvedBodyEndPercent = Number(
+    curvedBodyEndSlider.value
+  );
+
+  document.getElementById(
+    "curvedBodyEndValue"
+  ).textContent =
+    bpCurvedBodyEndPercent.toFixed(1);
+
+  if (bpLatestOledSamples) {
+    updateCurvedBody(bpLatestOledSamples);
+  }
 });
 
 // ============================================================
