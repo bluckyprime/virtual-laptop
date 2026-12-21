@@ -482,8 +482,40 @@ strong {
     >
 
     <div class="angle-readout">
-      Black tint:
+      Blackness:
       <span id="curvedBodyBlackTintValue">35%</span>
+    </div>
+
+    <label class="control-label" for="curvedBodyTransparencySlider">
+      BODY TRANSPARENCY · 0% CLEAR GLASS
+    </label>
+    <input
+      id="curvedBodyTransparencySlider"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value="20"
+    >
+    <div class="angle-readout">
+      Transparency:
+      <span id="curvedBodyTransparencyValue">20%</span>
+    </div>
+
+    <label class="control-label" for="curvedBodyBlurSlider">
+      BODY OPTICAL BLUR
+    </label>
+    <input
+      id="curvedBodyBlurSlider"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value="46"
+    >
+    <div class="angle-readout">
+      Blur:
+      <span id="curvedBodyBlurValue">46%</span>
     </div>
 
     <button
@@ -634,9 +666,9 @@ strong {
       CD plate: Created<br>
       Corner labels: A, B, A′, B′, C, D, C′, D′<br>
       Rotation axis: Invisible / Virtual<br>
-      OLED: Physical flexible sheet<br>
+      OLED: Zero-thickness flexible display surface<br>
       Developed length: 38.5 mm<br>
-      Width: 400 mm · Thickness: 0.5 mm<br>
+      Width: 400 mm · Thickness: 0 mm<br>
       Flexibility: 7% · V2 handle ratio: 0.278<br>
       Solver: Fixed-length two-section Water-drop geometry<br>
       Measured length: <span id="oledLengthValue">38.50 / 38.50 mm</span><br>
@@ -658,8 +690,8 @@ const PLATE_LENGTH = 215.625;
 const PLATE_WIDTH = 400;
 const PLATE_THICKNESS = 0.5;
 
-// Single continuous display body thickness.
-const DISPLAY_BODY_THICKNESS = 0.5;
+// 0.5 mm reference span used only to align the display with plate faces.
+const DISPLAY_SURFACE_ALIGNMENT_SPAN = 0.5;
 
 // ============================================================
 // SCENE
@@ -724,8 +756,10 @@ scene.add(rimLight);
 // ============================================================
 
 const OLED_WIDTH = 400;
-const OLED_SOLVER_THICKNESS = 0.5;
+const OLED_SOLVER_THICKNESS = 0; // No physical OLED thickness.
 const OLED_VISIBLE_THICKNESS = 0;
+// Preserve the old guide margin as a numerical tolerance only.
+const OLED_GUIDE_CLEARANCE_MM = 0.25;
 const OLED_DEVELOPED_LENGTH = 38.5;
 const OLED_FLEXIBILITY_PERCENT = 7;
 
@@ -829,6 +863,18 @@ const bpCurvedBodyBlackTintSlider =
 const bpCurvedBodyBlackTintValue =
   document.getElementById("curvedBodyBlackTintValue");
 
+let bpCurvedBodyTransparency = 20;
+let bpCurvedBodyBlur = 46;
+
+const bpCurvedBodyTransparencySlider =
+  document.getElementById("curvedBodyTransparencySlider");
+const bpCurvedBodyTransparencyValue =
+  document.getElementById("curvedBodyTransparencyValue");
+const bpCurvedBodyBlurSlider =
+  document.getElementById("curvedBodyBlurSlider");
+const bpCurvedBodyBlurValue =
+  document.getElementById("curvedBodyBlurValue");
+
 const bpCurvedBodyColorButton =
   document.getElementById("bpCurvedBodyColorButton");
 
@@ -845,8 +891,6 @@ const BP_BODY_SATIN_WHITE_COLOR =
 // Three.js transmission keeps the material in the opaque
 // render pass while refracting the scene behind the surface.
 
-const BP_BODY_JELLY_ROUGHNESS = 0.46;
-const BP_BODY_JELLY_TRANSMISSION = 0.88;
 const BP_BODY_JELLY_IOR = 1.38;
 
 function updateBPCurvedBodyMaterial() {
@@ -862,16 +906,30 @@ function updateBPCurvedBodyMaterial() {
     100
   ) / 100;
 
-  const thicknessResponse =
-    1 - Math.exp(-thickness / 3.0);
+  const blackness = Math.pow(tint, 0.4);
 
-  const tintResponse =
-    Math.pow(tint, 0.7);
+  const transparency = THREE.MathUtils.clamp(
+    Number(bpCurvedBodyTransparency), 0, 100
+  ) / 100;
 
-  const blackness = THREE.MathUtils.clamp(
-    thicknessResponse * tintResponse,
-    0,
-    1
+  const blur = THREE.MathUtils.clamp(
+    Number(bpCurvedBodyBlur), 0, 100
+  ) / 100;
+
+  const transmission = THREE.MathUtils.lerp(
+    0.98, 0.48, transparency
+  );
+
+  const roughness = THREE.MathUtils.lerp(
+    0.02, 0.98, blur
+  );
+
+  const clearcoatRoughness = THREE.MathUtils.lerp(
+    0.02, 0.37, blur
+  );
+
+  const attenuationDistance = THREE.MathUtils.lerp(
+    10.5, 2.0, transparency
   );
 
   if (bpCurvedBodyColorMode === "white") {
@@ -900,7 +958,7 @@ function updateBPCurvedBodyMaterial() {
     bpCurvedBodyMaterial.color.set(0xffffff);
 
     bpCurvedBodyMaterial.transmission =
-      BP_BODY_JELLY_TRANSMISSION;
+      transmission;
 
     // Use the current body thickness as optical path depth.
     bpCurvedBodyMaterial.thickness = thickness;
@@ -911,18 +969,19 @@ function updateBPCurvedBodyMaterial() {
     bpCurvedBodyMaterial.attenuationColor.lerpColors(
       BP_BODY_GRAPHITE_COLOR,
       BP_BODY_DEEP_BLACK_COLOR,
-      0.45 + blackness * 0.55
+      blackness
     );
 
     bpCurvedBodyMaterial.attenuationDistance =
-      Math.max(2, 10 - thickness * 0.35);
+      attenuationDistance;
 
     bpCurvedBodyMaterial.metalness = 0;
     bpCurvedBodyMaterial.roughness =
-      BP_BODY_JELLY_ROUGHNESS;
+      roughness;
 
     bpCurvedBodyMaterial.clearcoat = 0.72;
-    bpCurvedBodyMaterial.clearcoatRoughness = 0.18;
+    bpCurvedBodyMaterial.clearcoatRoughness =
+      clearcoatRoughness;
     bpCurvedBodyMaterial.reflectivity = 0.7;
   }
 
@@ -939,26 +998,38 @@ function updateBPCurvedBodyMaterial() {
   bpCurvedBodyBlackTintValue.textContent =
     bpCurvedBodyBlackTint.toFixed(0) + "%";
 
+  bpCurvedBodyTransparencyValue.textContent =
+    bpCurvedBodyTransparency.toFixed(0) + "%";
+
+  bpCurvedBodyBlurValue.textContent =
+    bpCurvedBodyBlur.toFixed(0) + "%";
+
   bpCurvedBodyColorButton.textContent =
     bpCurvedBodyColorMode === "black"
       ? "BODY COLOR · BLACK — SWITCH TO WHITE"
       : "BODY COLOR · WHITE — SWITCH TO BLACK";
 }
 
-bpCurvedBodyBlackTintSlider.addEventListener(
-  "input",
-  () => {
+bpCurvedBodyBlackTintSlider.addEventListener("input", () => {
+  bpCurvedBodyBlackTint = THREE.MathUtils.clamp(
+    Number(bpCurvedBodyBlackTintSlider.value), 0, 100
+  );
+  updateBPCurvedBodyMaterial();
+});
 
-    bpCurvedBodyBlackTint =
-      THREE.MathUtils.clamp(
-        Number(bpCurvedBodyBlackTintSlider.value),
-        0,
-        100
-      );
+bpCurvedBodyTransparencySlider.addEventListener("input", () => {
+  bpCurvedBodyTransparency = THREE.MathUtils.clamp(
+    Number(bpCurvedBodyTransparencySlider.value), 0, 100
+  );
+  updateBPCurvedBodyMaterial();
+});
 
-    updateBPCurvedBodyMaterial();
-  }
-);
+bpCurvedBodyBlurSlider.addEventListener("input", () => {
+  bpCurvedBodyBlur = THREE.MathUtils.clamp(
+    Number(bpCurvedBodyBlurSlider.value), 0, 100
+  );
+  updateBPCurvedBodyMaterial();
+});
 
 updateBPCurvedBodyMaterial();
 
@@ -1241,9 +1312,10 @@ function updateCurvedBody(
           -OLED_WIDTH / 2 +
           (j / widthSegments) * OLED_WIDTH;
 
+        // Body contact face coincides with the unified display surface.
         const vertex = item.point.clone().addScaledVector(
           normal,
-          -OLED_SOLVER_THICKNESS / 2
+          DISPLAY_SURFACE_ALIGNMENT_SPAN / 2
         );
 
         if (layer === 1) {
@@ -1615,7 +1687,7 @@ function updateDisplayEdgeShell(rows) {
     throw new Error("Display edge: invalid surface rows.");
   }
 
-  const thickness = DISPLAY_BODY_THICKNESS;
+  const thickness = DISPLAY_SURFACE_ALIGNMENT_SPAN;
   const halfWidth = PLATE_WIDTH / 2;
 
   const positions = [];
@@ -2307,7 +2379,7 @@ const fixedGroup = new THREE.Group();
 scene.add(fixedGroup);
 
 // AB remains the fixed geometric reference; no rigid plate mesh.
-const fixedBodyY = -DISPLAY_BODY_THICKNESS / 2;
+const fixedBodyY = -DISPLAY_SURFACE_ALIGNMENT_SPAN / 2;
 
 // Continuous body replaces the independent lower plate.
 
@@ -2334,7 +2406,7 @@ movingPlateAssembly.position.x = -PIVOT_X;
 movingGroup.add(movingPlateAssembly);
 
 // CD remains the rotating geometric reference; no rigid plate mesh.
-const movingBodyY = DISPLAY_BODY_THICKNESS / 2;
+const movingBodyY = DISPLAY_SURFACE_ALIGNMENT_SPAN / 2;
 
 // ============================================================
 // V2-STYLE OLED GUIDE BOUNDARY — NO PHYSICAL BARRIER
@@ -2412,7 +2484,7 @@ function updateUnifiedDisplaySurface(samples) {
   // AB top face: left edge to right edge.
   const abY =
     fixedBodyY +
-    DISPLAY_BODY_THICKNESS / 2;
+    DISPLAY_SURFACE_ALIGNMENT_SPAN / 2;
 
   for (let i = 0; i <= abSegments; i++) {
     const f = i / abSegments;
@@ -2439,7 +2511,7 @@ function updateUnifiedDisplaySurface(samples) {
 
     const point = item.point.clone().addScaledVector(
       normal,
-      DISPLAY_BODY_THICKNESS / 2
+      DISPLAY_SURFACE_ALIGNMENT_SPAN / 2
     );
 
     rows.push({
@@ -2457,7 +2529,7 @@ function updateUnifiedDisplaySurface(samples) {
   // as P3, then continue across the moving plate.
   const cdY =
     movingBodyY -
-    DISPLAY_BODY_THICKNESS / 2;
+    DISPLAY_SURFACE_ALIGNMENT_SPAN / 2;
 
   for (let i = 1; i <= cdSegments; i++) {
 
@@ -2545,7 +2617,7 @@ function updateUnifiedDisplaySurface(samples) {
   unifiedDisplayMesh.visible = displayPowerOn;
 
   // Keep the physical perimeter attached to the same solver rows.
-  updateDisplayEdgeShell(rows);
+  // Zero-thickness display: no physical sidewall geometry.
 
   if (previous) previous.dispose();
 
@@ -2769,7 +2841,7 @@ function oledSolveWaterDrop(
 
   const safeGuideY =
     OLED_GUIDE_Y -
-    OLED_SOLVER_THICKNESS / 2 -
+    OLED_GUIDE_CLEARANCE_MM -
     0.20;
 
   // Push direction: CD-local -Y, toward the AB/base side.
@@ -3069,8 +3141,9 @@ function oledSolveWaterDrop(
 
 function updateOLED() {
 
-  // Attach at the centre of the AB plate's exposed end face.
-  // Both skins of the OLED then match the 0.5 mm plate edges.
+  // Attach the zero-thickness solver centreline at the plate mid-plane.
+  // The visible display surface receives its plate-face alignment
+  // offset separately in updateUnifiedDisplaySurface().
   const P0 = new THREE.Vector3(
     PLATE_LENGTH / 2,
     fixedBodyY,
@@ -3138,94 +3211,27 @@ function updateOLED() {
     return layer * layerSize + i * rowSize + j;
   }
 
-  // Two physical skins with fixed 0.5 mm thickness.
-  for (let layer = 0; layer < 2; layer++) {
+  // One zero-thickness solver surface; no second skin,
+  // sidewalls or end caps are generated.
+  for (let i = 0; i < lengthCount; i++) {
+    const item = samples[i];
 
-    const thicknessOffset = layer === 0
-      ? OLED_SOLVER_THICKNESS / 2
-      : -OLED_SOLVER_THICKNESS / 2;
+    for (let j = 0; j <= widthSegments; j++) {
+      const z =
+        -OLED_WIDTH / 2 +
+        (j / widthSegments) * OLED_WIDTH;
 
-    for (let i = 0; i < lengthCount; i++) {
-
-      const item = samples[i];
-
-      const normal = new THREE.Vector3(
-        -item.tangent.y,
-        item.tangent.x,
-        0
-      );
-
-      if (normal.lengthSq() > 1e-16) {
-        normal.normalize();
-      }
-
-      for (let j = 0; j <= widthSegments; j++) {
-
-        const z =
-          -OLED_WIDTH / 2 +
-          (j / widthSegments) * OLED_WIDTH;
-
-        const vertex = item.point.clone()
-          .addScaledVector(
-            normal,
-            thicknessOffset
-          );
-
-        vertex.z = z;
-
-        positions.push(
-          vertex.x,
-          vertex.y,
-          vertex.z
-        );
-      }
+      positions.push(item.point.x, item.point.y, z);
     }
   }
 
-  // Front and back surfaces.
+  // One double-sided surface.
   for (let i = 0; i < lengthCount - 1; i++) {
-
     for (let j = 0; j < widthSegments; j++) {
-
       const a = vertexIndex(0, i, j);
       const b = vertexIndex(0, i + 1, j);
       const c = vertexIndex(0, i, j + 1);
       const d = vertexIndex(0, i + 1, j + 1);
-
-      indices.push(a, b, c, b, d, c);
-
-      const A = vertexIndex(1, i, j);
-      const B = vertexIndex(1, i + 1, j);
-      const C = vertexIndex(1, i, j + 1);
-      const D = vertexIndex(1, i + 1, j + 1);
-
-      indices.push(A, C, B, B, C, D);
-    }
-  }
-
-  // Long side walls.
-  for (let i = 0; i < lengthCount - 1; i++) {
-
-    for (const j of [0, widthSegments]) {
-
-      const a = vertexIndex(0, i, j);
-      const b = vertexIndex(0, i + 1, j);
-      const c = vertexIndex(1, i, j);
-      const d = vertexIndex(1, i + 1, j);
-
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-
-  // End caps.
-  for (const i of [0, lengthCount - 1]) {
-
-    for (let j = 0; j < widthSegments; j++) {
-
-      const a = vertexIndex(0, i, j);
-      const b = vertexIndex(0, i, j + 1);
-      const c = vertexIndex(1, i, j);
-      const d = vertexIndex(1, i, j + 1);
 
       indices.push(a, b, c, b, d, c);
     }
@@ -3261,9 +3267,9 @@ function updateOLED() {
   // exactly at the OLED attachment point.
   //
   // fixedBodyY = -0.25 mm.
-  // Contact face = fixedBodyY - OLED_SOLVER_THICKNESS / 2
-  //              = -0.50 mm.
-  // This matches the underside of the 0.5 mm AB plate.
+  // Contact/display face = fixedBodyY +
+  //   DISPLAY_SURFACE_ALIGNMENT_SPAN / 2 = 0 mm.
+  // Body top and display surface occupy the same geometric plane.
   // ----------------------------------------------------------
 
   const bodyPathSamples = [];
@@ -4073,7 +4079,7 @@ console.log("AB fixed display anchor Y:", fixedBodyY);
 console.log("CD rotating display anchor Y:", movingBodyY);
 console.log("Length:", PLATE_LENGTH, "mm");
 console.log("Width:", PLATE_WIDTH, "mm");
-console.log("Display body thickness:", DISPLAY_BODY_THICKNESS, "mm");
+console.log("Display surface alignment span:", DISPLAY_SURFACE_ALIGNMENT_SPAN, "mm");
 console.log("OLED visible thickness:", OLED_VISIBLE_THICKNESS, "mm");
 console.log("OLED solver thickness:", OLED_SOLVER_THICKNESS, "mm");
 console.log("AB top surface Y:", 0);
@@ -4110,7 +4116,7 @@ window.getSheetState = function() {
       plateLengthMM: PLATE_LENGTH,
       plateWidthMM: PLATE_WIDTH,
       plateThicknessMM: PLATE_THICKNESS,
-      displayBodyThicknessMM: DISPLAY_BODY_THICKNESS,
+      displaySurfaceAlignmentSpanMM: DISPLAY_SURFACE_ALIGNMENT_SPAN,
       oledWidthMM: OLED_WIDTH,
       oledThicknessMM: OLED_VISIBLE_THICKNESS,
       oledVisibleThicknessMM: OLED_VISIBLE_THICKNESS,
@@ -4119,6 +4125,13 @@ window.getSheetState = function() {
       bodyVerticalOffsetMM: bodyVerticalOffsetMM,
       displayPowerOn: displayPowerOn,
       oledFlexibilityPercent: OLED_FLEXIBILITY_PERCENT
+    },
+
+    bodyMaterial: {
+      mode: bpCurvedBodyColorMode,
+      blacknessPercent: bpCurvedBodyBlackTint,
+      transparencyPercent: bpCurvedBodyTransparency,
+      opticalBlurPercent: bpCurvedBodyBlur
     },
 
     guide: {
