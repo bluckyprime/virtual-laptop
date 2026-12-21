@@ -439,13 +439,46 @@ strong {
       Extension: <span id="bodyPlateExtensionValue">0.0</span> mm
     </div>
 
-    <label class="control-label">
-      ANGLE-DRIVEN CURVED BODY EDGE
+    <label class="control-label" for="curvedBodyStartSlider">
+      0° BODY ENDPOINT — OLED POSITION
     </label>
 
+    <input
+      id="curvedBodyStartSlider"
+      type="range"
+      min="0"
+      max="100"
+      step="0.1"
+      value="43.5"
+    >
+
     <div class="angle-readout">
-      Edge position from AB:
-      <span id="curvedBodyEndValue">43.5</span>%
+      0° endpoint from AB:
+      <span id="curvedBodyStartValue">43.5</span>%
+    </div>
+
+    <label class="control-label" for="curvedBodyEndSlider">
+      135° BODY ENDPOINT — OLED / CD POSITION
+    </label>
+
+    <input
+      id="curvedBodyEndSlider"
+      type="range"
+      min="16.7475"
+      max="110.375"
+      step="0.1"
+      value="38.5"
+    >
+
+    <div class="angle-readout">
+      Path distance from AB:
+      <span id="curvedBodyEndValue">38.5</span> mm
+    </div>
+
+    <div class="angle-readout">
+      CD plate extension:
+      <span id="curvedBodyCDExtensionValue">0.0</span> mm
+      <span style="opacity:0.7;">/ 71.875 mm</span>
     </div>
 
     <label class="control-label" for="backsideBlurSlider">
@@ -660,8 +693,17 @@ scene.add(oledMesh);
 
 const BP_CURVED_BODY_AB_THICKNESS = 4.5;
 
-let bpCurvedBodyEndPercent = 100;
-let bpLatestOledSamples = null;
+// Maximum continuation onto CD = one third of CD plate.
+const BP_CURVED_BODY_CD_MAX_EXTENSION =
+  PLATE_LENGTH / 3;
+
+// Independent endpoint settings.
+let bpCurvedBodyStartPercent = 43.5;
+let bpCurvedBodyEndDistance = null;
+
+// Latest composite path: OLED curve + CD continuation.
+let bpLatestBodyPathSamples = null;
+let bpLatestOledLength = 0;
 
 const bpCurvedBodyMaterial =
   new THREE.MeshStandardMaterial({
@@ -683,21 +725,14 @@ bpCurvedBodyMesh.renderOrder = 7;
 scene.add(bpCurvedBodyMesh);
 
 
-function updateCurvedBody(samples) {
+
+function updateCurvedBody(samples, requestedEndDistance) {
 
   if (!samples || samples.length < 2) {
-    throw new Error("Invalid OLED samples for curved body.");
+    throw new Error("Invalid composite body path.");
   }
 
-  bpLatestOledSamples = samples;
-
-  const ratio = THREE.MathUtils.clamp(
-    bpCurvedBodyEndPercent / 100,
-    0,
-    1
-  );
-
-  // Calculate actual physical curve length.
+  // Measure the actual physical path length.
   const segmentLengths = [0];
   let totalLength = 0;
 
@@ -710,16 +745,18 @@ function updateCurvedBody(samples) {
     segmentLengths.push(totalLength);
   }
 
-  const targetLength = totalLength * ratio;
+  const targetLength = THREE.MathUtils.clamp(
+    requestedEndDistance,
+    0,
+    totalLength
+  );
 
-  // Zero length means the body is fully retracted.
   if (targetLength < 0.05) {
     bpCurvedBodyMesh.visible = false;
     return;
   }
 
-  // Create a subset of the OLED curve and interpolate
-  // the final sample at the exact slider position.
+  // Extract the exact path portion up to the selected endpoint.
   const bodySamples = [];
 
   bodySamples.push({
@@ -818,7 +855,6 @@ function updateCurvedBody(samples) {
     for (let i = 0; i < sampleCount; i++) {
 
       const item = bodySamples[i];
-
       const tangent = item.tangent.clone().normalize();
 
       const normal = new THREE.Vector3(
@@ -906,7 +942,7 @@ function updateCurvedBody(samples) {
     indices.push(a, b, c, b, d, c);
   }
 
-  // Movable zero-thickness endpoint.
+  // Selected zero-thickness endpoint cap.
   for (let j = 0; j < widthSegments; j++) {
 
     const a = vertexIndex(0, sampleCount - 1, j);
@@ -935,7 +971,6 @@ function updateCurvedBody(samples) {
   }
 }
 
-// ============================================================
 // BP_V3_CURVED_TAPERED_BODY_V2_END
 // ============================================================
 // ============================================================
@@ -2977,8 +3012,143 @@ function updateOLED() {
   // Update the single visible AB + OLED + CD display surface.
   updateUnifiedDisplaySurface(samples);
 
-  // Update body from the same OLED curve.
-  updateCurvedBody(samples);
+  // ----------------------------------------------------------
+  // COMPOSITE BODY PATH
+  // OLED curve + straight continuation onto CD plate.
+  // ----------------------------------------------------------
+
+  const bodyPathSamples = samples.map(item => ({
+    point: item.point.clone(),
+    tangent: item.tangent.clone().normalize()
+  }));
+
+  // Measure OLED length independently from the CD continuation.
+  let oledPhysicalLength = 0;
+
+  for (let i = 1; i < samples.length; i++) {
+    oledPhysicalLength +=
+      samples[i].point.distanceTo(samples[i - 1].point);
+  }
+
+  // Continue from the CD end tangent into the CD plate.
+  const lastOledSample = samples[samples.length - 1];
+  const cdDirection = lastOledSample.tangent.clone().normalize();
+
+  const maxCdExtension =
+    BP_CURVED_BODY_CD_MAX_EXTENSION;
+
+  const extensionSegments = Math.max(
+    1,
+    Math.ceil(maxCdExtension / 4)
+  );
+
+  for (let i = 1; i <= extensionSegments; i++) {
+
+    const extensionDistance =
+      maxCdExtension * (i / extensionSegments);
+
+    bodyPathSamples.push({
+      point: lastOledSample.point.clone().addScaledVector(
+        cdDirection,
+        extensionDistance
+      ),
+      tangent: cdDirection.clone()
+    });
+  }
+
+  bpLatestBodyPathSamples = bodyPathSamples;
+  bpLatestOledLength = oledPhysicalLength;
+
+  // 0-degree endpoint is measured as a percentage of OLED length.
+  const startDistance =
+    oledPhysicalLength *
+    THREE.MathUtils.clamp(
+      bpCurvedBodyStartPercent / 100,
+      0,
+      1
+    );
+
+  // 135-degree endpoint is an absolute physical distance from AB.
+  const maximumEndDistance =
+    oledPhysicalLength + maxCdExtension;
+
+  // Default 135-degree endpoint = OLED end.
+  if (!Number.isFinite(bpCurvedBodyEndDistance)) {
+    bpCurvedBodyEndDistance = oledPhysicalLength;
+  }
+
+  // The 135-degree endpoint cannot move behind the 0-degree endpoint.
+  bpCurvedBodyEndDistance = THREE.MathUtils.clamp(
+    bpCurvedBodyEndDistance,
+    startDistance,
+    maximumEndDistance
+  );
+
+  // Synchronize the two controls with the current physical path.
+  const startSlider =
+    document.getElementById("curvedBodyStartSlider");
+
+  const endSlider =
+    document.getElementById("curvedBodyEndSlider");
+
+  startSlider.value =
+    bpCurvedBodyStartPercent.toFixed(1);
+
+  endSlider.min =
+    startDistance.toFixed(3);
+
+  endSlider.max =
+    maximumEndDistance.toFixed(3);
+
+  endSlider.value =
+    bpCurvedBodyEndDistance.toFixed(3);
+
+  document.getElementById(
+    "curvedBodyStartValue"
+  ).textContent =
+    bpCurvedBodyStartPercent.toFixed(1);
+
+  document.getElementById(
+    "curvedBodyEndValue"
+  ).textContent =
+    bpCurvedBodyEndDistance.toFixed(1);
+
+  const cdExtension = Math.max(
+    0,
+    bpCurvedBodyEndDistance - oledPhysicalLength
+  );
+
+  document.getElementById(
+    "curvedBodyCDExtensionValue"
+  ).textContent =
+    cdExtension.toFixed(1);
+
+  // ----------------------------------------------------------
+  // ANGLE MORPH
+  // 0 degrees   -> saved 0-degree endpoint.
+  // 135 degrees -> saved 135-degree endpoint.
+  // ----------------------------------------------------------
+
+  const angleT = THREE.MathUtils.clamp(
+    currentAngle / 135,
+    0,
+    1
+  );
+
+  const easedAngle =
+    angleT * angleT * angleT *
+    (angleT * (angleT * 6 - 15) + 10);
+
+  const currentEndpointDistance =
+    startDistance +
+    (
+      bpCurvedBodyEndDistance - startDistance
+    ) * easedAngle;
+
+  updateCurvedBody(
+    bodyPathSamples,
+    currentEndpointDistance
+  );
 
   document.getElementById(
     "oledLengthValue"
@@ -3021,39 +3191,8 @@ function setPlateAngle(degrees) {
   document.getElementById("angleValue").textContent =
     currentAngle.toFixed(0);
 
-  // ----------------------------------------------------------
-  // ANGLE-DRIVEN CURVED BODY MORPH
-  //
-  // 0 degrees   -> 43.5% endpoint geometry
-  // 135 degrees -> 100% endpoint geometry
-  //
-  // Smootherstep controls the complete geometry transition:
-  // endpoint position + body length + thickness distribution.
-  // ----------------------------------------------------------
-
-  const angleT = THREE.MathUtils.clamp(
-    currentAngle / 135,
-    0,
-    1
-  );
-
-  const easedAngle =
-    angleT * angleT * angleT *
-    (angleT * (angleT * 6 - 15) + 10);
-
-  bpCurvedBodyEndPercent =
-    43.5 + (100 - 43.5) * easedAngle;
-
-  const endpointReadout =
-    document.getElementById("curvedBodyEndValue");
-
-  if (endpointReadout) {
-    endpointReadout.textContent =
-      bpCurvedBodyEndPercent.toFixed(1);
-  }
-
-  // updateOLED() recalculates the OLED samples and rebuilds
-  // the curved body from the new angle-dependent geometry.
+  // Both endpoint positions remain independently saved.
+  // updateOLED() morphs the complete body between them.
   updateOLED();
 }
 
@@ -3073,6 +3212,43 @@ const bodyPlateExtensionSlider =
 
 bodyPlateExtensionSlider.addEventListener("input", () => {
   setBodyPlateExtension(bodyPlateExtensionSlider.value);
+});
+
+// ------------------------------------------------------------
+// 0-degree endpoint control.
+// Moves only along the OLED curve.
+// ------------------------------------------------------------
+
+const curvedBodyStartSlider =
+  document.getElementById("curvedBodyStartSlider");
+
+curvedBodyStartSlider.addEventListener("input", () => {
+
+  bpCurvedBodyStartPercent = THREE.MathUtils.clamp(
+    Number(curvedBodyStartSlider.value),
+    0,
+    100
+  );
+
+  updateOLED();
+});
+
+// ------------------------------------------------------------
+// 135-degree endpoint control.
+// Can move backward to the 0-degree endpoint,
+// or forward onto CD up to one third of its length.
+// ------------------------------------------------------------
+
+const curvedBodyEndSlider =
+  document.getElementById("curvedBodyEndSlider");
+
+curvedBodyEndSlider.addEventListener("input", () => {
+
+  bpCurvedBodyEndDistance = Number(
+    curvedBodyEndSlider.value
+  );
+
+  updateOLED();
 });
 
 
