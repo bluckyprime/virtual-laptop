@@ -406,6 +406,134 @@ button:disabled {
   margin-top: 0;
 }
 
+
+/* =================================================
+   V4 SINGLE MASTER WORKFLOW BOX
+================================================= */
+
+.workflowPanel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.workflowMasterSummary {
+  min-height: 54px;
+  padding: 0 14px;
+
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+
+  color: #eaf4ff;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1.2px;
+}
+
+.workflowMasterSummary::-webkit-details-marker {
+  display: none;
+}
+
+.workflowMasterSummary::after {
+  content: "+";
+  margin-left: auto;
+  color: #83bce9;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.workflowPanel[open] > .workflowMasterSummary::after {
+  content: "−";
+}
+
+.workflowMasterMark {
+  display: grid;
+  place-items: center;
+
+  width: 27px;
+  height: 27px;
+
+  border: 1px solid #345b7e;
+  border-radius: 6px;
+
+  color: #8bc5f3;
+  font-size: 9px;
+  letter-spacing: 0;
+}
+
+.workflowMasterHint {
+  margin-left: auto;
+  color: #54718d;
+  font-size: 8px;
+  font-weight: normal;
+  letter-spacing: 0.7px;
+}
+
+.workflowPanel[open] .workflowMasterHint {
+  margin-left: 0;
+}
+
+.workflowMasterContent {
+  padding: 0 14px 14px;
+  border-top: 1px solid #203a53;
+}
+
+.workflowSection {
+  padding: 13px 0;
+  border-bottom: 1px solid #1c344a;
+}
+
+.workflowSection:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.workflowSectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  margin-bottom: 10px;
+
+  color: #d9eaff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.workflowSectionTitle > span {
+  color: #6caee6;
+  font-size: 9px;
+}
+
+.workflowSection .workflowNote {
+  margin-top: 10px;
+}
+
+.workflowStatusSection #status {
+  margin-top: 0;
+}
+
+.workflowSection > button:first-of-type {
+  margin-top: 0;
+}
+
+@media (max-width: 520px) {
+  .workflowMasterSummary {
+    min-height: 50px;
+    padding: 0 11px;
+  }
+
+  .workflowMasterContent {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+}
+
 /* =================================================
    CROP MODAL
 ================================================= */
@@ -514,56 +642,28 @@ button:disabled {
 
   <!-- 3/5 OBJECT WORKSPACE -->
 
-  <main id="viewport">
-
-    <div id="viewportHeader">
-      <div class="brand">BLUCKY PRIME</div>
-      <div class="stage">VIRTUAL LAPTOP · V4</div>
-    </div>
-
-    <div id="viewportCenter">
-      <div id="objectMark">bp</div>
-
-      <div id="viewportTitle">
-        V4 OBJECT WORKSPACE
-      </div>
-
-      <div id="viewportDescription">
-        The new mechanical body will be constructed here.
-        Screenshot inspection is ready.
-      </div>
-    </div>
-
-    <div id="viewportFooter">
-      <span>OBJECT VIEWPORT</span>
-      <span>STAGE 01 · FOUNDATION</span>
-    </div>
-
-  </main>
+  <main id="viewport" aria-label="Object viewport"></main>
 
   <!-- 2/5 CONTROLS -->
 
   <section id="controls">
 
-    <div class="panel">
+    <details class="panel workflowPanel">
 
-      <div class="panelTitle">
-        V4 INSPECTION WORKFLOW
-      </div>
+      <summary class="workflowMasterSummary">
+        <span class="workflowMasterMark">V4</span>
+        <span>INSPECTION WORKFLOW</span>
+        <span class="workflowMasterHint">OPEN / CLOSE</span>
+      </summary>
 
-      <div class="panelDescription">
-        Capture the V4 interface, crop the image and upload
-        the PNG with its technical JSON report.
-      </div>
+      <div class="workflowMasterContent">
 
-      <details class="controlGroup" open>
-        <summary>
-          <span>01</span>
-          GITHUB ACCESS
-          <span class="groupHint">TOKEN</span>
-        </summary>
+        <div class="workflowSection">
 
-        <div class="groupContent">
+          <div class="workflowSectionTitle">
+            <span>01</span>
+            GITHUB ACCESS
+          </div>
 
           <label class="sectionLabel" for="githubToken">
             GITHUB PERSONAL ACCESS TOKEN
@@ -597,16 +697,13 @@ button:disabled {
           </div>
 
         </div>
-      </details>
 
-      <details class="controlGroup" open>
-        <summary>
-          <span>02</span>
-          SCREENSHOT CAPTURE
-          <span class="groupHint">CAPTURE</span>
-        </summary>
+        <div class="workflowSection">
 
-        <div class="groupContent">
+          <div class="workflowSectionTitle">
+            <span>02</span>
+            SCREENSHOT CAPTURE
+          </div>
 
           <button id="captureButton" type="button">
             CAPTURE FULL INTERFACE
@@ -618,23 +715,23 @@ button:disabled {
           </div>
 
         </div>
-      </details>
 
-      <details class="controlGroup">
-        <summary>
-          <span>03</span>
-          UPLOAD STATUS
-          <span class="groupHint">OUTPUT</span>
-        </summary>
+        <div class="workflowSection workflowStatusSection">
 
-        <div class="groupContent">
+          <div class="workflowSectionTitle">
+            <span>03</span>
+            UPLOAD STATUS
+          </div>
+
           <div id="status">
             Token not validated.
           </div>
-        </div>
-      </details>
 
-    </div>
+        </div>
+
+      </div>
+
+    </details>
 
   </section>
 
