@@ -639,6 +639,173 @@ const oledMesh = new THREE.Mesh(
 oledMesh.frustumCulled = false;
 scene.add(oledMesh);
 
+
+// ============================================================
+// BP_V3_CURVED_TAPERED_BODY_V1_START
+// OLED-following tapered body.
+// AB = 4.5 mm, CD = 0 mm, contact gap = 0.
+// ============================================================
+
+const BP_CURVED_BODY_AB_THICKNESS = 4.5;
+
+const bpCurvedBodyMaterial =
+  new THREE.MeshStandardMaterial({
+    color: 0xe5e9ed,
+    metalness: 0.18,
+    roughness: 0.48,
+    side: THREE.DoubleSide
+  });
+
+const bpCurvedBodyMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  bpCurvedBodyMaterial
+);
+
+bpCurvedBodyMesh.name = "BP_CURVED_TAPERED_BODY";
+bpCurvedBodyMesh.frustumCulled = false;
+bpCurvedBodyMesh.renderOrder = 7;
+
+scene.add(bpCurvedBodyMesh);
+
+
+function updateCurvedBody(samples) {
+
+  if (!samples || samples.length < 2) {
+    throw new Error("Invalid OLED samples for curved body.");
+  }
+
+  const widthSegments = 32;
+  const sampleCount = samples.length;
+  const rowSize = widthSegments + 1;
+  const layerSize = sampleCount * rowSize;
+
+  const positions = [];
+  const indices = [];
+
+  function vertexIndex(layer, i, j) {
+    return layer * layerSize + i * rowSize + j;
+  }
+
+  // Layer 0 touches the OLED underside.
+  // Layer 1 forms the tapered outer surface.
+  for (let layer = 0; layer < 2; layer++) {
+
+    for (let i = 0; i < sampleCount; i++) {
+
+      const item = samples[i];
+
+      const tangent = item.tangent.clone().normalize();
+
+      const normal = new THREE.Vector3(
+        -tangent.y,
+        tangent.x,
+        0
+      ).normalize();
+
+      const progress = i / (sampleCount - 1);
+
+      const thickness =
+        BP_CURVED_BODY_AB_THICKNESS * (1 - progress);
+
+      for (let j = 0; j <= widthSegments; j++) {
+
+        const z =
+          -OLED_WIDTH / 2 +
+          (j / widthSegments) * OLED_WIDTH;
+
+        const vertex = item.point.clone()
+          .addScaledVector(
+            normal,
+            -OLED_THICKNESS / 2
+          );
+
+        if (layer === 1) {
+          vertex.addScaledVector(normal, -thickness);
+        }
+
+        vertex.z = z;
+
+        positions.push(vertex.x, vertex.y, vertex.z);
+      }
+    }
+  }
+
+  // OLED-contact face and outer face.
+  for (let i = 0; i < sampleCount - 1; i++) {
+    for (let j = 0; j < widthSegments; j++) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i + 1, j);
+      const c = vertexIndex(0, i, j + 1);
+      const d = vertexIndex(0, i + 1, j + 1);
+
+      indices.push(a, b, c, b, d, c);
+
+      const A = vertexIndex(1, i, j);
+      const B = vertexIndex(1, i + 1, j);
+      const C = vertexIndex(1, i, j + 1);
+      const D = vertexIndex(1, i + 1, j + 1);
+
+      indices.push(A, C, B, B, C, D);
+    }
+  }
+
+  // Side walls.
+  for (let i = 0; i < sampleCount - 1; i++) {
+    for (const j of [0, widthSegments]) {
+
+      const a = vertexIndex(0, i, j);
+      const b = vertexIndex(0, i + 1, j);
+      const c = vertexIndex(1, i, j);
+      const d = vertexIndex(1, i + 1, j);
+
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  // AB end cap.
+  for (let j = 0; j < widthSegments; j++) {
+
+    const a = vertexIndex(0, 0, j);
+    const b = vertexIndex(0, 0, j + 1);
+    const c = vertexIndex(1, 0, j);
+    const d = vertexIndex(1, 0, j + 1);
+
+    indices.push(a, b, c, b, d, c);
+  }
+
+  // CD end: zero thickness.
+  for (let j = 0; j < widthSegments; j++) {
+
+    const a = vertexIndex(0, sampleCount - 1, j);
+    const b = vertexIndex(0, sampleCount - 1, j + 1);
+    const c = vertexIndex(1, sampleCount - 1, j);
+    const d = vertexIndex(1, sampleCount - 1, j + 1);
+
+    indices.push(a, b, c, b, d, c);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
+
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const previous = bpCurvedBodyMesh.geometry;
+  bpCurvedBodyMesh.geometry = geometry;
+
+  if (previous) previous.dispose();
+}
+
+// ============================================================
+// BP_V3_CURVED_TAPERED_BODY_V1_END
+// ============================================================
+
+
 // The physical OLED solver mesh remains available for
 // calculations, but the visible display is one continuous mesh.
 oledMesh.visible = false;
@@ -2674,6 +2841,9 @@ function updateOLED() {
 
   // Update the single visible AB + OLED + CD display surface.
   updateUnifiedDisplaySurface(samples);
+
+  // Update body from the same OLED curve.
+  updateCurvedBody(samples);
 
   document.getElementById(
     "oledLengthValue"
