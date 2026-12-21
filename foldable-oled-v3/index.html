@@ -831,6 +831,66 @@ function updateCurvedBody(
     });
   }
 
+  // ----------------------------------------------------------
+  // CONTINUOUS BODY — SHARED CROSS-SECTION FRAME
+  //
+  // Rebuild each cross-section tangent from the actual unified
+  // path. This avoids relying on independently supplied tangent
+  // values at AB/OLED and OLED/CD transitions.
+  //
+  // The centreline points and OLED solver remain unchanged.
+  // ----------------------------------------------------------
+
+  for (let i = 0; i < bodySamples.length; i++) {
+
+    const current = bodySamples[i];
+
+    let tangent;
+
+    if (i === 0) {
+
+      tangent = bodySamples[1].point.clone()
+        .sub(current.point);
+
+    } else if (i === bodySamples.length - 1) {
+
+      tangent = current.point.clone()
+        .sub(bodySamples[i - 1].point);
+
+    } else {
+
+      const incoming = current.point.clone()
+        .sub(bodySamples[i - 1].point);
+
+      const outgoing = bodySamples[i + 1].point.clone()
+        .sub(current.point);
+
+      if (
+        incoming.lengthSq() > 1e-16 &&
+        outgoing.lengthSq() > 1e-16
+      ) {
+
+        incoming.normalize();
+        outgoing.normalize();
+
+        tangent = incoming.add(outgoing);
+
+      } else {
+
+        tangent = current.tangent.clone();
+      }
+    }
+
+    if (
+      !tangent ||
+      tangent.lengthSq() < 1e-16
+    ) {
+      tangent = current.tangent.clone();
+    }
+
+    current.tangent = tangent.normalize();
+  }
+
   if (bodySamples.length < 2) {
     bpCurvedBodyMesh.visible = false;
     return;
