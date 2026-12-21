@@ -784,19 +784,24 @@ let bpCurvedBodyEndDistance = null;
 let bpLatestBodyPathSamples = null;
 let bpLatestOledLength = 0;
 
-// BP V3 — TRANSPARENT BLACK BODY MATERIAL
-// Physical body geometry remains unchanged.
-// Optical darkness is controlled independently.
+// BP V3 — PHYSICAL CONTINUOUS BODY MATERIAL
+// Solid physical surface with real scene lighting.
+// Thickness controls optical blackness, NOT transparency.
 
 const bpCurvedBodyMaterial =
-  new THREE.MeshBasicMaterial({
-    color: 0x000000,
-    transparent: true,
-    opacity: 0,
+  new THREE.MeshPhysicalMaterial({
+    color: 0x737e8b,
+    transparent: false,
+    opacity: 1,
     depthTest: true,
-    depthWrite: false,
+    depthWrite: true,
     side: THREE.DoubleSide,
-    toneMapped: false
+    metalness: 0.18,
+    roughness: 0.32,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.24,
+    reflectivity: 0.5,
+    toneMapped: true
   });
 
 const bpCurvedBodyMesh = new THREE.Mesh(
@@ -811,14 +816,16 @@ bpCurvedBodyMesh.renderOrder = 7;
 scene.add(bpCurvedBodyMesh);
 
 // ============================================================
-// BP V3 — THICKNESS-LINKED BLACK TINT
+// BP V3 — PHYSICAL THICKNESS-LINKED BLACKNESS
 // ============================================================
 
 let bpCurvedBodyBlackTint = 35;
 
-// BP V3 — BODY COLOR MODE
-// Black retains the adjustable optical tint.
-// White uses a brighter visible material.
+// Blackness is controlled by both:
+// 1. Physical body thickness.
+// 2. User-selected black tint strength.
+//
+// Opacity remains 100% in both color modes.
 
 let bpCurvedBodyColorMode = "black";
 
@@ -830,6 +837,16 @@ const bpCurvedBodyBlackTintValue =
 
 const bpCurvedBodyColorButton =
   document.getElementById("bpCurvedBodyColorButton");
+
+// Material color endpoints.
+const BP_BODY_GRAPHITE_COLOR =
+  new THREE.Color(0x737e8b);
+
+const BP_BODY_DEEP_BLACK_COLOR =
+  new THREE.Color(0x080b10);
+
+const BP_BODY_SATIN_WHITE_COLOR =
+  new THREE.Color(0xe9edf3);
 
 function updateBPCurvedBodyMaterial() {
 
@@ -844,26 +861,45 @@ function updateBPCurvedBodyMaterial() {
     100
   ) / 100;
 
-  // More physical thickness = stronger optical darkening.
-  const thicknessFactor =
-    1 - Math.exp(-thickness / 4.5);
+  // Non-linear thickness response:
+  // thin body = lighter graphite;
+  // thick body = progressively deeper black.
+  const thicknessResponse =
+    1 - Math.exp(-thickness / 3.0);
+
+  // Non-linear slider response gives useful adjustment
+  // across the complete 0–100% slider range.
+  const tintResponse =
+    Math.pow(tint, 0.7);
+
+  const blackness = THREE.MathUtils.clamp(
+    thicknessResponse * tintResponse,
+    0,
+    1
+  );
 
   if (bpCurvedBodyColorMode === "white") {
 
-    // White mode is intentionally brighter so the body
-    // remains easy to inspect in the 3D scene.
-
-    bpCurvedBodyMaterial.color.setHex(0xffffff);
-    bpCurvedBodyMaterial.opacity = 0.88;
+    // Solid satin white physical finish.
+    bpCurvedBodyMaterial.color.copy(
+      BP_BODY_SATIN_WHITE_COLOR
+    );
 
   } else {
 
-    // Original thickness-linked black tint behavior.
-
-    bpCurvedBodyMaterial.color.setHex(0x000000);
-    bpCurvedBodyMaterial.opacity =
-      tint * thicknessFactor;
+    // Solid graphite-to-deep-black physical finish.
+    // Thickness changes actual surface color, not opacity.
+    bpCurvedBodyMaterial.color.lerpColors(
+      BP_BODY_GRAPHITE_COLOR,
+      BP_BODY_DEEP_BLACK_COLOR,
+      blackness
+    );
   }
+
+  // Never fade the physical body using opacity.
+  bpCurvedBodyMaterial.transparent = false;
+  bpCurvedBodyMaterial.opacity = 1;
+  bpCurvedBodyMaterial.depthWrite = true;
 
   bpCurvedBodyBlackTintValue.textContent =
     bpCurvedBodyBlackTint.toFixed(0) + "%";
@@ -891,7 +927,7 @@ bpCurvedBodyBlackTintSlider.addEventListener(
 
 updateBPCurvedBodyMaterial();
 
-// BP V3 — BLACK / WHITE COLOR SWITCH
+// BP V3 — BLACK / WHITE PHYSICAL MATERIAL SWITCH
 
 bpCurvedBodyColorButton.addEventListener(
   "click",
