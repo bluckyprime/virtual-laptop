@@ -430,13 +430,13 @@ strong {
       id="bodyPlateExtensionSlider"
       type="range"
       min="0"
-      max="0.1"
-      step="0.1"
+      max="600"
+      step="0.5"
       value="0"
     >
 
     <div class="angle-readout">
-      Extension: <span id="bodyPlateExtensionValue">0.0</span> mm · Safe maximum: <span id="bpBodyMaxExtension">0.1</span> mm
+      Extension: <span id="bodyPlateExtensionValue">0.0</span> mm
     </div>
 
     <label class="control-label" for="backsideBlurSlider">
@@ -1588,7 +1588,11 @@ const BODY_PLATE_INITIAL_GAP = 0;
 const bodyPlateGroup = new THREE.Group();
 scene.add(bodyPlateGroup);
 
-const bodyPlateGeometry = new THREE.BufferGeometry();
+const bodyPlateGeometry = new THREE.BoxGeometry(
+  PLATE_LENGTH,
+  BODY_PLATE_THICKNESS,
+  PLATE_WIDTH
+);
 
 // Separate physical finishes for top, underside and edges.
 // BoxGeometry material order: +X, -X, +Y, -Y, +Z, -Z.
@@ -1641,108 +1645,34 @@ bodyPlateMesh.position.set(
 bodyPlateGroup.add(bodyPlateMesh);
 
 
-// BP V3 — STATIC SCULPTED OLED CLEARANCE
 
-const BP_BODY_RADIUS = 6;
-const BP_BODY_PROFILE_STEPS = 32;
-
-// Maximum extension for each 0.5mm separation.
-// Calculated from the full 0–135 degree OLED sweep.
-const BP_BODY_CAPS = [
-  0.1, 0.2, 0.5, 1.2, 3.9, 5.4, 6.7,
-  8.0, 9.2, 10.4, 11.7, 13.0, 14.4, 16.5
-];
+// ============================================================
+// BP V3 — ORIGINAL LOWER BODY PLATE SYSTEM
+// Standard rectangular body with independent controls.
+// ============================================================
 
 let bpBodyGap = BODY_PLATE_INITIAL_GAP;
 let bpBodyExtension = 0;
 
-function bpBodyProfile(top, extension) {
-  const h = BODY_PLATE_THICKNESS;
-  const r = BP_BODY_RADIUS;
 
-  const sag = r - Math.sqrt(r*r - h*h);
-  const edge = PLATE_LENGTH / 2;
-
-  const points = [[-edge, top]];
-
-  for (let i = 0; i <= BP_BODY_PROFILE_STEPS; i++) {
-    const d = h * i / BP_BODY_PROFILE_STEPS;
-
-    points.push([
-      edge + extension - sag + r
-        - Math.sqrt(r*r - d*d),
-      top - d
-    ]);
-  }
-
-  points.push([-edge, top-h]);
-
-  return points;
-}
-
-function bpMaxBodyExtension(gap) {
-  const i = Math.round(gap * 2);
-
-  return i < BP_BODY_CAPS.length
-    ? BP_BODY_CAPS[i]
-    : PLATE_LENGTH;
-}
+// Rebuild the rectangular body when its extension changes.
+// The left edge remains fixed.
+// Extension is towards the OLED / hinge side.
 
 function bpRefreshBody() {
 
-  const points = bpBodyProfile(
-    BODY_PLATE_THICKNESS / 2,
-    bpBodyExtension
+  const geometry = new THREE.BoxGeometry(
+    PLATE_LENGTH + bpBodyExtension,
+    BODY_PLATE_THICKNESS,
+    PLATE_WIDTH
   );
 
-  const shape = new THREE.Shape();
-
-  shape.moveTo(...points[0]);
-
-  for (const p of points.slice(1)) {
-    shape.lineTo(...p);
-  }
-
-  shape.closePath();
-
-  const geometry = new THREE.ExtrudeGeometry(
-    shape,
-    {
-      depth: PLATE_WIDTH,
-      bevelEnabled: false,
-      curveSegments: 1
-    }
-  );
-
+  // Preserve the original left-hand edge.
   geometry.translate(
-    0, 0, -PLATE_WIDTH / 2
+    bpBodyExtension / 2,
+    0,
+    0
   );
-
-  // Preserve existing pearl-white top,
-  // silver underside and metallic side materials.
-
-  const normal = geometry.getAttribute("normal");
-
-  geometry.clearGroups();
-
-  const vertexCount =
-    geometry.getAttribute("position").count;
-
-  for (let i = 0; i < vertexCount; i += 3) {
-
-    const ny = normal.getY(i);
-
-    const materialIndex =
-      ny > 0.9999 ? 2 :
-      ny < -0.9999 ? 3 : 0;
-
-    geometry.addGroup(
-      i, 3, materialIndex
-    );
-  }
-
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
 
   const previous = bodyPlateMesh.geometry;
 
@@ -1751,13 +1681,16 @@ function bpRefreshBody() {
   previous.dispose();
 }
 
+
+// Vertical separation control.
+
 function setBodyPlateGap(value) {
 
-  bpBodyGap = Math.round(
-    THREE.MathUtils.clamp(
-      Number(value), 0, 100
-    ) * 2
-  ) / 2;
+  bpBodyGap = THREE.MathUtils.clamp(
+    Number(value),
+    0,
+    100
+  );
 
   bodyPlateGroup.position.set(
     0,
@@ -1770,38 +1703,17 @@ function setBodyPlateGap(value) {
   document.getElementById(
     "bodyPlateGapValue"
   ).textContent = bpBodyGap.toFixed(1);
-
-  const slider = document.getElementById(
-    "bodyPlateExtensionSlider"
-  );
-
-  const cap = bpMaxBodyExtension(bpBodyGap);
-
-  slider.max = String(cap);
-
-  bpBodyExtension = Math.min(
-    bpBodyExtension, cap
-  );
-
-  slider.value = String(bpBodyExtension);
-
-  document.getElementById(
-    "bpBodyMaxExtension"
-  ).textContent = String(cap);
-
-  document.getElementById(
-    "bodyPlateExtensionValue"
-  ).textContent = bpBodyExtension.toFixed(1);
-
-  bpRefreshBody();
 }
+
+
+// Original independent OLED-side extension control.
 
 function setBodyPlateExtension(value) {
 
   bpBodyExtension = THREE.MathUtils.clamp(
     Number(value),
     0,
-    bpMaxBodyExtension(bpBodyGap)
+    600
   );
 
   document.getElementById(
@@ -1811,7 +1723,13 @@ function setBodyPlateExtension(value) {
   bpRefreshBody();
 }
 
+
+// Restore original initial position.
+
 setBodyPlateGap(BODY_PLATE_INITIAL_GAP);
+
+setBodyPlateExtension(0);
+
 
 
 // ============================================================
@@ -2789,12 +2707,6 @@ function setPlateAngle(degrees) {
     Number(degrees),
     0,
     135
-  );
-
-  // Power the single display interface OFF at exactly 0°.
-  // Keep the unified body visible; black material tint blanks its image.
-  unifiedDisplayMaterial.color.setHex(
-    currentAngle === 0 ? 0x000000 : 0xffffff
   );
 
   // Negative Z rotation raises the CD plate.
