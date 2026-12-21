@@ -486,6 +486,13 @@ strong {
       <span id="curvedBodyBlackTintValue">35%</span>
     </div>
 
+    <button
+      id="bpCurvedBodyColorButton"
+      type="button"
+    >
+      BODY COLOR · BLACK
+    </button>
+
     <label class="control-label" for="curvedBodyStartSlider">
       0° BODY ENDPOINT — OLED POSITION
     </label>
@@ -809,11 +816,20 @@ scene.add(bpCurvedBodyMesh);
 
 let bpCurvedBodyBlackTint = 35;
 
+// BP V3 — BODY COLOR MODE
+// Black retains the adjustable optical tint.
+// White uses a brighter visible material.
+
+let bpCurvedBodyColorMode = "black";
+
 const bpCurvedBodyBlackTintSlider =
   document.getElementById("curvedBodyBlackTintSlider");
 
 const bpCurvedBodyBlackTintValue =
   document.getElementById("curvedBodyBlackTintValue");
+
+const bpCurvedBodyColorButton =
+  document.getElementById("bpCurvedBodyColorButton");
 
 function updateBPCurvedBodyMaterial() {
 
@@ -832,11 +848,30 @@ function updateBPCurvedBodyMaterial() {
   const thicknessFactor =
     1 - Math.exp(-thickness / 4.5);
 
-  bpCurvedBodyMaterial.opacity =
-    tint * thicknessFactor;
+  if (bpCurvedBodyColorMode === "white") {
+
+    // White mode is intentionally brighter so the body
+    // remains easy to inspect in the 3D scene.
+
+    bpCurvedBodyMaterial.color.setHex(0xffffff);
+    bpCurvedBodyMaterial.opacity = 0.88;
+
+  } else {
+
+    // Original thickness-linked black tint behavior.
+
+    bpCurvedBodyMaterial.color.setHex(0x000000);
+    bpCurvedBodyMaterial.opacity =
+      tint * thicknessFactor;
+  }
 
   bpCurvedBodyBlackTintValue.textContent =
     bpCurvedBodyBlackTint.toFixed(0) + "%";
+
+  bpCurvedBodyColorButton.textContent =
+    bpCurvedBodyColorMode === "black"
+      ? "BODY COLOR · BLACK — SWITCH TO WHITE"
+      : "BODY COLOR · WHITE — SWITCH TO BLACK";
 }
 
 bpCurvedBodyBlackTintSlider.addEventListener(
@@ -855,6 +890,21 @@ bpCurvedBodyBlackTintSlider.addEventListener(
 );
 
 updateBPCurvedBodyMaterial();
+
+// BP V3 — BLACK / WHITE COLOR SWITCH
+
+bpCurvedBodyColorButton.addEventListener(
+  "click",
+  () => {
+
+    bpCurvedBodyColorMode =
+      bpCurvedBodyColorMode === "black"
+        ? "white"
+        : "black";
+
+    updateBPCurvedBodyMaterial();
+  }
+);
 
 // BP V3 BODY VERTICAL OFFSET CONTROL
 // This translates the complete curved body mesh.
@@ -3307,17 +3357,23 @@ function updateOLED() {
 
   // The body remains full thickness under AB.
   // Taper begins only after the AB/OLED junction.
-  // BP V3 STAGE 1:
-  // Generate only the continuous body beneath AB.
-  // OLED and CD body sections are intentionally excluded.
-  // The complete AB length remains physically unchanged.
+  // BP V3 — FULL CONTINUOUS BODY
+  //
+  // One continuous geometry:
+  // AB underside -> actual OLED water-drop curve -> CD.
+  //
+  // Endpoint movement uses the existing smooth angle morph.
+  // Full thickness is preserved beneath AB.
+  // SmoothStep taper begins at the AB/OLED junction.
+  //
+  // Original OLED solver samples and blur shader are untouched.
 
   updateCurvedBody(
-    bodyPathSamples.slice(0, abSegments + 1),
-    abBodyLength,
+    bodyPathSamples,
+    currentEndpointDistance,
     abBodyLength,
     bpCurvedBodyThickness,
-    bpCurvedBodyThickness
+    bpCurvedBodyEndpointThickness
   );
 
   document.getElementById(
