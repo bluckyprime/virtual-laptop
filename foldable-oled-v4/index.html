@@ -1504,21 +1504,16 @@ button:disabled {
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const S = Object.freeze({width:400,length:38.5,thickness:0.5,gap:0.1,
+const S = Object.freeze({width:400,length:38.5,thickness:0,gap:0.1,
   pivot:20,segments:160,ratio:0.278});
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const mul=(a,k)=>[a[0]*k,a[1]*k];
 const dist=(a,b)=>Math.hypot(...sub(a,b));
 const unit=a=>{const d=Math.hypot(...a);if(d<1e-12)throw Error("Zero tangent");return mul(a,1/d);};
-const normal=t=>[-t[1],t[0]];
 function bez(q,t){
   const u=1-t;
   return [0,1].map(j=>u*u*u*q[0][j]+3*u*u*t*q[1][j]+3*u*t*t*q[2][j]+t*t*t*q[3][j]);
-}
-function tangent(q,t){
-  const u=1-t;
-  return unit([0,1].map(j=>u*u*(q[1][j]-q[0][j])+2*u*t*(q[2][j]-q[1][j])+t*t*(q[3][j]-q[2][j])));
 }
 function length(cs,n=120){
   let L=0;
@@ -1534,14 +1529,14 @@ function solveOLED(angle){
   const rot=p=>[c*p[0]-s*p[1],s*p[0]+c*p[1]];
   const pivot=[S.pivot,0];
   const local=p=>{const q=sub(p,pivot);return[c*q[0]+s*q[1],-s*q[0]+c*q[1]];};
-  const h=(S.thickness+S.gap)/2;
+  const h=S.gap/2;
   const p0=[0,-h],p3=add(pivot,rot([-S.pivot,h]));
   const direction=unit(sub(p3,p0)),out=[direction[1],-direction[0]];
   const pushDir=rot([0,-1]),endT=rot([-1,0]);
   // V3 CD-local guide: same pivot, X-span, +0.3 offset.
-  // Adjust the reference plane for V4's real thickness and end gap.
+  // The guide follows the moving zero-thickness surface.
   const guideMin=-235.625,guideMax=0;
-  const safeY=h+S.thickness/2+0.3-0.2;
+  const safeY=h+0.3-0.2;
   function curves(depth,push){
     const m=add(add(mul(add(p0,p3),0.5),mul(out,depth)),mul(pushDir,push));
     const h1=Math.max(0.001,dist(p0,m)*S.ratio);
@@ -1563,11 +1558,8 @@ function solveOLED(angle){
   function guideMaxY(r){
     let max=-Infinity;
     for(const q of r.cs)for(let i=0;i<=240;i++){
-      const p=bez(q,i/240),n=normal(tangent(q,i/240));
-      for(const k of [-S.thickness/2,S.thickness/2]){
-        const v=local(add(p,mul(n,k)));
-        if(v[0]>=guideMin&&v[0]<=guideMax)max=Math.max(max,v[1]);
-      }
+      const v=local(bez(q,i/240));
+      if(v[0]>=guideMin&&v[0]<=guideMax)max=Math.max(max,v[1]);
     }
     return max;
   }
@@ -1589,65 +1581,58 @@ function solveOLED(angle){
     }
     r=q;
   }
-  // Equal-arc-length samples (the invisible centreline).
+  // Equal-arc-length samples are the actual OLED surface, not a solid.
   const dense=[];let L=0,prev=null;
   for(const q of r.cs)for(let i=0;i<=600;i++){
     if(i===0&&dense.length)continue;
-    const p=bez(q,i/600),t=tangent(q,i/600);
+    const p=bez(q,i/600);
     if(prev)L+=dist(prev,p);
-    dense.push({p,t,L});prev=p;
+    dense.push({p,L});prev=p;
   }
-  const samples=[];let j=0;
+  const points=[];let j=0;
   for(let i=0;i<=S.segments;i++){
     const d=L*i/S.segments;
     while(j<dense.length-2&&dense[j+1].L<d)j++;
     const A=dense[j],B=dense[j+1],f=(d-A.L)/(B.L-A.L);
-    samples.push({p:add(A.p,mul(sub(B.p,A.p),f)),t:unit(add(A.t,mul(sub(B.t,A.t),f)))});
+    points.push(add(A.p,mul(sub(B.p,A.p),f)));
   }
-  const skin=k=>samples.map(({p,t})=>add(p,mul(normal(t),k)));
-  const top=skin(S.thickness/2),bottom=skin(-S.thickness/2);
-  const polygon=top.concat(bottom.slice().reverse());
-  // Check clipped edges of the actual shell against the finite guide.
-  let maxY=-Infinity;
-  for(let i=0;i<polygon.length;i++){
-    const A=local(polygon[i]),B=local(polygon[(i+1)%polygon.length]);
+  // Keep the actual open strip clear of the finite moving guide.
+  let maxY=-Infinity,meshLength=0;
+  for(let i=1;i<points.length;i++){
+    meshLength+=dist(points[i-1],points[i]);
+    const A=local(points[i-1]),B=local(points[i]);
     for(const p of [A,B])if(p[0]>=guideMin&&p[0]<=guideMax)maxY=Math.max(maxY,p[1]);
     for(const x of [guideMin,guideMax])if((A[0]-x)*(B[0]-x)<0){
       const f=(x-A[0])/(B[0]-A[0]);maxY=Math.max(maxY,A[1]+f*(B[1]-A[1]));
     }
   }
-  if(maxY>safeY+1e-7||Math.abs(L-S.length)>0.005)throw Error("Guide/length check failed");
-  // Reject shell cross-section intersections, not just centreline crossings.
+  if(!Number.isFinite(maxY)||maxY>safeY+1e-7||Math.abs(L-S.length)>0.005)
+    throw Error("Guide/length check failed");
+  // Nonadjacent segments of the open profile must not intersect or touch.
   const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  const n=polygon.length;
-  for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){
-    if(i===0&&j===n-1)continue;
-    const a=polygon[i],b=polygon[(i+1)%n],c=polygon[j],d=polygon[(j+1)%n];
-    if(Math.max(a[0],b[0])<Math.min(c[0],d[0])||Math.min(a[0],b[0])>Math.max(c[0],d[0])||
-       Math.max(a[1],b[1])<Math.min(c[1],d[1])||Math.min(a[1],b[1])>Math.max(c[1],d[1]))continue;
-    if(orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0)
-      throw Error("OLED shell intersection at "+angle);
+  const eps=1e-9;
+  const on=(a,b,p)=>Math.abs(orient(a,b,p))<=eps&&
+    p[0]>=Math.min(a[0],b[0])-eps&&p[0]<=Math.max(a[0],b[0])+eps&&
+    p[1]>=Math.min(a[1],b[1])-eps&&p[1]<=Math.max(a[1],b[1])+eps;
+  for(let i=0;i<points.length-1;i++)for(let j=i+2;j<points.length-1;j++){
+    const a=points[i],b=points[i+1],c=points[j],d=points[j+1];
+    if(Math.max(a[0],b[0])+eps<Math.min(c[0],d[0])||Math.min(a[0],b[0])-eps>Math.max(c[0],d[0])||
+       Math.max(a[1],b[1])+eps<Math.min(c[1],d[1])||Math.min(a[1],b[1])-eps>Math.max(c[1],d[1]))continue;
+    if((orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0)||
+       on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b))
+      throw Error("OLED surface intersection at "+angle);
   }
-  const last=top.length-1;
-  const gap=angle===0?dist(top[0],top[last]):null;
-  if(angle===0&&Math.abs(gap-S.gap)>1e-8)throw Error("End-face clearance");
-  return {top,bottom,angle,length:L,gap,depth:r.depth,push:r.push,guideMaxY:maxY,safeY};
+  const gap=dist(points[0],points[points.length-1]);
+  if(angle===0&&Math.abs(gap-S.gap)>1e-8)throw Error("Endpoint clearance");
+  return {points,angle,length:L,meshLength,gap,depth:r.depth,push:r.push,guideMaxY:maxY,safeY};
 }
-function shell(m){
-  const p=[],ix=[],n=m.top.length;
-  // Identical topology for every angle; two width vertices per sample.
-  for(const side of [m.top,m.bottom])for(const q of side)
-    for(const z of [-S.width/2,S.width/2])p.push(q[0],q[1],z);
-  const id=(side,i,j)=>side*n*2+i*2+j;
-  const quad=(a,b,c,d)=>ix.push(a,b,c,a,c,d);
-  for(let i=0;i<n-1;i++){
-    quad(id(0,i,0),id(0,i,1),id(0,i+1,1),id(0,i+1,0));
-    quad(id(1,i,0),id(1,i+1,0),id(1,i+1,1),id(1,i,1));
-    quad(id(0,i,0),id(0,i+1,0),id(1,i+1,0),id(1,i,0));
-    quad(id(0,i,1),id(1,i,1),id(1,i+1,1),id(0,i+1,1));
+function surface(m){
+  const p=[],ix=[];
+  for(const q of m.points)for(const z of [-S.width/2,S.width/2])p.push(q[0],q[1],z);
+  for(let i=0;i<m.points.length-1;i++){
+    const a=2*i,b=a+1,c=a+2,d=a+3;
+    ix.push(a,b,d,a,d,c);
   }
-  quad(id(0,0,0),id(1,0,0),id(1,0,1),id(0,0,1));
-  quad(id(0,n-1,0),id(0,n-1,1),id(1,n-1,1),id(1,n-1,0));
   return {p,ix};
 }
 
@@ -1672,7 +1657,7 @@ const dir=new THREE.Vector3(0.78,0.42,0.46).normalize();
 const material=new THREE.MeshStandardMaterial({color:0x9ed8f5,
   metalness:0.18,roughness:0.28,side:THREE.DoubleSide});
 const mesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
-mesh.name="BP_V4_CONTINUOUS_OLED_0_5MM";
+mesh.name="BP_V4_CONTINUOUS_OLED_0MM";
 scene.add(mesh,new THREE.HemisphereLight(0xdceeff,0x15243a,1.8));
 for(const [color,power,x,y,z] of [[0xffffff,2,180,260,240],[0x4b9dff,1.1,-220,100,-260]]){
   const light=new THREE.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
@@ -1682,13 +1667,15 @@ const cache=new Map();
 function setAngle(angle){
   let model=cache.get(angle);
   if(!model){model=solveOLED(angle);cache.set(angle,model);}
-  const data=shell(model),g=new THREE.BufferGeometry();
+  const data=surface(model),g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.Float32BufferAttribute(data.p,3));
   g.setIndex(data.ix);g.computeVertexNormals();g.computeBoundingSphere();
   mesh.geometry.dispose();mesh.geometry=g;
   applied=angle;value.textContent=angle+"°";status.textContent="";
   window.__bpV4OLEDState={initialized:true,angleDegrees:angle,widthMM:S.width,
-    developedLengthMM:model.length,thicknessMM:S.thickness,endFaceGapMM:model.gap,
+    developedLengthMM:model.length,meshPolylineLengthMM:model.meshLength,
+    thicknessMM:S.thickness,endGapMM:model.gap,closedGapTargetMM:S.gap,
+    endFaceGapMM:angle===0?model.gap:null,
     guideClear:true,guidePushMM:model.push,guideMaxLocalY:model.guideMaxY,
     guideSafeLocalY:model.safeY,waterDropDepthMM:model.depth,
     platesConnected:false,guideRendered:false,triangleCount:data.ix.length/3};
@@ -1726,7 +1713,7 @@ const prev=window.getV4TechnicalState;
 if(typeof prev==="function")window.getV4TechnicalState=()=>{
   const state=prev();
   state.rendering.threeJSScene="Initialized — on-demand WebGL";
-  state.rendering.objectGeometry="Standalone 0.5 mm closed OLED shell";
+  state.rendering.objectGeometry="Standalone 0 mm single double-sided OLED surface";
   state.rendering.oled=window.getV4OLEDTechnicalState();return state;
 };
 setAngle(0);resize();draw();
