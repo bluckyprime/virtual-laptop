@@ -755,7 +755,7 @@ button:disabled {
     </details>
 
   <details class="panel workflowPanel" open style="margin-top:10px">
-  <summary class="workflowMasterSummary">OLED ROTATION</summary>
+  <summary class="workflowMasterSummary">DISPLAY ROTATION</summary>
   <div class="workflowMasterContent" style="padding-top:12px">
     <label class="sectionLabel" for="bpAngle">Angle: <output id="bpAngleValue">0°</output></label>
     <input id="bpAngle" type="range" min="0" max="135" step="1" value="0"
@@ -1504,7 +1504,7 @@ button:disabled {
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const S = Object.freeze({width:400,length:38.5,thickness:0,gap:0.1,
+const S = Object.freeze({width:400,length:38.5,plateLength:215.625,thickness:0,gap:0.1,
   pivot:20,segments:160,ratio:0.278});
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -1523,7 +1523,7 @@ function length(cs,n=120){
   }
   return L;
 }
-function solveOLED(angle){
+function solveDisplay(angle){
   if(!Number.isFinite(angle)||angle<0||angle>135)throw Error("Invalid angle");
   const a=-angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
   const rot=p=>[c*p[0]-s*p[1],s*p[0]+c*p[1]];
@@ -1535,7 +1535,7 @@ function solveOLED(angle){
   const pushDir=rot([0,-1]),endT=rot([-1,0]);
   // V3 CD-local guide: same pivot, X-span, +0.3 offset.
   // The guide follows the moving zero-thickness surface.
-  const guideMin=-235.625,guideMax=0;
+  const guideMin=-(S.plateLength+S.pivot),guideMax=0;
   const safeY=h+0.3-0.2;
   function curves(depth,push){
     const m=add(add(mul(add(p0,p3),0.5),mul(out,depth)),mul(pushDir,push));
@@ -1581,7 +1581,7 @@ function solveOLED(angle){
     }
     r=q;
   }
-  // Equal-arc-length samples are the actual OLED surface, not a solid.
+  // The flexible region is one portion of the unified display path.
   const dense=[];let L=0,prev=null;
   for(const q of r.cs)for(let i=0;i<=600;i++){
     if(i===0&&dense.length)continue;
@@ -1590,13 +1590,19 @@ function solveOLED(angle){
     dense.push({p,L});prev=p;
   }
   const points=[];let j=0;
-  for(let i=0;i<=S.segments;i++){
-    const d=L*i/S.segments;
+  // Extra samples close to each rigid/flexible join improve the rendered tangent.
+  // The actual analytic endpoints and tangents remain exactly fixed.
+  const distances=[0,0.02,0.08];
+  for(let i=1;i<S.segments;i++)distances.push(L*i/S.segments);
+  distances.push(L-0.08,L-0.02,L);
+  for(const d of distances){
     while(j<dense.length-2&&dense[j+1].L<d)j++;
     const A=dense[j],B=dense[j+1],f=(d-A.L)/(B.L-A.L);
     points.push(add(A.p,mul(sub(B.p,A.p),f)));
   }
-  // Keep the actual open strip clear of the finite moving guide.
+  points[0]=p0;points[points.length-1]=p3;
+  // The guide applies to the flexible part, just as in V3.
+  // It is entirely mathematical; no visible guide is created.
   let maxY=-Infinity,meshLength=0;
   for(let i=1;i<points.length;i++){
     meshLength+=dist(points[i-1],points[i]);
@@ -1608,32 +1614,54 @@ function solveOLED(angle){
   }
   if(!Number.isFinite(maxY)||maxY>safeY+1e-7||Math.abs(L-S.length)>0.005)
     throw Error("Guide/length check failed");
-  // Nonadjacent segments of the open profile must not intersect or touch.
+  // A--B, B--C, C--D are one ordered path with shared B/C vertices.
+  // Both flat parts keep their full V3 length and exact rigid orientation.
+  const bend=points;
+  const A=add(p0,[-S.plateLength,0]);
+  const D=add(p3,mul(endT,S.plateLength));
+  const full=[A,...bend,D];
+  const joinB=1,joinC=full.length-2;
+  // Reject intersections throughout the complete AB + OLED + CD surface.
   const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   const eps=1e-9;
   const on=(a,b,p)=>Math.abs(orient(a,b,p))<=eps&&
     p[0]>=Math.min(a[0],b[0])-eps&&p[0]<=Math.max(a[0],b[0])+eps&&
     p[1]>=Math.min(a[1],b[1])-eps&&p[1]<=Math.max(a[1],b[1])+eps;
-  for(let i=0;i<points.length-1;i++)for(let j=i+2;j<points.length-1;j++){
-    const a=points[i],b=points[i+1],c=points[j],d=points[j+1];
+  for(let i=0;i<full.length-1;i++)for(let j=i+2;j<full.length-1;j++){
+    const a=full[i],b=full[i+1],c=full[j],d=full[j+1];
     if(Math.max(a[0],b[0])+eps<Math.min(c[0],d[0])||Math.min(a[0],b[0])-eps>Math.max(c[0],d[0])||
        Math.max(a[1],b[1])+eps<Math.min(c[1],d[1])||Math.min(a[1],b[1])-eps>Math.max(c[1],d[1]))continue;
     if((orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0)||
        on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b))
-      throw Error("OLED surface intersection at "+angle);
+      throw Error("Unified display intersection at "+angle);
   }
   const gap=dist(points[0],points[points.length-1]);
   if(angle===0&&Math.abs(gap-S.gap)>1e-8)throw Error("Endpoint clearance");
-  return {points,angle,length:L,meshLength,gap,depth:r.depth,push:r.push,guideMaxY:maxY,safeY};
+  // The Bezier handles at B and C are exactly parallel to the straight regions.
+  const startT=unit(sub(r.cs[0][1],r.cs[0][0]));
+  const finishT=unit(sub(r.cs[1][3],r.cs[1][2]));
+  if(dist(startT,[1,0])>1e-9||dist(finishT,endT)>1e-9)
+    throw Error("Rigid/flexible tangent discontinuity");
+  return {points:full,bend,joinB,joinC,startT,endT,angle,length:L,meshLength,gap,
+    totalLength:2*S.plateLength+L,depth:r.depth,push:r.push,guideMaxY:maxY,safeY};
 }
-function surface(m){
-  const p=[],ix=[];
-  for(const q of m.points)for(const z of [-S.width/2,S.width/2])p.push(q[0],q[1],z);
+function unifiedSurface(m){
+  // One indexed, open, double-sided strip. No extra OLED or plate meshes.
+  // Both joins share the same vertices, indices and normals as their neighbors.
+  const p=[],ix=[],normals=[];
+  for(let i=0;i<m.points.length;i++){
+    const q=m.points[i];
+    const t=i<=m.joinB?m.startT:i>=m.joinC?m.endT:
+      unit(sub(m.points[i+1],m.points[i-1]));
+    for(const z of [-S.width/2,S.width/2]){
+      p.push(q[0],q[1],z);normals.push(-t[1],t[0],0);
+    }
+  }
   for(let i=0;i<m.points.length-1;i++){
     const a=2*i,b=a+1,c=a+2,d=a+3;
     ix.push(a,b,d,a,d,c);
   }
-  return {p,ix};
+  return {p,ix,normals};
 }
 
 const viewport=document.getElementById("viewport");
@@ -1652,12 +1680,14 @@ viewport.appendChild(renderer.domElement);
 const orbit=new OrbitControls(camera,renderer.domElement);
 orbit.enableDamping=false;
 orbit.enablePan=false;
-orbit.target.set(10,0,0);
+orbit.target.set(-25,75,0);
 const dir=new THREE.Vector3(0.78,0.42,0.46).normalize();
-const material=new THREE.MeshStandardMaterial({color:0x9ed8f5,
-  metalness:0.18,roughness:0.28,side:THREE.DoubleSide});
+// Lightweight transparent glass appearance (no costly refraction pass).
+const material=new THREE.MeshStandardMaterial({color:0xb9e5ff,
+  metalness:0.04,roughness:0.16,side:THREE.DoubleSide,
+  transparent:true,opacity:0.42,depthWrite:false,forceSinglePass:true});
 const mesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
-mesh.name="BP_V4_CONTINUOUS_OLED_0MM";
+mesh.name="BP_V4_UNIFIED_AB_OLED_CD_GLASS_0MM";
 scene.add(mesh,new THREE.HemisphereLight(0xdceeff,0x15243a,1.8));
 for(const [color,power,x,y,z] of [[0xffffff,2,180,260,240],[0x4b9dff,1.1,-220,100,-260]]){
   const light=new THREE.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
@@ -1666,19 +1696,24 @@ let frame=0,dirty=true,requested=0,applied=-1;
 const cache=new Map();
 function setAngle(angle){
   let model=cache.get(angle);
-  if(!model){model=solveOLED(angle);cache.set(angle,model);}
-  const data=surface(model),g=new THREE.BufferGeometry();
+  if(!model){model=solveDisplay(angle);cache.set(angle,model);}
+  const data=unifiedSurface(model),g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.Float32BufferAttribute(data.p,3));
-  g.setIndex(data.ix);g.computeVertexNormals();g.computeBoundingSphere();
+  g.setIndex(data.ix);g.setAttribute("normal",new THREE.Float32BufferAttribute(data.normals,3));g.computeBoundingSphere();
   mesh.geometry.dispose();mesh.geometry=g;
   applied=angle;value.textContent=angle+"°";status.textContent="";
   window.__bpV4OLEDState={initialized:true,angleDegrees:angle,widthMM:S.width,
     developedLengthMM:model.length,meshPolylineLengthMM:model.meshLength,
+    unifiedDisplay:true,meshCount:1,plateABLengthMM:S.plateLength,plateCDLengthMM:S.plateLength,
+    fullDevelopedLengthMM:model.totalLength,fullNominalLengthMM:2*S.plateLength+S.length,
+    fullMeshPolylineLengthMM:2*S.plateLength+model.meshLength,
+    joinBContinuous:true,joinCContinuous:true,plateFlexMM:0,
+    transparentGlass:true,glassOpacity:material.opacity,
     thicknessMM:S.thickness,endGapMM:model.gap,closedGapTargetMM:S.gap,
     endFaceGapMM:angle===0?model.gap:null,
     guideClear:true,guidePushMM:model.push,guideMaxLocalY:model.guideMaxY,
     guideSafeLocalY:model.safeY,waterDropDepthMM:model.depth,
-    platesConnected:false,guideRendered:false,triangleCount:data.ix.length/3};
+    platesConnected:true,separatePlateMeshes:false,guideRendered:false,triangleCount:data.ix.length/3};
 }
 function draw(){renderer.render(scene,camera);}
 function queue(){
@@ -1700,7 +1735,8 @@ function resize(){
   if(dirty){
     const half=Math.min(Math.tan(camera.fov*Math.PI/360),
       Math.tan(camera.fov*Math.PI/360)*camera.aspect);
-    const distance=Math.max(380,245/half);
+    const distance=Math.max(500,345/Math.sin(Math.atan(half)));
+    camera.far=Math.max(3000,distance*3+800);camera.updateProjectionMatrix();
     camera.position.copy(orbit.target).addScaledVector(dir,distance);
     orbit.minDistance=3;orbit.maxDistance=distance*3;orbit.update();dirty=false;
   }
@@ -1713,7 +1749,7 @@ const prev=window.getV4TechnicalState;
 if(typeof prev==="function")window.getV4TechnicalState=()=>{
   const state=prev();
   state.rendering.threeJSScene="Initialized — on-demand WebGL";
-  state.rendering.objectGeometry="Standalone 0 mm single double-sided OLED surface";
+  state.rendering.objectGeometry="Unified AB + OLED + CD glass-like 0 mm surface";
   state.rendering.oled=window.getV4OLEDTechnicalState();return state;
 };
 setAngle(0);resize();draw();
