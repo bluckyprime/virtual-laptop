@@ -646,6 +646,15 @@ button:disabled {
   touch-action: none;
 }
 </style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/"
+  }
+}
+</script>
+
 </head>
 
 <body>
@@ -1479,9 +1488,11 @@ button:disabled {
 
 
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/examples/js/controls/OrbitControls.js"></script>
-<script id="bpV4OLEDModule">
+
+
+<script id="bpV4OLEDModule" type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 (() => {
   "use strict";
@@ -1489,7 +1500,7 @@ button:disabled {
   const viewport = document.getElementById("viewport");
   if (!viewport) throw new Error("V4 OLED: #viewport not found.");
 
-  if (!window.THREE || !THREE.OrbitControls) {
+  if (!THREE || typeof OrbitControls !== "function") {
     throw new Error("V4 OLED: Three.js / OrbitControls failed to load.");
   }
 
@@ -1932,7 +1943,7 @@ button:disabled {
 
   viewport.appendChild(renderer.domElement);
 
-  const controls = new THREE.OrbitControls(
+  const controls = new OrbitControls(
     camera,
     renderer.domElement
   );
