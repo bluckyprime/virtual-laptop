@@ -1897,7 +1897,7 @@ function updateCurvedBodyOptics(){
   bpOuterBodyMesh.visible=bodyTransparency<100;
 }
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
-const backTexture={value:targets[1].texture},fadeUniform={value:0};
+const backTexture={value:targets[1].texture},fadeUniform={value:0},frontSideOffUniform={value:0};
 const screenMaterial=new THREE.MeshBasicMaterial({
   map:displayTexture,color:0xffffff,side:THREE.DoubleSide,
   toneMapped:false
@@ -1905,17 +1905,19 @@ const screenMaterial=new THREE.MeshBasicMaterial({
 screenMaterial.onBeforeCompile=shader=>{
   shader.uniforms.bpBackTexture=backTexture;
   shader.uniforms.bpBackFade=fadeUniform;
+  shader.uniforms.bpFrontSideOff=frontSideOffUniform;
   shader.fragmentShader=shader.fragmentShader
-    .replace("#include <common>","#include <common>\nuniform sampler2D bpBackTexture;\nuniform float bpBackFade;")
+    .replace("#include <common>","#include <common>\nuniform sampler2D bpBackTexture;\nuniform float bpBackFade;\nuniform float bpFrontSideOff;")
     .replace("#include <map_fragment>",`
       #ifdef USE_MAP
+        if(bpFrontSideOff>0.5 && gl_FrontFacing) discard;
         vec4 pixel=gl_FrontFacing?texture2D(map,vMapUv):texture2D(bpBackTexture,vMapUv);
         if(!gl_FrontFacing)pixel.rgb*=1.-bpBackFade;
         diffuseColor*=pixel;
       #endif
     `);
 };
-screenMaterial.customProgramCacheKey=()=>"BP_V4_VIDEO_BACKSIDE_01";
+screenMaterial.customProgramCacheKey=()=>"BP_V4_VIDEO_BACKSIDE_02";
 const mesh=new THREE.Mesh(new THREE.BufferGeometry(),screenMaterial);
 mesh.name="BP_V4_UNIFIED_AB_OLED_CD_GLASS_0MM";
 scene.add(mesh,new THREE.HemisphereLight(0xdceeff,0x15243a,1.8));
@@ -1943,6 +1945,7 @@ function setAngle(angle){
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
   mesh.geometry.dispose();mesh.geometry=g;
+  frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
   window.__bpV4OLEDState={initialized:true,angleDegrees:angle,widthMM:S.width,
     developedLengthMM:model.length,meshPolylineLengthMM:model.meshLength,
