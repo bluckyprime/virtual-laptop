@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-outer-body-interface-02">
+<meta name="bp-release" content="v4-outer-body-interface-03">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -1803,13 +1803,8 @@ const dir=new THREE.Vector3(0.78,0.42,0.46).normalize();
 const material=new THREE.MeshStandardMaterial({color:0x133779,
   metalness:0.04,roughness:0.16,side:THREE.DoubleSide,
   transparent:true,opacity:0.52,depthWrite:false,forceSinglePass:true});
-// Body is one additional zero-thickness surface, not an extrusion of the screen.
-const BODY_OFFSET_MM=0.5;
+// Only the continuous outer body remains. No 0.5 mm inner surface.
 const bpCurvedBodyMaterial=material.clone();
-const bpCurvedBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMaterial);
-bpCurvedBodyMesh.name="bpCurvedBodyMesh";
-bpCurvedBodyMesh.renderOrder=-1;
-scene.add(bpCurvedBodyMesh);
 const bpOuterBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMaterial);
 bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
@@ -1872,8 +1867,7 @@ function updateCurvedBodyOptics(){
   if(t<=0.5)bpCurvedBodyMaterial.color.copy(glassNeutral).lerp(glassOriginal,2*t);
   else bpCurvedBodyMaterial.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
   bpCurvedBodyMaterial.opacity=(100-bodyTransparency)/100;
-  bpCurvedBodyMesh.visible=bodyTransparency<100;
-  bpOuterBodyMesh.visible=bpCurvedBodyMesh.visible;
+  bpOuterBodyMesh.visible=bodyTransparency<100;
 }
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0};
@@ -1910,19 +1904,6 @@ function setAngle(angle){
   g.setAttribute("position",new THREE.Float32BufferAttribute(data.p,3));
   g.setIndex(data.ix);g.setAttribute("normal",new THREE.Float32BufferAttribute(data.normals,3));
   g.setAttribute("uv",new THREE.Float32BufferAttribute(data.uvs,2));g.computeBoundingSphere();
-  // Use the existing display topology and normals. Backside = negative front normal.
-  // This retains the same continuous strip, exact plate lengths and width.
-  const bodyGeometry=g.clone();
-  const bodyPosition=bodyGeometry.getAttribute("position");
-  const bodyNormal=bodyGeometry.getAttribute("normal");
-  for(let i=0;i<bodyPosition.count;i++){
-    bodyPosition.setXYZ(i,
-      bodyPosition.getX(i)-BODY_OFFSET_MM*bodyNormal.getX(i),
-      bodyPosition.getY(i)-BODY_OFFSET_MM*bodyNormal.getY(i),
-      bodyPosition.getZ(i)-BODY_OFFSET_MM*bodyNormal.getZ(i));
-  }
-  bodyPosition.needsUpdate=true;
-  bodyGeometry.computeBoundingSphere();
   const outer=outerBodySurface(model),outerGeometry=new THREE.BufferGeometry();
   outerGeometry.setAttribute("position",new THREE.Float32BufferAttribute(outer.p,3));
   outerGeometry.setIndex(outer.ix);
@@ -1933,7 +1914,6 @@ function setAngle(angle){
   outerGeometry.userData.constantOffsetLengthMM=outer.flatLength;
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
   mesh.geometry.dispose();mesh.geometry=g;
-  bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMesh.geometry=bodyGeometry;
   applied=angle;value.textContent=angle+"°";status.textContent="";
   window.__bpV4OLEDState={initialized:true,angleDegrees:angle,widthMM:S.width,
     developedLengthMM:model.length,meshPolylineLengthMM:model.meshLength,
@@ -2111,12 +2091,6 @@ function displayTechnicalState(){
     glassBlueIntensityPercent:glassBlueIntensity,
     glassTransparencyPercent:glassTransparency,glassOpacity:material.opacity,
     glassColorHex:"#"+material.color.getHexString(),
-    curvedBody:{name:bpCurvedBodyMesh.name,meshCount:1,thicknessMM:0,offsetBehindDisplayMM:BODY_OFFSET_MM,
-      widthMM:S.width,plateABLengthMM:S.plateLength,plateCDLengthMM:S.plateLength,
-      angleDegrees:applied,continuous:true,triangleCount:bpCurvedBodyMesh.geometry.index?.count/3||0,
-      blueIntensityPercent:bodyBlueIntensity,transparencyPercent:bodyTransparency,
-      opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
-      visible:bpCurvedBodyMesh.visible},
     outerBody:{name:bpOuterBodyMesh.name,meshCount:1,surfaceThicknessMM:0,
       startsAt:"B",startOffsetMM:OUTER_START_MM,endOffsetMM:OUTER_END_MM,
       closedEndpointPercent:OUTER_CLOSED_PERCENT,
@@ -2125,8 +2099,11 @@ function displayTechnicalState(){
       constantOffsetLengthMM:bpOuterBodyMesh.geometry.userData.constantOffsetLengthMM,
       fullPathLengthMM:S.length+S.plateLength,continuousToD:true,
       triangleCount:bpOuterBodyMesh.geometry.index?.count/3||0,
+      widthMM:S.width,angleDegrees:applied,
+      blueIntensityPercent:bodyBlueIntensity,transparencyPercent:bodyTransparency,
+      opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpOuterBodyMesh.visible,sideWalls:false},
-    totalDisplayAndBodyMeshes:3};
+    totalDisplayAndBodyMeshes:2};
 }
 function refreshControls(){
   powerButton.textContent=displayPowerOn?"TURN DISPLAY OFF":"TURN DISPLAY ON";
@@ -2323,7 +2300,7 @@ const prev=window.getV4TechnicalState;
 if(typeof prev==="function")window.getV4TechnicalState=()=>{
   const state=prev();
   state.rendering.threeJSScene="Initialized — on-demand WebGL";
-  state.rendering.objectGeometry="Unified display + existing 0 mm inner body + tapered outer body interface";
+  state.rendering.objectGeometry="Unified display + continuous tapered outer body interface";
   state.rendering.oled=window.getV4OLEDTechnicalState();return state;
 };
 updateCurvedBodyOptics();setAngle(0);resize();draw();syncPlayback();
@@ -2335,7 +2312,7 @@ window.addEventListener("pagehide",e=>{
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
-  bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMaterial.dispose();renderer.dispose();
+  bpCurvedBodyMaterial.dispose();renderer.dispose();
 },{once:true});
 
 </script>
