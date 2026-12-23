@@ -1792,141 +1792,97 @@ function outerBodySurface(m){
 // Wall height follows the existing display-to-outer-body interface gap.
 const SIDE_WALL_THICKNESS_MM = 1.2;
 
+
 function buildSideWalls(outer) {
   const rows = outer.samples;
 
-  if (!rows || rows.length < 2 || !outer.centers ||
-      outer.centers.length !== rows.length) {
-    throw Error("Outer-body samples unavailable for nickel outline");
+  if (!rows || rows.length < 2) {
+    throw Error("Frame requires at least two outer-body samples.");
   }
 
-  const minS = rows[0].s;
-  const maxS = rows[rows.length - 1].s;
   const half = S.width / 2;
-  const th = SIDE_WALL_THICKNESS_MM;
+  const extension = SIDE_WALL_THICKNESS_MM;
 
-  if (!(th > 0 && th < half)) {
-    throw Error("Invalid nickel outline thickness");
+  if (!(extension > 0 && extension <= 2)) {
+    throw Error("Invalid outer-frame thickness.");
   }
 
   const positions = [];
   const indices = [];
 
-  function pointAt(s) {
-    if (s <= minS) {
-      const a = rows[0];
-      return {
-        s,
-        p: add(a.p, mul(a.t, s - minS)),
-        t: a.t
-      };
-    }
-
-    if (s >= maxS) {
-      const b = rows[rows.length - 1];
-      return {
-        s,
-        p: add(b.p, mul(b.t, s - maxS)),
-        t: b.t
-      };
-    }
-
-    let i = 1;
-    while (i < rows.length && rows[i].s < s) i++;
-
-    const a = rows[i - 1];
-    const b = rows[i];
-    const span = b.s - a.s;
-    const f = span > 1e-12 ? (s - a.s) / span : 0;
-
-    return {
-      s,
-      p: add(a.p, mul(sub(b.p, a.p), f)),
-      t: unit(add(mul(a.t, 1 - f), mul(b.t, f)))
-    };
-  }
-
+  // The outer-body interface already contains the exact
+  // display-to-body offset for every sample.
+  // Reuse those same samples and offsets; do not solve again.
   function outerPoint(row) {
-    const u = Math.max(0, Math.min(1, row.s / outer.end));
+    const u = Math.max(
+      0,
+      Math.min(1, row.s / outer.end)
+    );
+
     const h = u * u * (3 - 2 * u);
+
     const offset =
-      OUTER_START_MM + (OUTER_END_MM - OUTER_START_MM) * h;
+      OUTER_START_MM +
+      (OUTER_END_MM - OUTER_START_MM) * h;
 
     const normal = [-row.t[1], row.t[0]];
 
-    return sub(row.p, mul(normal, offset));
-  }
-
-  function vertex(p, z) {
-    positions.push(p[0], p[1], z);
-  }
-
-  function quad(a, b, c, d) {
-    const n = positions.length / 3;
-
-    vertex(a.p, a.z);
-    vertex(b.p, b.z);
-    vertex(c.p, c.z);
-    vertex(d.p, d.z);
-
-    indices.push(
-      n, n + 1, n + 3,
-      n + 1, n + 2, n + 3
+    return sub(
+      row.p,
+      mul(normal, offset)
     );
   }
 
-  // Extend both ends by the same 1.2 mm perimeter amount.
-  const extendedRows = [
-    pointAt(minS - th),
-    ...rows,
-    pointAt(maxS + th)
-  ];
-
-  // Two longitudinal sides.
-  // Inner faces remain at the display edge.
-  // Outer faces sit 1.2 mm beyond the display edge.
-  for (const z of [
-    -half - th,
-    -half,
-    half,
-    half + th
-  ]) {
-    for (let i = 0; i < extendedRows.length - 1; i++) {
-      const a = extendedRows[i];
-      const b = extendedRows[i + 1];
-
-      const qa = outerPoint(a);
-      const qb = outerPoint(b);
-
-      quad(
-        { p: a.p, z },
-        { p: qa, z },
-        { p: qb, z },
-        { p: b.p, z }
-      );
-    }
-  }
-
-  // End faces at A and D, also extended 1.2 mm outward.
-  const z0 = -half - th;
-  const z1 = half + th;
-
-  for (const s of [
-    minS - th,
-    minS,
-    maxS,
-    maxS + th
-  ]) {
-    const row = pointAt(s);
+  // Four vertices per sample:
+  // 0 = display edge, negative width side
+  // 1 = outer edge, negative width side
+  // 2 = display edge, positive width side
+  // 3 = outer edge, positive width side
+  for (const row of rows) {
     const q = outerPoint(row);
 
-    quad(
-      { p: row.p, z: z0 },
-      { p: q, z: z0 },
-      { p: q, z: z1 },
-      { p: row.p, z: z1 }
+    positions.push(
+      row.p[0], row.p[1], -half,
+      q[0], q[1], -(half + extension),
+
+      row.p[0], row.p[1], half,
+      q[0], q[1], half + extension
     );
   }
+
+  // Two long continuous perimeter rails.
+  for (let i = 0; i < rows.length - 1; i++) {
+    const a = i * 4;
+    const b = (i + 1) * 4;
+
+    // Negative-width side.
+    indices.push(
+      a, a + 1, b + 1,
+      a, b + 1, b
+    );
+
+    // Positive-width side.
+    indices.push(
+      a + 2, b + 2, b + 3,
+      a + 2, b + 3, a + 3
+    );
+  }
+
+  // Close both ends, connecting the two long rails.
+  const first = 0;
+  const last = (rows.length - 1) * 4;
+
+  // Start cap.
+  indices.push(
+    first, first + 1, first + 3,
+    first, first + 3, first + 2
+  );
+
+  // End cap.
+  indices.push(
+    last, last + 2, last + 3,
+    last, last + 3, last + 1
+  );
 
   const geometry = new THREE.BufferGeometry();
 
@@ -1939,13 +1895,19 @@ function buildSideWalls(outer) {
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
 
-  geometry.userData.wallThicknessMM = SIDE_WALL_THICKNESS_MM;
-  geometry.userData.outerPerimeterExtensionMM = SIDE_WALL_THICKNESS_MM;
-  geometry.userData.wallHeightMode =
-    "Computed from display-to-outer-body interface gap";
+  geometry.userData.frameStyle =
+    "continuous polished nickel-silver outer perimeter";
+
+  geometry.userData.frameThicknessMM = extension;
+
+  geometry.userData.frameHeightMode =
+    "Existing display-to-outer-body interface gap";
+
+  geometry.userData.frameSampleCount = rows.length;
 
   return geometry;
 }
+
 
 
 const viewport=document.getElementById("viewport");
@@ -1978,14 +1940,14 @@ bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
 
-// Dedicated nickel-silver material for the perimeter wall.
-// This mesh no longer uses the transparent blue body material.
+// One lightweight polished nickel-silver outer frame material.
+// Existing frame mesh is reused; no additional mesh or light.
 const bpNickelOutlineMaterial = new THREE.MeshStandardMaterial({
-  color: 0xaebdce,
-  metalness: 0.58,
-  roughness: 0.27,
-  emissive: 0x172536,
-  emissiveIntensity: 0.12,
+  color: 0xc4d0df,
+  metalness: 0.62,
+  roughness: 0.22,
+  emissive: 0x26384d,
+  emissiveIntensity: 0.16,
   side: THREE.DoubleSide,
   transparent: false,
   opacity: 1,
@@ -1997,7 +1959,7 @@ const bpSideWallMesh = new THREE.Mesh(
   new THREE.BufferGeometry(),
   bpNickelOutlineMaterial
 );
-bpSideWallMesh.name = "BP_V4_NICKEL_SILVER_OUTER_PERIMETER_1_2MM";
+bpSideWallMesh.name = "BP_V4_CONTINUOUS_NICKEL_OUTER_FRAME_1_2MM";
 bpSideWallMesh.renderOrder = 2;
 bpSideWallMesh.visible = true;
 scene.add(bpSideWallMesh);
@@ -2332,7 +2294,7 @@ function displayTechnicalState(){
       transparencyAt1MMPercent:bodyTransparencyAt(OUTER_END_MM),
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
-      visible:bpOuterBodyMesh.visible,sideWalls:true,sideWallMaterial:"opaque nickel-silver",sideWallThicknessMM:SIDE_WALL_THICKNESS_MM,outerPerimeterExtensionMM:SIDE_WALL_THICKNESS_MM,sideWallHeightMode:"Computed from display-to-outer-body gap"},
+      visible:bpOuterBodyMesh.visible,sideWalls:true,sideWallMaterial:"polished nickel-silver",frameStyle:"continuous AB-OLED-CD perimeter",sideWallThicknessMM:SIDE_WALL_THICKNESS_MM,outerPerimeterExtensionMM:SIDE_WALL_THICKNESS_MM,sideWallHeightMode:"Existing display-to-outer-body interface gap"},
     totalDisplayAndBodyMeshes:3};
 }
 function refreshControls(){
