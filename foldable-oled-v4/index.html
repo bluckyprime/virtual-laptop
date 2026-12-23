@@ -1820,7 +1820,7 @@ function buildSideFrame(outer){
     const h=u*u*(3-2*u);
     const offset=OUTER_START_MM+(OUTER_END_MM-OUTER_START_MM)*h;
     const normal=[-row.t[1],row.t[0]];
-    const q=sub(row.p,mul(normal,offset-SIDE_FRAME_LIFT_MM));
+    const q=sub(row.p,mul(normal,offset+SIDE_FRAME_LIFT_MM));
     positions.push(q[0],q[1],z);
   };
 
