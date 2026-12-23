@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-display-controls-02">
+<meta name="bp-release" content="v4-curved-body-surface-01">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -798,6 +798,15 @@ button:disabled {
         <div class="workflowNote">0% opaque · 100% invisible. Settings apply when display is OFF.</div>
         <button id="resetGlassOptics" type="button" class="secondaryButton">RESET GLASS SETTINGS</button>
       </div>
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">CURVED BODY GLASS</div>
+        <label class="sectionLabel" for="bodyBlueSlider">BLUE INTENSITY · <output id="bodyBlueValue">50</output>%</label>
+        <input id="bodyBlueSlider" type="range" min="0" max="100" step="1" value="50" style="width:100%;accent-color:#83bce9">
+        <div class="workflowNote">0% neutral · 100% deep blue</div>
+        <label class="sectionLabel" for="bodyTransparencySlider">TRANSPARENCY · <output id="bodyTransparencyValue">48</output>%</label>
+        <input id="bodyTransparencySlider" type="range" min="0" max="100" step="1" value="48" style="width:100%;accent-color:#83bce9">
+        <div class="workflowNote">0% opaque · 100% invisible</div>
+      </div>
     </div>
   </details>
   </section>
@@ -1540,7 +1549,7 @@ button:disabled {
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const S = Object.freeze({width:400,length:38.5,plateLength:215.625,thickness:0,gap:0.1,
+const S = Object.freeze({width:400,length:38.5,plateLenggap:0.5625,thickness:0,gap:0.1,
   pivot:20,segments:160,ratio:0.278});
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -1731,6 +1740,14 @@ const dir=new THREE.Vector3(0.78,0.42,0.46).normalize();
 const material=new THREE.MeshStandardMaterial({color:0x133779,
   metalness:0.04,roughness:0.16,side:THREE.DoubleSide,
   transparent:true,opacity:0.52,depthWrite:false,forceSinglePass:true});
+// Body is one additional zero-thickness surface, not an extrusion of the screen.
+const BODY_OFFSET_MM=0.1;
+const bpCurvedBodyMaterial=material.clone();
+const bpCurvedBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMaterial);
+bpCurvedBodyMesh.name="bpCurvedBodyMesh";
+bpCurvedBodyMesh.renderOrder=-1;
+scene.add(bpCurvedBodyMesh);
+let bodyBlueIntensity=50,bodyTransparency=48;
 const displayCanvas=document.createElement("canvas");
 displayCanvas.width=1280;displayCanvas.height=720;
 const displayContext=displayCanvas.getContext("2d",{alpha:false});
@@ -1783,6 +1800,13 @@ function updateGlassOptics(){
   else material.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
   material.opacity=(100-glassTransparency)/100;
 }
+function updateCurvedBodyOptics(){
+  const t=bodyBlueIntensity/100;
+  if(t<=0.5)bpCurvedBodyMaterial.color.copy(glassNeutral).lerp(glassOriginal,2*t);
+  else bpCurvedBodyMaterial.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
+  bpCurvedBodyMaterial.opacity=(100-bodyTransparency)/100;
+  bpCurvedBodyMesh.visible=bodyTransparency<100;
+}
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0};
 const screenMaterial=new THREE.MeshBasicMaterial({
@@ -1818,7 +1842,21 @@ function setAngle(angle){
   g.setAttribute("position",new THREE.Float32BufferAttribute(data.p,3));
   g.setIndex(data.ix);g.setAttribute("normal",new THREE.Float32BufferAttribute(data.normals,3));
   g.setAttribute("uv",new THREE.Float32BufferAttribute(data.uvs,2));g.computeBoundingSphere();
+  // Use the existing display topology and normals. Backside = negative front normal.
+  // This retains the same continuous strip, exact plate lengths and width.
+  const bodyGeometry=g.clone();
+  const bodyPosition=bodyGeometry.getAttribute("position");
+  const bodyNormal=bodyGeometry.getAttribute("normal");
+  for(let i=0;i<bodyPosition.count;i++){
+    bodyPosition.setXYZ(i,
+      bodyPosition.getX(i)-BODY_OFFSET_MM*bodyNormal.getX(i),
+      bodyPosition.getY(i)-BODY_OFFSET_MM*bodyNormal.getY(i),
+      bodyPosition.getZ(i)-BODY_OFFSET_MM*bodyNormal.getZ(i));
+  }
+  bodyPosition.needsUpdate=true;
+  bodyGeometry.computeBoundingSphere();
   mesh.geometry.dispose();mesh.geometry=g;
+  bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMesh.geometry=bodyGeometry;
   applied=angle;value.textContent=angle+"°";status.textContent="";
   window.__bpV4OLEDState={initialized:true,angleDegrees:angle,widthMM:S.width,
     developedLengthMM:model.length,meshPolylineLengthMM:model.meshLength,
@@ -1995,7 +2033,13 @@ function displayTechnicalState(){
     transparentGlass:!displayPowerOn,videoLoading,mediaError,
     glassBlueIntensityPercent:glassBlueIntensity,
     glassTransparencyPercent:glassTransparency,glassOpacity:material.opacity,
-    glassColorHex:"#"+material.color.getHexString()};
+    glassColorHex:"#"+material.color.getHexString(),
+    curvedBody:{name:bpCurvedBodyMesh.name,meshCount:1,thicknessMM:0,offsetBehindDisplayMM:BODY_OFFSET_MM,
+      widthMM:S.width,plateABLengthMM:S.plateLength,plateCDLengthMM:S.plateLength,
+      angleDegrees:applied,continuous:true,triangleCount:bpCurvedBodyMesh.geometry.index?.count/3||0,
+      blueIntensityPercent:bodyBlueIntensity,transparencyPercent:bodyTransparency,
+      opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
+      visible:bpCurvedBodyMesh.visible},totalDisplayAndBodyMeshes:2};
 }
 function refreshControls(){
   powerButton.textContent=displayPowerOn?"TURN DISPLAY OFF":"TURN DISPLAY ON";
@@ -2009,6 +2053,8 @@ function refreshControls(){
   byId("backsideBlackFadeValue").textContent=String(Math.round(blackFade*100));
   byId("glassBlueValue").textContent=String(glassBlueIntensity);
   byId("glassTransparencyValue").textContent=String(glassTransparency);
+  byId("bodyBlueValue").textContent=String(bodyBlueIntensity);
+  byId("bodyTransparencyValue").textContent=String(bodyTransparency);
 }
 function releaseVideo(){
   videoEpoch++;
@@ -2142,6 +2188,17 @@ byId("resetGlassOptics").addEventListener("click",()=>{
   byId("glassTransparencySlider").value="48";
   applyGlassControls();
 });
+function applyBodyControls(){
+  updateCurvedBodyOptics();refreshControls();queue();
+}
+byId("bodyBlueSlider").addEventListener("input",e=>{
+  bodyBlueIntensity=THREE.MathUtils.clamp(Number(e.target.value),0,100);
+  applyBodyControls();
+});
+byId("bodyTransparencySlider").addEventListener("input",e=>{
+  bodyTransparency=THREE.MathUtils.clamp(Number(e.target.value),0,100);
+  applyBodyControls();
+});
 document.addEventListener("visibilitychange",()=>{syncPlayback();if(!document.hidden)queue();});
 
 function queue(){
@@ -2179,17 +2236,18 @@ const prev=window.getV4TechnicalState;
 if(typeof prev==="function")window.getV4TechnicalState=()=>{
   const state=prev();
   state.rendering.threeJSScene="Initialized — on-demand WebGL";
-  state.rendering.objectGeometry="Unified AB + OLED + CD glass-like 0 mm surface";
+  state.rendering.objectGeometry="Unified AB + OLED + CD glass-like 0 mm display plus separate continuous 0 mm curved body surface";
   state.rendering.oled=window.getV4OLEDTechnicalState();return state;
 };
-setAngle(0);resize();draw();syncPlayback();
+updateCurvedBodyOptics();setAngle(0);resize();draw();syncPlayback();
 const observer=new ResizeObserver(resize);observer.observe(viewport);
 window.addEventListener("pagehide",e=>{
   if(e.persisted)return;
   cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();
   stopPlaybackTimer();releaseVideo();screenMaterial.dispose();displayTexture.dispose();
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
-  mesh.geometry.dispose();material.dispose();renderer.dispose();
+  mesh.geometry.dispose();material.dispose();
+  bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMaterial.dispose();renderer.dispose();
 },{once:true});
 
 </script>
