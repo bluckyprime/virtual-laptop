@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-outer-body-interface-01">
+<meta name="bp-release" content="v4-outer-body-interface-02">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -1718,7 +1718,7 @@ function unifiedSurface(m){
   return {p,ix,normals,uvs};
 }
 
-// BP V4 outer interface: B to moving endpoint, no side walls.
+// BP V4 continuous outer interface: tapered B-to-junction, then 1 mm to D.
 const OUTER_START_MM=4.5, OUTER_END_MM=1.0;
 const OUTER_CLOSED_PERCENT=43.5;
 function outerBodySurface(m){
@@ -1727,6 +1727,8 @@ function outerBodySurface(m){
   const closed=S.length*OUTER_CLOSED_PERCENT/100;
   const open=S.length+S.plateLength;
   const end=closed+(open-closed)*eased;
+
+  // Use the unchanged display centerline and its backside normals.
   const path=[];
   let arc=0;
   for(let i=m.joinB;i<=m.joinC;i++){
@@ -1736,27 +1738,32 @@ function outerBodySurface(m){
     path.push({s:arc*S.length/m.meshLength,p:m.points[i],t:tangent});
   }
   path[path.length-1].s=S.length;
-  const c=path[path.length-1];
-  const cd=Math.max(0,end-S.length);
-  if(cd>0){
-    const n=Math.ceil(cd/3);
-    for(let j=1;j<=n;j++){
-      const d=cd*j/n;
-      path.push({s:S.length+d,p:add(c.p,mul(m.endT,d)),t:m.endT});
-    }
+
+  // Keep a fixed sampling grid across the entire CD plate at every angle.
+  const c=path[path.length-1], n=Math.ceil(S.plateLength/3);
+  for(let j=1;j<=n;j++){
+    const d=S.plateLength*j/n;
+    path.push({s:S.length+d,p:add(c.p,mul(m.endT,d)),t:m.endT});
   }
+  path[path.length-1].s=open;
+
+  // Insert the precise moving junction if it is between existing samples.
+  // The two sections share this row: no duplicate boundary or separate mesh.
   const samples=[path[0]];
   for(let j=1;j<path.length;j++){
     const a=path[j-1],b=path[j];
-    if(b.s<end-1e-9){samples.push(b);continue;}
-    const f=Math.max(0,Math.min(1,(end-a.s)/(b.s-a.s)));
-    samples.push({s:end,p:add(a.p,mul(sub(b.p,a.p),f)),
-      t:unit(add(mul(a.t,1-f),mul(b.t,f)))});
-    break;
+    if(a.s<end-1e-9 && b.s>end+1e-9){
+      const f=(end-a.s)/(b.s-a.s);
+      samples.push({s:end,p:add(a.p,mul(sub(b.p,a.p),f)),
+        t:unit(add(mul(a.t,1-f),mul(b.t,f)))});
+    }
+    samples.push(b);
   }
-  const p=[],ix=[],uvs=[],centers=[];
-  const offsets=[];
+
+  const p=[],ix=[],uvs=[],centers=[],offsets=[];
   for(const row of samples){
+    // Smooth taper ends at 1 mm with zero slope.
+    // Everything beyond the junction has a constant 1 mm normal offset.
     const u=Math.max(0,Math.min(1,row.s/end));
     const h=u*u*(3-2*u);
     const offset=OUTER_START_MM+(OUTER_END_MM-OUTER_START_MM)*h;
@@ -1764,14 +1771,14 @@ function outerBodySurface(m){
     const q=sub(row.p,mul(normal,offset));
     centers.push(q);offsets.push(offset);
     for(const z of [-S.width/2,S.width/2]){
-      p.push(q[0],q[1],z);uvs.push(z/S.width+0.5,u);
+      p.push(q[0],q[1],z);uvs.push(z/S.width+0.5,row.s/open);
     }
   }
   for(let i=0;i<samples.length-1;i++){
     const a=2*i,b=a+1,c=a+2,d=a+3;
     ix.push(a,b,d,a,d,c);
   }
-  return {p,ix,uvs,centers,samples,offsets,end};
+  return {p,ix,uvs,centers,samples,offsets,end,flatLength:open-end};
 }
 
 const viewport=document.getElementById("viewport");
@@ -1923,6 +1930,7 @@ function setAngle(angle){
   outerGeometry.computeVertexNormals();
   outerGeometry.computeBoundingSphere();
   outerGeometry.userData.endpointDistanceMM=outer.end;
+  outerGeometry.userData.constantOffsetLengthMM=outer.flatLength;
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
   mesh.geometry.dispose();mesh.geometry=g;
   bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMesh.geometry=bodyGeometry;
@@ -2113,6 +2121,9 @@ function displayTechnicalState(){
       startsAt:"B",startOffsetMM:OUTER_START_MM,endOffsetMM:OUTER_END_MM,
       closedEndpointPercent:OUTER_CLOSED_PERCENT,
       endpointFromBMM:bpOuterBodyMesh.geometry.userData.endpointDistanceMM,
+      constantOffsetMM:OUTER_END_MM,
+      constantOffsetLengthMM:bpOuterBodyMesh.geometry.userData.constantOffsetLengthMM,
+      fullPathLengthMM:S.length+S.plateLength,continuousToD:true,
       triangleCount:bpOuterBodyMesh.geometry.index?.count/3||0,
       visible:bpOuterBodyMesh.visible,sideWalls:false},
     totalDisplayAndBodyMeshes:3};
