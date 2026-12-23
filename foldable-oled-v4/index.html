@@ -1786,135 +1786,167 @@ function outerBodySurface(m){
 
 
 
-// BP V4 — continuous side walls connecting display perimeter to outer-body interface.
-// Wall thickness is fixed at 1 mm. Height follows the real interface gap at every sample.
-const SIDE_WALL_THICKNESS_MM=1;
 
-function buildSideWalls(outer){
-  const rows=outer.samples;
+// BP V4 — continuous nickel-silver perimeter side walls.
+// The metal outline extends 1.2 mm beyond the display perimeter.
+// Wall height follows the existing display-to-outer-body interface gap.
+const SIDE_WALL_THICKNESS_MM = 1.2;
 
-  if(!rows||rows.length<2||!outer.centers||
-     outer.centers.length!==rows.length)
-    throw Error("Outer-body samples unavailable for side walls");
+function buildSideWalls(outer) {
+  const rows = outer.samples;
 
-  const minS=rows[0].s,maxS=rows[rows.length-1].s;
-  const half=S.width/2,th=SIDE_WALL_THICKNESS_MM;
+  if (!rows || rows.length < 2 || !outer.centers ||
+      outer.centers.length !== rows.length) {
+    throw Error("Outer-body samples unavailable for nickel outline");
+  }
 
-  if(!(th>0&&th<half))
-    throw Error("Invalid side-wall thickness");
+  const minS = rows[0].s;
+  const maxS = rows[rows.length - 1].s;
+  const half = S.width / 2;
+  const th = SIDE_WALL_THICKNESS_MM;
 
-  const positions=[],indices=[],offsets=[];
+  if (!(th > 0 && th < half)) {
+    throw Error("Invalid nickel outline thickness");
+  }
 
-  const offsetAt=row=>{
-    const u=Math.max(0,Math.min(1,row.s/outer.end));
-    const h=u*u*(3-2*u);
-    return OUTER_START_MM+(OUTER_END_MM-OUTER_START_MM)*h;
-  };
+  const positions = [];
+  const indices = [];
 
-  const bodyPoint=row=>{
-    const offset=offsetAt(row);
-    const normal=[-row.t[1],row.t[0]];
-    return {
-      p:sub(row.p,mul(normal,offset)),
-      offset
-    };
-  };
+  function pointAt(s) {
+    if (s <= minS) {
+      const a = rows[0];
+      return {
+        s,
+        p: add(a.p, mul(a.t, s - minS)),
+        t: a.t
+      };
+    }
 
-  const pointAt=s=>{
-    let i=1;
-    while(i<rows.length&&rows[i].s<s)i++;
+    if (s >= maxS) {
+      const b = rows[rows.length - 1];
+      return {
+        s,
+        p: add(b.p, mul(b.t, s - maxS)),
+        t: b.t
+      };
+    }
 
-    const a=rows[Math.max(0,i-1)];
-    const b=rows[Math.min(rows.length-1,i)];
-    const span=b.s-a.s;
+    let i = 1;
+    while (i < rows.length && rows[i].s < s) i++;
 
-    const f=span>1e-12
-      ?Math.max(0,Math.min(1,(s-a.s)/span))
-      :0;
+    const a = rows[i - 1];
+    const b = rows[i];
+    const span = b.s - a.s;
+    const f = span > 1e-12 ? (s - a.s) / span : 0;
 
     return {
       s,
-      p:add(a.p,mul(sub(b.p,a.p),f)),
-      t:unit(add(mul(a.t,1-f),mul(b.t,f)))
+      p: add(a.p, mul(sub(b.p, a.p), f)),
+      t: unit(add(mul(a.t, 1 - f), mul(b.t, f)))
     };
-  };
+  }
 
-  const vertex=(p,z,o)=>{
-    positions.push(p[0],p[1],z);
-    offsets.push(o);
-  };
+  function outerPoint(row) {
+    const u = Math.max(0, Math.min(1, row.s / outer.end));
+    const h = u * u * (3 - 2 * u);
+    const offset =
+      OUTER_START_MM + (OUTER_END_MM - OUTER_START_MM) * h;
 
-  const quad=(a,b,c,d,o)=>{
-    const n=positions.length/3;
+    const normal = [-row.t[1], row.t[0]];
 
-    vertex(a.p,a.z,o[0]);
-    vertex(b.p,b.z,o[1]);
-    vertex(c.p,c.z,o[2]);
-    vertex(d.p,d.z,o[3]);
+    return sub(row.p, mul(normal, offset));
+  }
+
+  function vertex(p, z) {
+    positions.push(p[0], p[1], z);
+  }
+
+  function quad(a, b, c, d) {
+    const n = positions.length / 3;
+
+    vertex(a.p, a.z);
+    vertex(b.p, b.z);
+    vertex(c.p, c.z);
+    vertex(d.p, d.z);
 
     indices.push(
-      n,n+1,n+3,
-      n+1,n+2,n+3
+      n, n + 1, n + 3,
+      n + 1, n + 2, n + 3
     );
-  };
+  }
 
-  // Two long side walls.
-  // Their paired faces are separated by exactly 1 mm.
-  for(const z of [-half,-half+th,half-th,half]){
-    for(let i=0;i<rows.length-1;i++){
-      const a=rows[i];
-      const b=rows[i+1];
+  // Extend both ends by the same 1.2 mm perimeter amount.
+  const extendedRows = [
+    pointAt(minS - th),
+    ...rows,
+    pointAt(maxS + th)
+  ];
 
-      const qa=bodyPoint(a);
-      const qb=bodyPoint(b);
+  // Two longitudinal sides.
+  // Inner faces remain at the display edge.
+  // Outer faces sit 1.2 mm beyond the display edge.
+  for (const z of [
+    -half - th,
+    -half,
+    half,
+    half + th
+  ]) {
+    for (let i = 0; i < extendedRows.length - 1; i++) {
+      const a = extendedRows[i];
+      const b = extendedRows[i + 1];
+
+      const qa = outerPoint(a);
+      const qb = outerPoint(b);
 
       quad(
-        {p:a.p,z},
-        {p:qa.p,z},
-        {p:qb.p,z},
-        {p:b.p,z},
-        [qa.offset,qa.offset,qb.offset,qb.offset]
+        { p: a.p, z },
+        { p: qa, z },
+        { p: qb, z },
+        { p: b.p, z }
       );
     }
   }
 
-  // End walls at A and D.
-  // Their paired faces are 1 mm apart along the perimeter.
-  // Corner bands are excluded to avoid overlapping the long walls.
-  const z0=-half+th;
-  const z1=half-th;
+  // End faces at A and D, also extended 1.2 mm outward.
+  const z0 = -half - th;
+  const z1 = half + th;
 
-  for(const s of [minS,minS+th,maxS-th,maxS]){
-    const row=pointAt(s);
-    const q=bodyPoint(row);
+  for (const s of [
+    minS - th,
+    minS,
+    maxS,
+    maxS + th
+  ]) {
+    const row = pointAt(s);
+    const q = outerPoint(row);
 
     quad(
-      {p:row.p,z:z0},
-      {p:q.p,z:z0},
-      {p:q.p,z:z1},
-      {p:row.p,z:z1},
-      [q.offset,q.offset,q.offset,q.offset]
+      { p: row.p, z: z0 },
+      { p: q, z: z0 },
+      { p: q, z: z1 },
+      { p: row.p, z: z1 }
     );
   }
 
-  const geometry=new THREE.BufferGeometry();
+  const geometry = new THREE.BufferGeometry();
 
   geometry.setAttribute(
     "position",
-    new THREE.Float32BufferAttribute(positions,3)
+    new THREE.Float32BufferAttribute(positions, 3)
   );
 
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
 
-  geometry.userData.sideWallOffsetsMM=offsets;
-  geometry.userData.wallThicknessMM=SIDE_WALL_THICKNESS_MM;
-  geometry.userData.wallHeightMode=
-    "display-to-outer-body interface gap";
+  geometry.userData.wallThicknessMM = SIDE_WALL_THICKNESS_MM;
+  geometry.userData.outerPerimeterExtensionMM = SIDE_WALL_THICKNESS_MM;
+  geometry.userData.wallHeightMode =
+    "Computed from display-to-outer-body interface gap";
 
   return geometry;
 }
+
 
 const viewport=document.getElementById("viewport");
 const slider=document.getElementById("bpAngle");
@@ -1946,13 +1978,28 @@ bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
 
-// One continuous perimeter side-wall mesh, using the outer-body appearance.
-const bpSideWallMesh=new THREE.Mesh(
+// Dedicated nickel-silver material for the perimeter wall.
+// This mesh no longer uses the transparent blue body material.
+const bpNickelOutlineMaterial = new THREE.MeshStandardMaterial({
+  color: 0xaebdce,
+  metalness: 0.58,
+  roughness: 0.27,
+  emissive: 0x172536,
+  emissiveIntensity: 0.12,
+  side: THREE.DoubleSide,
+  transparent: false,
+  opacity: 1,
+  depthWrite: true,
+  forceSinglePass: true
+});
+
+const bpSideWallMesh = new THREE.Mesh(
   new THREE.BufferGeometry(),
-  bpCurvedBodyMaterial
+  bpNickelOutlineMaterial
 );
-bpSideWallMesh.name="BP_V4_CONTINUOUS_PERIMETER_SIDE_WALL_1MM";
-bpSideWallMesh.renderOrder=1;
+bpSideWallMesh.name = "BP_V4_NICKEL_SILVER_OUTER_PERIMETER_1_2MM";
+bpSideWallMesh.renderOrder = 2;
+bpSideWallMesh.visible = true;
 scene.add(bpSideWallMesh);
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
@@ -1976,28 +2023,6 @@ function updateBodyDistanceColors(geometry){
     color.setXYZW(2*i,1,1,1,alpha);
     color.setXYZW(2*i+1,1,1,1,alpha);
   }
-  color.needsUpdate=true;
-}
-function updateSideWallColors(geometry){
-  const offsets=geometry.userData.sideWallOffsetsMM;
-  if(!offsets)return;
-
-  let color=geometry.getAttribute("color");
-
-  if(!color||color.count!==offsets.length){
-    color=new THREE.BufferAttribute(
-      new Float32Array(offsets.length*4),4
-    );
-    geometry.setAttribute("color",color);
-  }
-
-  for(let i=0;i<offsets.length;i++){
-    color.setXYZW(
-      i,1,1,1,
-      bodyDistanceFactor(offsets[i],bodyDistanceRate)
-    );
-  }
-
   color.needsUpdate=true;
 }
 const displayCanvas=document.createElement("canvas");
@@ -2058,9 +2083,9 @@ function updateCurvedBodyOptics(){
   else bpCurvedBodyMaterial.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
   bpCurvedBodyMaterial.opacity=(100-bodyTransparency)/100;
   updateBodyDistanceColors(bpOuterBodyMesh.geometry);
-  updateSideWallColors(bpSideWallMesh.geometry);
-  bpOuterBodyMesh.visible=bodyTransparency<100;
-  bpSideWallMesh.visible=bpOuterBodyMesh.visible;
+  bpOuterBodyMesh.visible = bodyTransparency < 100;
+  // Nickel outline is opaque and independent of blue-body transparency.
+  bpSideWallMesh.visible = true;
 }
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0},frontSideOffUniform={value:0};
@@ -2111,9 +2136,8 @@ function setAngle(angle){
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
 bpSideWallMesh.geometry.dispose();
-bpSideWallMesh.geometry=buildSideWalls(outer);
-updateSideWallColors(bpSideWallMesh.geometry);
-bpSideWallMesh.visible=bpOuterBodyMesh.visible;
+bpSideWallMesh.geometry = buildSideWalls(outer);
+bpSideWallMesh.visible = true;
   mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
@@ -2308,7 +2332,7 @@ function displayTechnicalState(){
       transparencyAt1MMPercent:bodyTransparencyAt(OUTER_END_MM),
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
-      visible:bpOuterBodyMesh.visible,sideWalls:true,sideWallThicknessMM:SIDE_WALL_THICKNESS_MM,sideWallHeightMode:"Computed from display-to-outer-body gap"},
+      visible:bpOuterBodyMesh.visible,sideWalls:true,sideWallMaterial:"opaque nickel-silver",sideWallThicknessMM:SIDE_WALL_THICKNESS_MM,outerPerimeterExtensionMM:SIDE_WALL_THICKNESS_MM,sideWallHeightMode:"Computed from display-to-outer-body gap"},
     totalDisplayAndBodyMeshes:3};
 }
 function refreshControls(){
@@ -2526,6 +2550,7 @@ window.addEventListener("pagehide",e=>{
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
   bpSideWallMesh.geometry.dispose();
+  bpNickelOutlineMaterial.dispose();
   bpCurvedBodyMaterial.dispose();renderer.dispose();
 },{once:true});
 
