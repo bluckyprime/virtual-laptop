@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-curved-body-optics-03">
+<meta name="bp-release" content="v4-curved-body-surface-02">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -806,9 +806,6 @@ button:disabled {
         <label class="sectionLabel" for="bodyTransparencySlider">TRANSPARENCY · <output id="bodyTransparencyValue">48</output>%</label>
         <input id="bodyTransparencySlider" type="range" min="0" max="100" step="1" value="48" style="width:100%;accent-color:#83bce9">
         <div class="workflowNote">0% opaque · 100% invisible</div>
-        <label class="sectionLabel" for="bodyBlurSlider">BODY BLUR · <output id="bodyBlurValue">15</output>%</label>
-        <input id="bodyBlurSlider" type="range" min="0" max="100" step="1" value="15" style="width:100%;accent-color:#83bce9">
-        <div class="workflowNote" id="bodyBlurNote">Blur objects seen through body glass.</div>
       </div>
     </div>
   </details>
@@ -1743,75 +1740,14 @@ const dir=new THREE.Vector3(0.78,0.42,0.46).normalize();
 const material=new THREE.MeshStandardMaterial({color:0x133779,
   metalness:0.04,roughness:0.16,side:THREE.DoubleSide,
   transparent:true,opacity:0.52,depthWrite:false,forceSinglePass:true});
-// Body is independent of the 0 mm display. Two exterior skins; side rims omitted.
-const BODY_OFFSET_MM=0.5, BODY_THICKNESS_MM=0.5;
-const BODY_REFERENCE_MM=0.5;
-// Future variable-thickness geometry: change this function, not the display solver.
-function bodyThicknessAt(u,v){return BODY_THICKNESS_MM;}
-const bodyCaptureSupported=renderer.capabilities.isWebGL2||renderer.extensions.has("WEBGL_depth_texture");
-const bodyCapture=bodyCaptureSupported?new THREE.WebGLRenderTarget(1,1,{
-  minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,
-  depthBuffer:true,stencilBuffer:false,depthTexture:new THREE.DepthTexture(1,1,THREE.UnsignedIntType)
-}):null;
-const bodyDrawSize=new THREE.Vector2(),bodyTint=new THREE.Color(0x133779);
-const bodyUniforms={
-  tint:{value:bodyTint},blue:{value:.5},transparency:{value:.48},
-  radius:{value:0},useCapture:{value:0},
-  sceneColor:{value:bodyCapture?.texture||null},sceneDepth:{value:bodyCapture?.depthTexture||null},
-  drawSize:{value:bodyDrawSize}
-};
-const bpCurvedBodyMaterial=new THREE.ShaderMaterial({
-  uniforms:bodyUniforms,side:THREE.FrontSide,transparent:true,
-  depthTest:true,depthWrite:false,forceSinglePass:true,toneMapped:false,
-  vertexShader:`attribute float bodyThickness;
-    varying float vThickness;
-    void main(){
-      vThickness=bodyThickness;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-  fragmentShader:`uniform vec3 tint;
-    uniform float blue,transparency,radius,useCapture;
-    uniform sampler2D sceneColor,sceneDepth;
-    uniform vec2 drawSize;
-    varying float vThickness;
-    vec4 behind(vec2 uv){
-      if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)return vec4(0.);
-      // Do not blur objects on the camera-facing side of the glass.
-      float d=texture2D(sceneDepth,uv).r;
-      if(d+0.00000012<gl_FragCoord.z)return vec4(0.);
-      return texture2D(sceneColor,uv);
-    }
-    void main(){
-      float units=max(0.,vThickness)/0.5;
-      float cover=1.-pow(clamp(transparency,0.000001,1.),units);
-      vec3 absorption=pow(mix(vec3(1.),vec3(.12,.42,.92),blue),vec3(units));
-      vec3 glassColor=tint;
-      if(useCapture<.5){
-        gl_FragColor=vec4(glassColor,cover);
-        #include <encodings_fragment>
-        return;
-      }
-      // Nine-tap screen-space diffusion at reduced capture resolution.
-      vec2 uv=gl_FragCoord.xy/drawSize;
-      vec2 d=vec2(radius)/drawSize;
-      vec4 through=behind(uv)*.20;
-      through+=(behind(uv+vec2(d.x,0.))+behind(uv-vec2(d.x,0.))+
-                behind(uv+vec2(0.,d.y))+behind(uv-vec2(0.,d.y)))*.12;
-      through+=(behind(uv+d)+behind(uv-d)+behind(uv+vec2(d.x,-d.y))+
-                behind(uv+vec2(-d.x,d.y)))*.08;
-      // Capture is premultiplied; composite transmission and volume tint once.
-      float a=cover+(1.-cover)*through.a;
-      vec3 rgb=glassColor*cover+through.rgb*(1.-cover)*absorption;
-      gl_FragColor=vec4(rgb/max(a,0.000001),a);
-      #include <encodings_fragment>
-      gl_FragColor.rgb*=a;
-    }`
-});
+// Body is one additional zero-thickness surface, not an extrusion of the screen.
+const BODY_OFFSET_MM=0.5;
+const bpCurvedBodyMaterial=material.clone();
 const bpCurvedBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMaterial);
 bpCurvedBodyMesh.name="bpCurvedBodyMesh";
 bpCurvedBodyMesh.renderOrder=-1;
 scene.add(bpCurvedBodyMesh);
-let bodyBlueIntensity=50,bodyTransparency=48,bodyBlur=15;
+let bodyBlueIntensity=50,bodyTransparency=48;
 const displayCanvas=document.createElement("canvas");
 displayCanvas.width=1280;displayCanvas.height=720;
 const displayContext=displayCanvas.getContext("2d",{alpha:false});
@@ -1866,16 +1802,10 @@ function updateGlassOptics(){
 }
 function updateCurvedBodyOptics(){
   const t=bodyBlueIntensity/100;
-  if(t<=0.5)bodyTint.copy(glassNeutral).lerp(glassOriginal,2*t);
-  else bodyTint.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
-  bodyUniforms.blue.value=t;
-  bodyUniforms.transparency.value=bodyTransparency/100;
+  if(t<=0.5)bpCurvedBodyMaterial.color.copy(glassNeutral).lerp(glassOriginal,2*t);
+  else bpCurvedBodyMaterial.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
+  bpCurvedBodyMaterial.opacity=(100-bodyTransparency)/100;
   bpCurvedBodyMesh.visible=bodyTransparency<100;
-  const active=!!bodyCapture&&bodyBlur>0&&bpCurvedBodyMesh.visible;
-  bodyUniforms.useCapture.value=active?1:0;
-  bpCurvedBodyMaterial.blending=active?THREE.NoBlending:THREE.NormalBlending;
-  bpCurvedBodyMaterial.depthWrite=active;
-  bodyUniforms.radius.value=bodyBlur*.16;
 }
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0};
@@ -1912,24 +1842,18 @@ function setAngle(angle){
   g.setAttribute("position",new THREE.Float32BufferAttribute(data.p,3));
   g.setIndex(data.ix);g.setAttribute("normal",new THREE.Float32BufferAttribute(data.normals,3));
   g.setAttribute("uv",new THREE.Float32BufferAttribute(data.uvs,2));g.computeBoundingSphere();
-  // Copy topology into two outward-facing skins; no perimeter/sidewall draw.
-  const bp=[],bt=[],bi=[],n=data.p.length/3;
-  for(let layer=0;layer<2;layer++){
-    for(let i=0;i<n;i++){
-      const thick=bodyThicknessAt(data.uvs[2*i],data.uvs[2*i+1]);
-      if(!Number.isFinite(thick)||thick<0)throw Error("Invalid body thickness");
-      const off=BODY_OFFSET_MM+layer*thick;
-      for(let k=0;k<3;k++)bp.push(data.p[3*i+k]-off*data.normals[3*i+k]);
-      bt.push(thick);
-    }
+  // Use the existing display topology and normals. Backside = negative front normal.
+  // This retains the same continuous strip, exact plate lengths and width.
+  const bodyGeometry=g.clone();
+  const bodyPosition=bodyGeometry.getAttribute("position");
+  const bodyNormal=bodyGeometry.getAttribute("normal");
+  for(let i=0;i<bodyPosition.count;i++){
+    bodyPosition.setXYZ(i,
+      bodyPosition.getX(i)-BODY_OFFSET_MM*bodyNormal.getX(i),
+      bodyPosition.getY(i)-BODY_OFFSET_MM*bodyNormal.getY(i),
+      bodyPosition.getZ(i)-BODY_OFFSET_MM*bodyNormal.getZ(i));
   }
-  bi.push(...data.ix);
-  for(let i=0;i<data.ix.length;i+=3)
-    bi.push(n+data.ix[i],n+data.ix[i+2],n+data.ix[i+1]);
-  const bodyGeometry=new THREE.BufferGeometry();
-  bodyGeometry.setAttribute("position",new THREE.Float32BufferAttribute(bp,3));
-  bodyGeometry.setAttribute("bodyThickness",new THREE.Float32BufferAttribute(bt,1));
-  bodyGeometry.setIndex(bi);
+  bodyPosition.needsUpdate=true;
   bodyGeometry.computeBoundingSphere();
   mesh.geometry.dispose();mesh.geometry=g;
   bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMesh.geometry=bodyGeometry;
@@ -2110,14 +2034,11 @@ function displayTechnicalState(){
     glassBlueIntensityPercent:glassBlueIntensity,
     glassTransparencyPercent:glassTransparency,glassOpacity:material.opacity,
     glassColorHex:"#"+material.color.getHexString(),
-    curvedBody:{name:bpCurvedBodyMesh.name,meshCount:1,thicknessMM:BODY_THICKNESS_MM,offsetBehindDisplayMM:BODY_OFFSET_MM,
+    curvedBody:{name:bpCurvedBodyMesh.name,meshCount:1,thicknessMM:0,offsetBehindDisplayMM:BODY_OFFSET_MM,
       widthMM:S.width,plateABLengthMM:S.plateLength,plateCDLengthMM:S.plateLength,
       angleDegrees:applied,continuous:true,triangleCount:bpCurvedBodyMesh.geometry.index?.count/3||0,
       blueIntensityPercent:bodyBlueIntensity,transparencyPercent:bodyTransparency,
-      opacity:1-bodyTransparency/100,colorHex:"#"+bodyTint.getHexString(),
-      blurPercent:bodyBlur,blurSupported:bodyCaptureSupported,
-      blurResolution:bodyCapture?[bodyCapture.width,bodyCapture.height]:null,
-      sidewallsRendered:false,absorptionModel:"normal thickness only",
+      opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpCurvedBodyMesh.visible},totalDisplayAndBodyMeshes:2};
 }
 function refreshControls(){
@@ -2134,11 +2055,6 @@ function refreshControls(){
   byId("glassTransparencyValue").textContent=String(glassTransparency);
   byId("bodyBlueValue").textContent=String(bodyBlueIntensity);
   byId("bodyTransparencyValue").textContent=String(bodyTransparency);
-  byId("bodyBlurValue").textContent=String(bodyBlur);
-  byId("bodyBlurSlider").disabled=!bodyCaptureSupported;
-  byId("bodyBlurNote").textContent=bodyCaptureSupported?
-    "Blur objects seen through body glass. 0% disables blur pass.":
-    "Body blur unavailable on this GPU; tint and transparency still work.";
 }
 function releaseVideo(){
   videoEpoch++;
@@ -2200,28 +2116,6 @@ function updateBackTexture(){
     blurDirty=false;
   }finally{renderer.setRenderTarget(saved);renderer.autoClear=previousClear;}
 }
-function captureBodyBackground(){
-  if(!bodyUniforms.useCapture.value)return;
-  renderer.getDrawingBufferSize(bodyDrawSize);
-  const scale=Math.min(1,640/bodyDrawSize.x,360/bodyDrawSize.y);
-  const w=Math.max(1,Math.round(bodyDrawSize.x*scale));
-  const h=Math.max(1,Math.round(bodyDrawSize.y*scale));
-  if(bodyCapture.width!==w||bodyCapture.height!==h)bodyCapture.setSize(w,h);
-  const saved=renderer.getRenderTarget(),clear=renderer.autoClear;
-  const visible=bpCurvedBodyMesh.visible,displayDepth=mesh.material.depthWrite;
-  try{
-    // Capture only what is behind the body. Record display depth even when OFF.
-    bpCurvedBodyMesh.visible=false;
-    mesh.material.depthWrite=true;
-    renderer.autoClear=true;
-    renderer.setRenderTarget(bodyCapture);
-    renderer.render(scene,camera);
-  }finally{
-    renderer.setRenderTarget(saved);renderer.autoClear=clear;
-    mesh.material.depthWrite=displayDepth;
-    bpCurvedBodyMesh.visible=visible;
-  }
-}
 function draw(){
   if(displayPowerOn){
     if(textureDirty){
@@ -2230,7 +2124,6 @@ function draw(){
     }
     updateBackTexture();
   }
-  captureBodyBackground();
   renderer.render(scene,camera);
 }
 powerButton.addEventListener("click",()=>{
@@ -2306,10 +2199,6 @@ byId("bodyTransparencySlider").addEventListener("input",e=>{
   bodyTransparency=THREE.MathUtils.clamp(Number(e.target.value),0,100);
   applyBodyControls();
 });
-byId("bodyBlurSlider").addEventListener("input",e=>{
-  bodyBlur=THREE.MathUtils.clamp(Number(e.target.value),0,100);
-  applyBodyControls();
-});
 document.addEventListener("visibilitychange",()=>{syncPlayback();if(!document.hidden)queue();});
 
 function queue(){
@@ -2347,7 +2236,7 @@ const prev=window.getV4TechnicalState;
 if(typeof prev==="function")window.getV4TechnicalState=()=>{
   const state=prev();
   state.rendering.threeJSScene="Initialized — on-demand WebGL";
-  state.rendering.objectGeometry="Unified AB + OLED + CD glass-like 0 mm display plus separate 0.5 mm curved body optical skins";
+  state.rendering.objectGeometry="Unified AB + OLED + CD glass-like 0 mm display plus separate continuous 0 mm curved body surface";
   state.rendering.oled=window.getV4OLEDTechnicalState();return state;
 };
 updateCurvedBodyOptics();setAngle(0);resize();draw();syncPlayback();
@@ -2358,8 +2247,7 @@ window.addEventListener("pagehide",e=>{
   stopPlaybackTimer();releaseVideo();screenMaterial.dispose();displayTexture.dispose();
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
-  bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMaterial.dispose();
-  bodyCapture?.dispose();renderer.dispose();
+  bpCurvedBodyMesh.geometry.dispose();bpCurvedBodyMaterial.dispose();renderer.dispose();
 },{once:true});
 
 </script>
