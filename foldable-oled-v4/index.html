@@ -1715,7 +1715,7 @@ const value=document.getElementById("bpAngleValue");
 const status=document.getElementById("bpAngleStatus");
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(34,1,1,3000);
-const renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,
   preserveDrawingBuffer:true,powerPreference:"low-power"});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
