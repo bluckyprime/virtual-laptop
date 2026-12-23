@@ -1784,6 +1784,88 @@ function outerBodySurface(m){
   return {p,ix,uvs,centers,samples,offsets,end,flatLength:open-end};
 }
 
+
+// BP V4 — 1 mm bright nickel perimeter trim.
+// Four narrow rails form a ring; the center remains open.
+const SIDE_FRAME_WIDTH_MM=1;
+const SIDE_FRAME_LIFT_MM=0.025;
+
+function buildSideFrame(outer){
+  const rows=outer.samples;
+  if(!rows||rows.length<2)
+    throw Error("Outer-body samples unavailable for nickel frame");
+
+  const minS=rows[0].s;
+  const maxS=rows[rows.length-1].s;
+
+  const pointAt=s=>{
+    let i=1;
+    while(i<rows.length&&rows[i].s<s)i++;
+    const a=rows[Math.max(0,i-1)];
+    const b=rows[Math.min(rows.length-1,i)];
+    const span=b.s-a.s;
+    const f=span>1e-12
+      ?Math.max(0,Math.min(1,(s-a.s)/span)):0;
+    return {
+      s,
+      p:add(a.p,mul(sub(b.p,a.p),f)),
+      t:unit(add(mul(a.t,1-f),mul(b.t,f)))
+    };
+  };
+
+  const positions=[],indices=[];
+
+  const surfacePoint=(row,z)=>{
+    const u=Math.max(0,Math.min(1,row.s/outer.end));
+    const h=u*u*(3-2*u);
+    const offset=OUTER_START_MM+(OUTER_END_MM-OUTER_START_MM)*h;
+    const normal=[-row.t[1],row.t[0]];
+    const q=sub(row.p,mul(normal,offset-SIDE_FRAME_LIFT_MM));
+    positions.push(q[0],q[1],z);
+  };
+
+  // Two long rails, each exactly 1 mm wide.
+  const addLongRail=(zOuter,zInner)=>{
+    const base=positions.length/3;
+    for(const row of rows){
+      surfacePoint(row,zOuter);
+      surfacePoint(row,zInner);
+    }
+    for(let i=0;i<rows.length-1;i++){
+      const a=base+2*i,b=a+1,c=a+2,d=a+3;
+      indices.push(a,b,d,a,d,c);
+    }
+  };
+
+  // Two end rails, each 1 mm long across the path direction.
+  const addEndRail=(sOuter,sInner)=>{
+    const a=pointAt(sOuter),b=pointAt(sInner);
+    const base=positions.length/3;
+    const half=S.width/2;
+    surfacePoint(a,-half);
+    surfacePoint(a,half);
+    surfacePoint(b,-half);
+    surfacePoint(b,half);
+    indices.push(base,base+1,base+3,base,base+3,base+2);
+  };
+
+  const half=S.width/2;
+  addLongRail(-half,-half+SIDE_FRAME_WIDTH_MM);
+  addLongRail(half,half-SIDE_FRAME_WIDTH_MM);
+  addEndRail(minS,Math.min(maxS,minS+SIDE_FRAME_WIDTH_MM));
+  addEndRail(maxS,Math.max(minS,maxS-SIDE_FRAME_WIDTH_MM));
+
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",new THREE.Float32BufferAttribute(positions,3)
+  );
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  geometry.userData.borderWidthMM=SIDE_FRAME_WIDTH_MM;
+  return geometry;
+}
+
 const viewport=document.getElementById("viewport");
 const slider=document.getElementById("bpAngle");
 const value=document.getElementById("bpAngleValue");
@@ -1813,6 +1895,24 @@ const bpOuterBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMate
 bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
+
+// Bright nickel-like trim. Separate narrow ring; open center.
+const bpV4NickelFrameMaterial=new THREE.MeshStandardMaterial({
+  color:0xe1e8f0,
+  metalness:0.72,
+  roughness:0.23,
+  emissive:0x252b34,
+  emissiveIntensity:0.18,
+  side:THREE.DoubleSide
+});
+const bpV4NickelPerimeterFrame=new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  bpV4NickelFrameMaterial
+);
+bpV4NickelPerimeterFrame.name="BP_V4_NICKEL_PERIMETER_FRAME_1MM";
+bpV4NickelPerimeterFrame.renderOrder=1;
+scene.add(bpV4NickelPerimeterFrame);
+
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
 function bodyDistanceFactor(distanceMM,ratePercent){
   return Math.exp(-(ratePercent/100)*Math.max(0,OUTER_START_MM-distanceMM));
@@ -1895,6 +1995,7 @@ function updateCurvedBodyOptics(){
   bpCurvedBodyMaterial.opacity=(100-bodyTransparency)/100;
   updateBodyDistanceColors(bpOuterBodyMesh.geometry);
   bpOuterBodyMesh.visible=bodyTransparency<100;
+bpV4NickelPerimeterFrame.visible=bpOuterBodyMesh.visible;
 }
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0},frontSideOffUniform={value:0};
@@ -1944,6 +2045,9 @@ function setAngle(angle){
   outerGeometry.userData.bodyOffsetsMM=outer.offsets;
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
+bpV4NickelPerimeterFrame.geometry.dispose();
+bpV4NickelPerimeterFrame.geometry=buildSideFrame(outer);
+bpV4NickelPerimeterFrame.visible=bpOuterBodyMesh.visible;
   mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
@@ -2355,7 +2459,9 @@ window.addEventListener("pagehide",e=>{
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
-  bpCurvedBodyMaterial.dispose();renderer.dispose();
+  bpV4NickelPerimeterFrame.geometry.dispose();
+bpV4NickelFrameMaterial.dispose();
+bpCurvedBodyMaterial.dispose();renderer.dispose();
 },{once:true});
 
 </script>
