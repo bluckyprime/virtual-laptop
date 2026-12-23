@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-video-optics-01">
+<meta name="bp-release" content="v4-display-controls-02">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -755,19 +755,22 @@ button:disabled {
 
     </details>
 
-  <details class="panel workflowPanel" open style="margin-top:10px">
-  <summary class="workflowMasterSummary">DISPLAY ROTATION</summary>
-  <div class="workflowMasterContent" style="padding-top:12px">
-    <label class="sectionLabel" for="bpAngle">Angle: <output id="bpAngleValue">0°</output></label>
+  <details id="bpDisplayControls" class="panel workflowPanel" style="margin-top:10px">
+    <summary class="workflowMasterSummary">
+      <span>DISPLAY CONTROLS</span>
+      <span class="workflowMasterHint">OPEN / CLOSE</span>
+    </summary>
+    <div class="workflowMasterContent">
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">ROTATION</div>
+        <label class="sectionLabel" for="bpAngle">Angle: <output id="bpAngleValue">0°</output></label>
     <input id="bpAngle" type="range" min="0" max="135" step="1" value="0"
       style="width:100%;accent-color:#83bce9;touch-action:pan-y">
     <div style="display:flex;justify-content:space-between;font-size:11px"><span>0°</span><span>135°</span></div>
     <div id="bpAngleStatus" role="status"></div>
-  </div>
-</details>
-  <details class="panel workflowPanel" open style="margin-top:10px">
-    <summary class="workflowMasterSummary">DISPLAY VIDEO &amp; OPTICS</summary>
-    <div class="workflowMasterContent" style="padding-top:10px">
+      </div>
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">POWER &amp; VIDEO</div>
       <button id="displayPowerButton" type="button">TURN DISPLAY OFF</button>
       <div class="workflowNote" id="displayPowerState">DISPLAY POWER · ON</div>
       <label class="sectionLabel" for="bpDisplayVideoFile">DISPLAY VIDEO INPUT</label>
@@ -775,12 +778,26 @@ button:disabled {
       <button id="videoPlayPause" type="button">Pause video</button>
       <button id="bpResetVideo" type="button" class="secondaryButton">RESTORE TEST VIDEO</button>
       <div class="workflowNote" id="videoState" role="status">DISPLAY TEST VIDEO · PLAYING</div>
+      </div>
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">BACKSIDE OPTICS</div>
       <label class="sectionLabel" for="backsideBlurSlider">BACKSIDE BLUR STRENGTH</label>
       <input id="backsideBlurSlider" type="range" min="0" max="120" step="1" value="32" style="width:100%;accent-color:#83bce9">
       <div class="workflowNote">Blur radius: <output id="backsideBlurValue">32</output> px</div>
       <label class="sectionLabel" for="backsideBlackFadeSlider">BACKSIDE BLACK FADE</label>
       <input id="backsideBlackFadeSlider" type="range" min="0" max="100" step="1" value="0" style="width:100%;accent-color:#83bce9">
       <div class="workflowNote">Black fade: <output id="backsideBlackFadeValue">0</output>%</div>
+      </div>
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">OFF MODE GLASS</div>
+        <label class="sectionLabel" for="glassBlueSlider">BLUE INTENSITY · <output id="glassBlueValue">50</output>%</label>
+        <input id="glassBlueSlider" type="range" min="0" max="100" step="1" value="50" style="width:100%;accent-color:#83bce9">
+        <div class="workflowNote">0% neutral · 100% deep blue</div>
+        <label class="sectionLabel" for="glassTransparencySlider">TRANSPARENCY · <output id="glassTransparencyValue">48</output>%</label>
+        <input id="glassTransparencySlider" type="range" min="0" max="100" step="1" value="48" style="width:100%;accent-color:#83bce9">
+        <div class="workflowNote">0% opaque · 100% invisible. Settings apply when display is OFF.</div>
+        <button id="resetGlassOptics" type="button" class="secondaryButton">RESET GLASS SETTINGS</button>
+      </div>
     </div>
   </details>
   </section>
@@ -1756,6 +1773,16 @@ blurScene.add(blurQuad);
 
 let displayPowerOn=true,displayVideoPlaying=true,displayVideoTime=0;
 let blurRadius=32,blackFade=0,textureDirty=true,blurDirty=true;
+let glassBlueIntensity=50,glassTransparency=48;
+const glassNeutral=new THREE.Color(0x8a8a8a);
+const glassOriginal=new THREE.Color(0x133779);
+const glassDeepBlue=new THREE.Color(0x051747);
+function updateGlassOptics(){
+  const t=glassBlueIntensity/100;
+  if(t<=0.5)material.color.copy(glassNeutral).lerp(glassOriginal,2*t);
+  else material.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
+  material.opacity=(100-glassTransparency)/100;
+}
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0};
 const screenMaterial=new THREE.MeshBasicMaterial({
@@ -1965,7 +1992,10 @@ function displayTechnicalState(){
   return {displayPowerOn,displayVideoPlaying,videoSource:uploadedVideo?"local video":"V3 test animation",
     backsideBlurRadiusPx:blurRadius,backsideBlackFadePercent:Math.round(blackFade*100),
     backsideBlurResolution:[640,360],displayTextureResolution:[1280,720],
-    transparentGlass:!displayPowerOn,videoLoading,mediaError};
+    transparentGlass:!displayPowerOn,videoLoading,mediaError,
+    glassBlueIntensityPercent:glassBlueIntensity,
+    glassTransparencyPercent:glassTransparency,glassOpacity:material.opacity,
+    glassColorHex:"#"+material.color.getHexString()};
 }
 function refreshControls(){
   powerButton.textContent=displayPowerOn?"TURN DISPLAY OFF":"TURN DISPLAY ON";
@@ -1977,6 +2007,8 @@ function refreshControls(){
     (videoLoading?"LOADING":!displayPowerOn?"SUSPENDED":displayVideoPlaying?"PLAYING":"PAUSED"));
   byId("backsideBlurValue").textContent=String(blurRadius);
   byId("backsideBlackFadeValue").textContent=String(Math.round(blackFade*100));
+  byId("glassBlueValue").textContent=String(glassBlueIntensity);
+  byId("glassTransparencyValue").textContent=String(glassTransparency);
 }
 function releaseVideo(){
   videoEpoch++;
@@ -2051,6 +2083,7 @@ function draw(){
 powerButton.addEventListener("click",()=>{
   displayPowerOn=!displayPowerOn;
   mesh.material=displayPowerOn?screenMaterial:material;
+  if(!displayPowerOn)updateGlassOptics();
   textureDirty=true;
   syncPlayback();queue();
 });
@@ -2090,6 +2123,24 @@ byId("backsideBlurSlider").addEventListener("input",e=>{
 });
 byId("backsideBlackFadeSlider").addEventListener("input",e=>{
   blackFade=Number(e.target.value)/100;refreshControls();queue();
+});
+function applyGlassControls(){
+  updateGlassOptics();refreshControls();
+  if(!displayPowerOn)queue();
+}
+byId("glassBlueSlider").addEventListener("input",e=>{
+  glassBlueIntensity=THREE.MathUtils.clamp(Number(e.target.value),0,100);
+  applyGlassControls();
+});
+byId("glassTransparencySlider").addEventListener("input",e=>{
+  glassTransparency=THREE.MathUtils.clamp(Number(e.target.value),0,100);
+  applyGlassControls();
+});
+byId("resetGlassOptics").addEventListener("click",()=>{
+  glassBlueIntensity=50;glassTransparency=48;
+  byId("glassBlueSlider").value="50";
+  byId("glassTransparencySlider").value="48";
+  applyGlassControls();
 });
 document.addEventListener("visibilitychange",()=>{syncPlayback();if(!document.hidden)queue();});
 
