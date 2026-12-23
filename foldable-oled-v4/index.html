@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-outer-body-interface-03">
+<meta name="bp-release" content="v4-outer-body-interface-04">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -1718,7 +1718,7 @@ function unifiedSurface(m){
   return {p,ix,normals,uvs};
 }
 
-// BP V4 continuous outer interface: tapered B-to-junction, then 1 mm to D.
+// BP V4 unified outer interface: flat A-B at 4.5 mm, tapered B-to-junction, then 1 mm to D.
 const OUTER_START_MM=4.5, OUTER_END_MM=1.0;
 const OUTER_CLOSED_PERCENT=43.5;
 function outerBodySurface(m){
@@ -1729,7 +1729,7 @@ function outerBodySurface(m){
   const end=closed+(open-closed)*eased;
 
   // Use the unchanged display centerline and its backside normals.
-  const path=[];
+  const path=[{s:-S.plateLength,p:m.points[0],t:m.startT}];
   let arc=0;
   for(let i=m.joinB;i<=m.joinC;i++){
     if(i>m.joinB)arc+=dist(m.points[i-1],m.points[i]);
@@ -1771,7 +1771,7 @@ function outerBodySurface(m){
     const q=sub(row.p,mul(normal,offset));
     centers.push(q);offsets.push(offset);
     for(const z of [-S.width/2,S.width/2]){
-      p.push(q[0],q[1],z);uvs.push(z/S.width+0.5,row.s/open);
+      p.push(q[0],q[1],z);uvs.push(z/S.width+0.5,(row.s+S.plateLength)/(open+S.plateLength));
     }
   }
   for(let i=0;i<samples.length-1;i++){
@@ -2092,12 +2092,13 @@ function displayTechnicalState(){
     glassTransparencyPercent:glassTransparency,glassOpacity:material.opacity,
     glassColorHex:"#"+material.color.getHexString(),
     outerBody:{name:bpOuterBodyMesh.name,meshCount:1,surfaceThicknessMM:0,
-      startsAt:"B",startOffsetMM:OUTER_START_MM,endOffsetMM:OUTER_END_MM,
+      startsAt:"A",taperStartsAt:"B",startOffsetMM:OUTER_START_MM,endOffsetMM:OUTER_END_MM,
+      flatABLengthMM:S.plateLength,flatABOffsetMM:OUTER_START_MM,
       closedEndpointPercent:OUTER_CLOSED_PERCENT,
       endpointFromBMM:bpOuterBodyMesh.geometry.userData.endpointDistanceMM,
       constantOffsetMM:OUTER_END_MM,
       constantOffsetLengthMM:bpOuterBodyMesh.geometry.userData.constantOffsetLengthMM,
-      fullPathLengthMM:S.length+S.plateLength,continuousToD:true,
+      fullPathLengthMM:S.length+2*S.plateLength,continuousToD:true,
       triangleCount:bpOuterBodyMesh.geometry.index?.count/3||0,
       widthMM:S.width,angleDegrees:applied,
       blueIntensityPercent:bodyBlueIntensity,transparencyPercent:bodyTransparency,
