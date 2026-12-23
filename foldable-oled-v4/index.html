@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-curved-body-surface-01">
+<meta name="bp-release" content="v4-curved-body-surface-02">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -1549,7 +1549,7 @@ button:disabled {
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const S = Object.freeze({width:400,length:38.5,plateLenggap:0.5625,thickness:0,gap:0.1,
+const S = Object.freeze({width:400,length:38.5,plateLength:215.625,thickness:0,gap:0.1,
   pivot:20,segments:160,ratio:0.278});
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -1741,7 +1741,7 @@ const material=new THREE.MeshStandardMaterial({color:0x133779,
   metalness:0.04,roughness:0.16,side:THREE.DoubleSide,
   transparent:true,opacity:0.52,depthWrite:false,forceSinglePass:true});
 // Body is one additional zero-thickness surface, not an extrusion of the screen.
-const BODY_OFFSET_MM=0.1;
+const BODY_OFFSET_MM=0.5;
 const bpCurvedBodyMaterial=material.clone();
 const bpCurvedBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMaterial);
 bpCurvedBodyMesh.name="bpCurvedBodyMesh";
