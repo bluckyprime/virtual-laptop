@@ -1,0 +1,125 @@
+{
+  "reportType": "BLUCKY_V4_SCREENSHOT_INSPECTION",
+  "project": "BLUCKY PRIME Virtual Laptop V4",
+  "createdAt": "2026-12-23T05:30:46.928Z",
+  "screenshot": {
+    "file": "inspection/crops/v4-2026-12-23T05-30-46-928Z.png",
+    "format": "image/png",
+    "originalViewportCapture": {
+      "width": 848,
+      "height": 1492
+    },
+    "crop": {
+      "x": 105,
+      "y": 124,
+      "width": 667,
+      "height": 628
+    },
+    "finalImage": {
+      "width": 667,
+      "height": 628
+    },
+    "github": {
+      "path": "inspection/crops/v4-2026-12-23T05-30-46-928Z.png",
+      "sha": "1f62591074091b81ba22969fc15ad6555d6d8501",
+      "html_url": "https://github.com/bluckyprime/virtual-laptop/blob/main/inspection/crops/v4-2026-12-23T05-30-46-928Z.png"
+    }
+  },
+  "technicalState": {
+    "project": "BLUCKY PRIME Virtual Laptop V4",
+    "stage": "01 — Screenshot Workflow Foundation",
+    "layout": {
+      "objectWorkspaceRatio": "3/5",
+      "controlsRatio": "2/5",
+      "viewport": {
+        "width": 424,
+        "height": 435
+      },
+      "controls": {
+        "width": 424,
+        "height": 310
+      }
+    },
+    "rendering": {
+      "threeJSScene": "Initialized — on-demand WebGL",
+      "objectGeometry": "Unified AB + OLED + CD glass-like 0 mm surface",
+      "screenshotMethod": "html2canvas",
+      "screenshotScale": 2,
+      "oled": {
+        "initialized": true,
+        "angleDegrees": 135,
+        "widthMM": 400,
+        "developedLengthMM": 38.5000215520764,
+        "meshPolylineLengthMM": 38.49996418598359,
+        "unifiedDisplay": true,
+        "meshCount": 1,
+        "plateABLengthMM": 215.625,
+        "plateCDLengthMM": 215.625,
+        "fullDevelopedLengthMM": 469.7500215520764,
+        "fullNominalLengthMM": 469.75,
+        "fullMeshPolylineLengthMM": 469.7499641859836,
+        "joinBContinuous": true,
+        "joinCContinuous": true,
+        "plateFlexMM": 0,
+        "transparentGlass": false,
+        "glassOpacity": 0.06,
+        "thicknessMM": 0,
+        "endGapMM": 36.993449643687974,
+        "closedGapTargetMM": 0.1,
+        "endFaceGapMM": null,
+        "guideClear": true,
+        "guidePushMM": 0,
+        "guideMaxLocalY": 0.04999999999999716,
+        "guideSafeLocalY": 0.14999999999999997,
+        "waterDropDepthMM": 4.970722167287022,
+        "platesConnected": true,
+        "separatePlateMeshes": false,
+        "guideRendered": false,
+        "triangleCount": 332,
+        "displayPowerOn": true,
+        "displayVideoPlaying": true,
+        "videoSource": "V3 test animation",
+        "backsideBlurRadiusPx": 90,
+        "backsideBlackFadePercent": 95,
+        "backsideBlurResolution": [
+          640,
+          360
+        ],
+        "displayTextureResolution": [
+          1280,
+          720
+        ],
+        "videoLoading": false,
+        "mediaError": "",
+        "glassBlueIntensityPercent": 100,
+        "glassTransparencyPercent": 94,
+        "glassColorHex": "#051747"
+      }
+    },
+    "browser": {
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "language": "en-GB",
+      "devicePixelRatio": 1.7000000476837158,
+      "screen": {
+        "width": 424,
+        "height": 942
+      },
+      "viewport": {
+        "width": 423,
+        "height": 746
+      }
+    },
+    "errors": []
+  },
+  "browserErrors": [],
+  "workflow": {
+    "version": "V4 independent screenshot workflow",
+    "html2canvas": "1.4.1",
+    "captureTarget": "Complete application interface",
+    "manualCrop": true,
+    "tokenStorage": "Page memory only",
+    "tokenPersistedToLocalStorage": false,
+    "clearTokenAfterUploadAttempt": false,
+    "tokenLifetime": "Until forgotten or tab closed"
+  }
+}
