@@ -1785,27 +1785,53 @@ function outerBodySurface(m){
 }
 
 
-// BP V4 — 1 mm bright nickel perimeter trim.
-// Four narrow rails form a ring; the center remains open.
-const SIDE_FRAME_WIDTH_MM=1;
-const SIDE_FRAME_LIFT_MM=0.025;
 
-function buildSideFrame(outer){
+// BP V4 — continuous side walls connecting display perimeter to outer-body interface.
+// Wall thickness is fixed at 1 mm. Height follows the real interface gap at every sample.
+const SIDE_WALL_THICKNESS_MM=1;
+
+function buildSideWalls(outer){
   const rows=outer.samples;
-  if(!rows||rows.length<2)
-    throw Error("Outer-body samples unavailable for nickel frame");
 
-  const minS=rows[0].s;
-  const maxS=rows[rows.length-1].s;
+  if(!rows||rows.length<2||!outer.centers||
+     outer.centers.length!==rows.length)
+    throw Error("Outer-body samples unavailable for side walls");
+
+  const minS=rows[0].s,maxS=rows[rows.length-1].s;
+  const half=S.width/2,th=SIDE_WALL_THICKNESS_MM;
+
+  if(!(th>0&&th<half))
+    throw Error("Invalid side-wall thickness");
+
+  const positions=[],indices=[],offsets=[];
+
+  const offsetAt=row=>{
+    const u=Math.max(0,Math.min(1,row.s/outer.end));
+    const h=u*u*(3-2*u);
+    return OUTER_START_MM+(OUTER_END_MM-OUTER_START_MM)*h;
+  };
+
+  const bodyPoint=row=>{
+    const offset=offsetAt(row);
+    const normal=[-row.t[1],row.t[0]];
+    return {
+      p:sub(row.p,mul(normal,offset)),
+      offset
+    };
+  };
 
   const pointAt=s=>{
     let i=1;
     while(i<rows.length&&rows[i].s<s)i++;
+
     const a=rows[Math.max(0,i-1)];
     const b=rows[Math.min(rows.length-1,i)];
     const span=b.s-a.s;
+
     const f=span>1e-12
-      ?Math.max(0,Math.min(1,(s-a.s)/span)):0;
+      ?Math.max(0,Math.min(1,(s-a.s)/span))
+      :0;
+
     return {
       s,
       p:add(a.p,mul(sub(b.p,a.p),f)),
@@ -1813,56 +1839,80 @@ function buildSideFrame(outer){
     };
   };
 
-  const positions=[],indices=[];
-
-  const surfacePoint=(row,z)=>{
-    const u=Math.max(0,Math.min(1,row.s/outer.end));
-    const h=u*u*(3-2*u);
-    const offset=OUTER_START_MM+(OUTER_END_MM-OUTER_START_MM)*h;
-    const normal=[-row.t[1],row.t[0]];
-    const q=sub(row.p,mul(normal,offset+SIDE_FRAME_LIFT_MM));
-    positions.push(q[0],q[1],z);
+  const vertex=(p,z,o)=>{
+    positions.push(p[0],p[1],z);
+    offsets.push(o);
   };
 
-  // Two long rails, each exactly 1 mm wide.
-  const addLongRail=(zOuter,zInner)=>{
-    const base=positions.length/3;
-    for(const row of rows){
-      surfacePoint(row,zOuter);
-      surfacePoint(row,zInner);
-    }
+  const quad=(a,b,c,d,o)=>{
+    const n=positions.length/3;
+
+    vertex(a.p,a.z,o[0]);
+    vertex(b.p,b.z,o[1]);
+    vertex(c.p,c.z,o[2]);
+    vertex(d.p,d.z,o[3]);
+
+    indices.push(
+      n,n+1,n+3,
+      n+1,n+2,n+3
+    );
+  };
+
+  // Two long side walls.
+  // Their paired faces are separated by exactly 1 mm.
+  for(const z of [-half,-half+th,half-th,half]){
     for(let i=0;i<rows.length-1;i++){
-      const a=base+2*i,b=a+1,c=a+2,d=a+3;
-      indices.push(a,b,d,a,d,c);
+      const a=rows[i];
+      const b=rows[i+1];
+
+      const qa=bodyPoint(a);
+      const qb=bodyPoint(b);
+
+      quad(
+        {p:a.p,z},
+        {p:qa.p,z},
+        {p:qb.p,z},
+        {p:b.p,z},
+        [qa.offset,qa.offset,qb.offset,qb.offset]
+      );
     }
-  };
+  }
 
-  // Two end rails, each 1 mm long across the path direction.
-  const addEndRail=(sOuter,sInner)=>{
-    const a=pointAt(sOuter),b=pointAt(sInner);
-    const base=positions.length/3;
-    const half=S.width/2;
-    surfacePoint(a,-half);
-    surfacePoint(a,half);
-    surfacePoint(b,-half);
-    surfacePoint(b,half);
-    indices.push(base,base+1,base+3,base,base+3,base+2);
-  };
+  // End walls at A and D.
+  // Their paired faces are 1 mm apart along the perimeter.
+  // Corner bands are excluded to avoid overlapping the long walls.
+  const z0=-half+th;
+  const z1=half-th;
 
-  const half=S.width/2;
-  addLongRail(-half,-half+SIDE_FRAME_WIDTH_MM);
-  addLongRail(half,half-SIDE_FRAME_WIDTH_MM);
-  addEndRail(minS,Math.min(maxS,minS+SIDE_FRAME_WIDTH_MM));
-  addEndRail(maxS,Math.max(minS,maxS-SIDE_FRAME_WIDTH_MM));
+  for(const s of [minS,minS+th,maxS-th,maxS]){
+    const row=pointAt(s);
+    const q=bodyPoint(row);
+
+    quad(
+      {p:row.p,z:z0},
+      {p:q.p,z:z0},
+      {p:q.p,z:z1},
+      {p:row.p,z:z1},
+      [q.offset,q.offset,q.offset,q.offset]
+    );
+  }
 
   const geometry=new THREE.BufferGeometry();
+
   geometry.setAttribute(
-    "position",new THREE.Float32BufferAttribute(positions,3)
+    "position",
+    new THREE.Float32BufferAttribute(positions,3)
   );
+
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
-  geometry.userData.borderWidthMM=SIDE_FRAME_WIDTH_MM;
+
+  geometry.userData.sideWallOffsetsMM=offsets;
+  geometry.userData.wallThicknessMM=SIDE_WALL_THICKNESS_MM;
+  geometry.userData.wallHeightMode=
+    "display-to-outer-body interface gap";
+
   return geometry;
 }
 
@@ -1896,22 +1946,14 @@ bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
 
-// Bright nickel-like trim. Separate narrow ring; open center.
-const bpV4NickelFrameMaterial=new THREE.MeshStandardMaterial({
-  color:0xe1e8f0,
-  metalness:0.72,
-  roughness:0.23,
-  emissive:0x252b34,
-  emissiveIntensity:0.18,
-  side:THREE.DoubleSide
-});
-const bpV4NickelPerimeterFrame=new THREE.Mesh(
+// One continuous perimeter side-wall mesh, using the outer-body appearance.
+const bpSideWallMesh=new THREE.Mesh(
   new THREE.BufferGeometry(),
-  bpV4NickelFrameMaterial
+  bpCurvedBodyMaterial
 );
-bpV4NickelPerimeterFrame.name="BP_V4_NICKEL_PERIMETER_FRAME_1MM";
-bpV4NickelPerimeterFrame.renderOrder=1;
-scene.add(bpV4NickelPerimeterFrame);
+bpSideWallMesh.name="BP_V4_CONTINUOUS_PERIMETER_SIDE_WALL_1MM";
+bpSideWallMesh.renderOrder=1;
+scene.add(bpSideWallMesh);
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
 function bodyDistanceFactor(distanceMM,ratePercent){
@@ -1934,6 +1976,28 @@ function updateBodyDistanceColors(geometry){
     color.setXYZW(2*i,1,1,1,alpha);
     color.setXYZW(2*i+1,1,1,1,alpha);
   }
+  color.needsUpdate=true;
+}
+function updateSideWallColors(geometry){
+  const offsets=geometry.userData.sideWallOffsetsMM;
+  if(!offsets)return;
+
+  let color=geometry.getAttribute("color");
+
+  if(!color||color.count!==offsets.length){
+    color=new THREE.BufferAttribute(
+      new Float32Array(offsets.length*4),4
+    );
+    geometry.setAttribute("color",color);
+  }
+
+  for(let i=0;i<offsets.length;i++){
+    color.setXYZW(
+      i,1,1,1,
+      bodyDistanceFactor(offsets[i],bodyDistanceRate)
+    );
+  }
+
   color.needsUpdate=true;
 }
 const displayCanvas=document.createElement("canvas");
@@ -1994,8 +2058,9 @@ function updateCurvedBodyOptics(){
   else bpCurvedBodyMaterial.color.copy(glassOriginal).lerp(glassDeepBlue,2*t-1);
   bpCurvedBodyMaterial.opacity=(100-bodyTransparency)/100;
   updateBodyDistanceColors(bpOuterBodyMesh.geometry);
+  updateSideWallColors(bpSideWallMesh.geometry);
   bpOuterBodyMesh.visible=bodyTransparency<100;
-bpV4NickelPerimeterFrame.visible=bpOuterBodyMesh.visible;
+  bpSideWallMesh.visible=bpOuterBodyMesh.visible;
 }
 let uploadedVideo=null,uploadedURL=null,videoEpoch=0,videoLoading=false;
 const backTexture={value:targets[1].texture},fadeUniform={value:0},frontSideOffUniform={value:0};
@@ -2045,9 +2110,10 @@ function setAngle(angle){
   outerGeometry.userData.bodyOffsetsMM=outer.offsets;
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
-bpV4NickelPerimeterFrame.geometry.dispose();
-bpV4NickelPerimeterFrame.geometry=buildSideFrame(outer);
-bpV4NickelPerimeterFrame.visible=bpOuterBodyMesh.visible;
+bpSideWallMesh.geometry.dispose();
+bpSideWallMesh.geometry=buildSideWalls(outer);
+updateSideWallColors(bpSideWallMesh.geometry);
+bpSideWallMesh.visible=bpOuterBodyMesh.visible;
   mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
@@ -2242,8 +2308,8 @@ function displayTechnicalState(){
       transparencyAt1MMPercent:bodyTransparencyAt(OUTER_END_MM),
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
-      visible:bpOuterBodyMesh.visible,sideWalls:false},
-    totalDisplayAndBodyMeshes:2};
+      visible:bpOuterBodyMesh.visible,sideWalls:true,sideWallThicknessMM:SIDE_WALL_THICKNESS_MM,sideWallHeightMode:"Computed from display-to-outer-body gap"},
+    totalDisplayAndBodyMeshes:3};
 }
 function refreshControls(){
   powerButton.textContent=displayPowerOn?"TURN DISPLAY OFF":"TURN DISPLAY ON";
@@ -2459,9 +2525,8 @@ window.addEventListener("pagehide",e=>{
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
-  bpV4NickelPerimeterFrame.geometry.dispose();
-bpV4NickelFrameMaterial.dispose();
-bpCurvedBodyMaterial.dispose();renderer.dispose();
+  bpSideWallMesh.geometry.dispose();
+  bpCurvedBodyMaterial.dispose();renderer.dispose();
 },{once:true});
 
 </script>
