@@ -1828,6 +1828,23 @@ const bpOuterBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMate
 bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
+// BLUCKY V4 — zero-thickness perimeter outline.
+const bpOuterOutlineMaterial = new THREE.LineBasicMaterial({
+  color: 0xd7dde5,
+  toneMapped: false,
+  transparent: true,
+  opacity: 1,
+  depthTest: true,
+  depthWrite: false
+});
+const bpOuterOutline = new THREE.LineLoop(
+  new THREE.BufferGeometry(),
+  bpOuterOutlineMaterial
+);
+bpOuterOutline.name = "BP_V4_ZERO_THICKNESS_OUTER_OUTLINE";
+bpOuterOutline.renderOrder = 2;
+scene.add(bpOuterOutline);
+
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
 function bodyDistanceFactor(distanceMM,ratePercent){
@@ -1960,6 +1977,39 @@ function setAngle(angle){
   outerGeometry.userData.bodyOffsetsMM=outer.offsets;
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
+  // Trace the outer body's complete perimeter: A-to-D on one side,
+  // then D-to-A on the opposite side. LineLoop closes both ends.
+  if (!outer.p || outer.p.length < 12 || outer.p.length % 6 !== 0) {
+    throw Error("Invalid outer-body perimeter for zero-thickness outline.");
+  }
+
+  const outlinePositions = [];
+  const outlineRows = outer.p.length / 6;
+
+  for (let i = 0; i < outlineRows; i++) {
+    const k = i * 6;
+    outlinePositions.push(
+      outer.p[k], outer.p[k + 1], outer.p[k + 2]
+    );
+  }
+
+  for (let i = outlineRows - 1; i >= 0; i--) {
+    const k = i * 6 + 3;
+    outlinePositions.push(
+      outer.p[k], outer.p[k + 1], outer.p[k + 2]
+    );
+  }
+
+  const outlineGeometry = new THREE.BufferGeometry();
+  outlineGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(outlinePositions, 3)
+  );
+  outlineGeometry.computeBoundingSphere();
+
+  bpOuterOutline.geometry.dispose();
+  bpOuterOutline.geometry = outlineGeometry;
+
 mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
@@ -2155,6 +2205,7 @@ function displayTechnicalState(){
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpOuterBodyMesh.visible},
+    outerOutline:{name:bpOuterOutline.name,thicknessMM:0,followsOuterBody:true},
     totalDisplayAndBodyMeshes:2};
 }
 function refreshControls(){
@@ -2371,7 +2422,8 @@ window.addEventListener("pagehide",e=>{
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
-
+  bpOuterOutline.geometry.dispose();
+  bpOuterOutlineMaterial.dispose();
   bpCurvedBodyMaterial.dispose();
   if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
   bpStudioEnvironmentTarget.dispose();
