@@ -2363,13 +2363,16 @@ bpOuterBodyMesh.renderOrder=-1;
 
 scene.add(bpOuterBodyMesh);
 
-// One unlit pure-white continuous hollow outer frame.
-const bpOuterWallMaterial = new THREE.MeshBasicMaterial({
-  color:0xffffff,
+// BLUCKY V4 — Polished nickel continuous hollow outer frame.
+// Uses the existing neutral studio environment and scene lighting.
+const bpOuterWallMaterial = new THREE.MeshStandardMaterial({
+  color:0x9aa5b1,
+  metalness:0.88,
+  roughness:0.27,
+  envMapIntensity:1.15,
   side:THREE.DoubleSide,
   transparent:false,
-  depthWrite:true,
-  toneMapped:false
+  depthWrite:true
 });
 
 const bpOuterWallMesh = new THREE.Mesh(
