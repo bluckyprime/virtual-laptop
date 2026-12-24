@@ -812,6 +812,44 @@ button:disabled {
       </div>
     </div>
   </details>
+
+  <details id="bpOuterFrameControls" class="panel workflowPanel" style="margin-top:10px">
+    <summary class="workflowMasterSummary">
+      <span>OUTER FRAME CONTROLS</span>
+      <span class="workflowMasterHint">OPEN / CLOSE</span>
+    </summary>
+    <div class="workflowMasterContent">
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">FRAME SPACING</div>
+
+        <label class="sectionLabel" for="bpFrameGapSlider">
+          GAP / APPARENT FRAME WIDTH ·
+          <output id="bpFrameGapValue">2.0</output> mm
+        </label>
+
+        <input
+          id="bpFrameGapSlider"
+          type="range"
+          min="0"
+          max="12"
+          step="0.1"
+          value="2"
+          style="width:100%;accent-color:#83bce9;touch-action:pan-y"
+        >
+
+        <div style="display:flex;justify-content:space-between;font-size:11px">
+          <span>0 mm</span>
+          <span>12 mm</span>
+        </div>
+
+        <div class="workflowNote">
+          Moves the second zero-thickness outline outward.
+          Four corner connectors keep both outlines visually joined.
+        </div>
+      </div>
+    </div>
+  </details>
+
   </section>
 
 </div>
@@ -1845,6 +1883,128 @@ bpOuterOutline.name = "BP_V4_ZERO_THICKNESS_OUTER_OUTLINE";
 bpOuterOutline.renderOrder = 2;
 scene.add(bpOuterOutline);
 
+// Second zero-thickness outline and four corner connectors.
+const bpOuterOutline2Material = bpOuterOutlineMaterial.clone();
+bpOuterOutline2Material.color.setHex(0xaebdce);
+
+const bpOuterOutline2 = new THREE.LineLoop(
+  new THREE.BufferGeometry(),
+  bpOuterOutline2Material
+);
+
+bpOuterOutline2.name = "BP_V4_ZERO_THICKNESS_OUTER_OUTLINE_2";
+bpOuterOutline2.renderOrder = 2;
+scene.add(bpOuterOutline2);
+
+const bpOuterFrameConnectors = new THREE.LineSegments(
+  new THREE.BufferGeometry(),
+  bpOuterOutline2Material
+);
+
+bpOuterFrameConnectors.name = "BP_V4_OUTER_FRAME_CORNER_CONNECTORS";
+bpOuterFrameConnectors.renderOrder = 2;
+scene.add(bpOuterFrameConnectors);
+
+let bpFrameGapMM = 2;
+let bpLastOuterSurface = null;
+
+const bpFrameGapSlider =
+  document.getElementById("bpFrameGapSlider");
+
+const bpFrameGapValue =
+  document.getElementById("bpFrameGapValue");
+
+function rebuildOuterFrameGeometry(outer) {
+  if (
+    !outer ||
+    !Array.isArray(outer.p) ||
+    !Array.isArray(outer.samples) ||
+    outer.p.length < 12 ||
+    outer.p.length % 6 !== 0 ||
+    outer.samples.length !== outer.p.length / 6
+  ) {
+    throw Error(
+      "Invalid outer-body data for double-outline frame."
+    );
+  }
+
+  const rows = outer.samples.length;
+  const positions = [];
+  const links = [];
+
+  // First side of the second outline.
+  for (let i = 0; i < rows; i++) {
+    const k = i * 6;
+    const n = outer.samples[i].t;
+
+    positions.push(
+      outer.p[k] - n[0] * bpFrameGapMM,
+      outer.p[k + 1] - n[1] * bpFrameGapMM,
+      outer.p[k + 2]
+    );
+  }
+
+  // Opposite side of the second outline.
+  for (let i = rows - 1; i >= 0; i--) {
+    const k = i * 6 + 3;
+    const n = outer.samples[i].t;
+
+    positions.push(
+      outer.p[k] - n[0] * bpFrameGapMM,
+      outer.p[k + 1] - n[1] * bpFrameGapMM,
+      outer.p[k + 2]
+    );
+  }
+
+  // Connect the two outlines at all four outer corners.
+  for (const [row, side] of [
+    [0, 0],
+    [rows - 1, 0],
+    [0, 3],
+    [rows - 1, 3]
+  ]) {
+    const k = row * 6 + side;
+    const n = outer.samples[row].t;
+
+    const x = outer.p[k];
+    const y = outer.p[k + 1];
+    const z = outer.p[k + 2];
+
+    links.push(
+      x, y, z,
+      x - n[0] * bpFrameGapMM,
+      y - n[1] * bpFrameGapMM,
+      z
+    );
+  }
+
+  const secondGeometry = new THREE.BufferGeometry();
+
+  secondGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+  );
+
+  secondGeometry.computeBoundingSphere();
+
+  const connectorGeometry = new THREE.BufferGeometry();
+
+  connectorGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(links, 3)
+  );
+
+  connectorGeometry.computeBoundingSphere();
+
+  bpOuterOutline2.geometry.dispose();
+  bpOuterOutline2.geometry = secondGeometry;
+
+  bpOuterFrameConnectors.geometry.dispose();
+  bpOuterFrameConnectors.geometry = connectorGeometry;
+
+  bpLastOuterSurface = outer;
+}
+
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
 function bodyDistanceFactor(distanceMM,ratePercent){
@@ -2009,6 +2169,8 @@ function setAngle(angle){
 
   bpOuterOutline.geometry.dispose();
   bpOuterOutline.geometry = outlineGeometry;
+
+  rebuildOuterFrameGeometry(outer);
 
 mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
@@ -2206,6 +2368,17 @@ function displayTechnicalState(){
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpOuterBodyMesh.visible},
     outerOutline:{name:bpOuterOutline.name,thicknessMM:0,followsOuterBody:true},
+    outerOutline2:{
+      name:bpOuterOutline2.name,
+      thicknessMM:0,
+      spacingMM:bpFrameGapMM,
+      followsOuterBody:true
+    },
+    outerFrameConnectors:{
+      name:bpOuterFrameConnectors.name,
+      count:4,
+      thicknessMM:0
+    },
     totalDisplayAndBodyMeshes:2};
 }
 function refreshControls(){
@@ -2373,6 +2546,18 @@ byId("bodyDistanceRateSlider").addEventListener("input",e=>{
   bodyDistanceRate=THREE.MathUtils.clamp(Number(e.target.value),0,100);
   applyBodyControls();
 });
+bpFrameGapSlider.addEventListener("input",e=>{
+  bpFrameGapMM=THREE.MathUtils.clamp(Number(e.target.value),0,12);
+
+  bpFrameGapValue.textContent =
+    bpFrameGapMM.toFixed(1);
+
+  if(bpLastOuterSurface){
+    rebuildOuterFrameGeometry(bpLastOuterSurface);
+  }
+
+  queue();
+});
 document.addEventListener("visibilitychange",()=>{syncPlayback();if(!document.hidden)queue();});
 
 function queue(){
@@ -2424,6 +2609,11 @@ window.addEventListener("pagehide",e=>{
   bpOuterBodyMesh.geometry.dispose();
   bpOuterOutline.geometry.dispose();
   bpOuterOutlineMaterial.dispose();
+
+  bpOuterOutline2.geometry.dispose();
+  bpOuterOutline2Material.dispose();
+
+  bpOuterFrameConnectors.geometry.dispose();
   bpCurvedBodyMaterial.dispose();
   if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
   bpStudioEnvironmentTarget.dispose();
