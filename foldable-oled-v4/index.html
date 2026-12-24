@@ -820,30 +820,32 @@ button:disabled {
     </summary>
     <div class="workflowMasterContent">
       <div class="workflowSection">
-        <div class="workflowSectionTitle">OUTER FRAME BODY WIDTH</div>
+        <div class="workflowSectionTitle">METAL FRAME THICKNESS</div>
 
         <label class="sectionLabel" for="bpFrameGapSlider">
-          CONTINUOUS FRAME WIDTH ·
-          <output id="bpFrameGapValue">2.0</output> mm
+          OUTER FRAME THICKNESS ·
+          <output id="bpFrameGapValue">4.5</output> mm
         </label>
 
         <input
           id="bpFrameGapSlider"
           type="range"
-          min="0"
+          min="4.5"
           max="12"
           step="0.1"
-          value="2"
+          value="4.5"
           style="width:100%;accent-color:#83bce9;touch-action:pan-y"
         >
 
         <div style="display:flex;justify-content:space-between;font-size:11px">
-          <span>0 mm</span>
+          <span>4.5 mm</span>
           <span>12 mm</span>
         </div>
 
         <div class="workflowNote">
-          Controls the width of the continuous frame surface surrounding the display and body. The frame follows the complete perimeter as the display angle changes.
+          Adjusts the solid white metallic frame rail thickness.
+          Frame height follows the live distance between the display
+          and the lower body interface.
         </div>
       </div>
     </div>
@@ -1866,18 +1868,15 @@ bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
 
-// BLUCKY V4 — continuous, zero-thickness outer frame surface.
-// This is a connected ribbon mesh, not two independent lines.
+// BLUCKY V4 — structural white-metal frame connecting the display
+// to the lower body interface. Height comes from their actual separation.
 const bpOuterFrameMaterial = new THREE.MeshStandardMaterial({
-  color: 0xaebdce,
-  metalness: 0.78,
-  roughness: 0.24,
+  color: 0xf1f3f5,
+  metalness: 0.82,
+  roughness: 0.22,
   side: THREE.DoubleSide,
   transparent: false,
-  depthWrite: true,
-  polygonOffset: true,
-  polygonOffsetFactor: -1,
-  polygonOffsetUnits: -1
+  depthWrite: true
 });
 
 const bpOuterFrameMesh = new THREE.Mesh(
@@ -1885,12 +1884,15 @@ const bpOuterFrameMesh = new THREE.Mesh(
   bpOuterFrameMaterial
 );
 
-bpOuterFrameMesh.name = "BP_V4_CONTINUOUS_OUTER_FRAME_BODY";
-bpOuterFrameMesh.renderOrder = 1;
+bpOuterFrameMesh.name =
+  "BP_V4_DISPLAY_TO_BODY_STRUCTURAL_OUTER_FRAME";
+
+bpOuterFrameMesh.renderOrder = 2;
 scene.add(bpOuterFrameMesh);
 
-let bpFrameGapMM = 2;
+let bpFrameGapMM = 4.5;
 let bpLastOuterSurface = null;
+let bpLastFrameModel = null;
 
 const bpFrameGapSlider =
   document.getElementById("bpFrameGapSlider");
@@ -1898,120 +1900,163 @@ const bpFrameGapSlider =
 const bpFrameGapValue =
   document.getElementById("bpFrameGapValue");
 
-function rebuildOuterFrameGeometry(outer) {
+function rebuildOuterFrameGeometry(model, outer) {
   if (
+    !model ||
+    !Array.isArray(model.points) ||
     !outer ||
     !Array.isArray(outer.p) ||
     !Array.isArray(outer.samples) ||
-    outer.p.length < 12 ||
-    outer.p.length % 6 !== 0 ||
-    outer.samples.length !== outer.p.length / 6
+    outer.p.length !== outer.samples.length * 6 ||
+    outer.samples.length < 2
   ) {
-    throw Error("Invalid outer-body data for continuous frame.");
+    throw Error(
+      "Invalid display/body interface geometry for outer frame."
+    );
   }
 
-  const rows = outer.samples.length;
-  const perimeter = [];
+  // Cumulative distance along the actual display centerline.
+  const cumulative = [0];
 
-  // Complete perimeter: first side A→D, opposite side D→A.
-  for (let i = 0; i < rows; i++) {
-    const k = i * 6;
-    perimeter.push({
-      row: i,
-      side: 0,
-      p: [outer.p[k], outer.p[k + 1], outer.p[k + 2]]
-    });
+  for (let i = 1; i < model.points.length; i++) {
+    cumulative.push(
+      cumulative[i - 1] +
+      dist(model.points[i - 1], model.points[i])
+    );
   }
 
-  for (let i = rows - 1; i >= 0; i--) {
-    const k = i * 6 + 3;
-    perimeter.push({
-      row: i,
-      side: 1,
-      p: [outer.p[k], outer.p[k + 1], outer.p[k + 2]]
-    });
+  const total = cumulative[cumulative.length - 1];
+  const half = S.width / 2;
+
+  const width = THREE.MathUtils.clamp(
+    bpFrameGapMM, 4.5, 12
+  );
+
+  if (!(total > 0)) {
+    throw Error("Invalid display centerline length.");
   }
 
-  const count = perimeter.length;
-  const positions = new Float32Array(count * 2 * 3);
+  // Interpolate the display surface at the same longitudinal
+  // position as each lower body-interface sample.
+  function displayAt(distance) {
+    const d = THREE.MathUtils.clamp(distance, 0, total);
+
+    let lo = 0;
+    let hi = cumulative.length - 1;
+
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+
+      if (cumulative[mid] < d) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+
+    const i = Math.max(1, lo);
+    const a = cumulative[i - 1];
+    const b = cumulative[i];
+    const f = b > a ? (d - a) / (b - a) : 0;
+
+    return [
+      model.points[i - 1][0] +
+        (model.points[i][0] - model.points[i - 1][0]) * f,
+
+      model.points[i - 1][1] +
+        (model.points[i][1] - model.points[i - 1][1]) * f
+    ];
+  }
+
+  const positions = [];
   const indices = [];
 
-  for (let i = 0; i < count; i++) {
-    const prev = perimeter[(i + count - 1) % count].p;
-    const curr = perimeter[i].p;
-    const next = perimeter[(i + 1) % count].p;
+  // Two long structural rails.
+  // Each rail has four connected faces:
+  // outer wall, inner wall, display-side cap and interface-side cap.
+  for (const side of [-1, 1]) {
+    const start = positions.length / 3;
+    const edgeOffset = side < 0 ? 0 : 3;
 
-    // Local tangent along the closed perimeter.
-    let tx = next[0] - prev[0];
-    let ty = next[1] - prev[1];
-    let tz = next[2] - prev[2];
+    for (let i = 0; i < outer.samples.length; i++) {
+      const k = i * 6;
+      const top = displayAt(
+        outer.samples[i].s + S.plateLength
+      );
 
-    const tangentLength = Math.hypot(tx, ty, tz);
+      // Select the correct left or right body-interface edge.
+      const bx = outer.p[k + edgeOffset];
+      const by = outer.p[k + edgeOffset + 1];
 
-    if (tangentLength < 1e-9) {
-      throw Error("Degenerate frame perimeter tangent.");
+      positions.push(
+        top[0], top[1], side * half,
+        top[0], top[1], side * (half - width),
+
+        bx, by, side * half,
+        bx, by, side * (half - width)
+      );
     }
 
-    tx /= tangentLength;
-    ty /= tangentLength;
-    tz /= tangentLength;
+    for (let i = 0; i < outer.samples.length - 1; i++) {
+      const a = start + i * 4;
+      const b = a + 4;
 
-    // Surface normal of the existing outer-body sheet.
-    const centerT = outer.samples[perimeter[i].row].t;
+      // Outer vertical wall.
+      indices.push(
+        a, a + 2, b + 2,
+        a, b + 2, b
+      );
 
-    const snx = centerT[1];
-    const sny = -centerT[0];
-    const snz = 0;
+      // Inner vertical wall.
+      indices.push(
+        a + 1, b + 1, b + 3,
+        a + 1, b + 3, a + 3
+      );
 
-    // Tangent × surface normal gives the outward direction
-    // within the existing body surface.
-    let ox = ty * snz - tz * sny;
-    let oy = tz * snx - tx * snz;
-    let oz = tx * sny - ty * snx;
+      // Upper surface cap.
+      indices.push(
+        a, b, b + 1,
+        a, a + 1, b + 1
+      );
 
-    const offsetLength = Math.hypot(ox, oy, oz);
-
-    if (offsetLength < 1e-9) {
-      throw Error("Degenerate frame offset direction.");
+      // Lower body-interface cap.
+      indices.push(
+        a + 2, a + 3, b + 3,
+        a + 2, b + 3, b + 2
+      );
     }
+  }
 
-    ox /= offsetLength;
-    oy /= offsetLength;
-    oz /= offsetLength;
+  // Close both short ends across the full display width.
+  // Their height is also taken from the actual two surfaces.
+  for (const row of [0, outer.samples.length - 1]) {
+    const k = row * 6;
 
-    // Inner boundary vertex.
-    const base = i * 6;
+    const top = displayAt(
+      outer.samples[row].s + S.plateLength
+    );
 
-    positions[base] = curr[0];
-    positions[base + 1] = curr[1];
-    positions[base + 2] = curr[2];
+    const base = positions.length / 3;
 
-    // Outer boundary vertex.
-    positions[base + 3] =
-      curr[0] + ox * bpFrameGapMM;
+    positions.push(
+      top[0], top[1], -half,
+      top[0], top[1], half,
 
-    positions[base + 4] =
-      curr[1] + oy * bpFrameGapMM;
+      outer.p[k], outer.p[k + 1], -half,
+      outer.p[k + 3], outer.p[k + 4], half
+    );
 
-    positions[base + 5] =
-      curr[2] + oz * bpFrameGapMM;
-
-    // Join every adjacent pair around the complete perimeter.
-    const j = (i + 1) % count;
-
-    const a = i * 2;
-    const b = a + 1;
-    const c = j * 2;
-    const d = c + 1;
-
-    indices.push(a, c, d, a, d, b);
+    indices.push(
+      base, base + 1, base + 3,
+      base, base + 3, base + 2
+    );
   }
 
   const geometry = new THREE.BufferGeometry();
 
   geometry.setAttribute(
     "position",
-    new THREE.BufferAttribute(positions, 3)
+    new THREE.Float32BufferAttribute(positions, 3)
   );
 
   geometry.setIndex(indices);
@@ -2020,11 +2065,13 @@ function rebuildOuterFrameGeometry(outer) {
 
   bpOuterFrameMesh.geometry.dispose();
   bpOuterFrameMesh.geometry = geometry;
+  bpOuterFrameMesh.visible = true;
 
   bpLastOuterSurface = outer;
+  bpLastFrameModel = model;
+
+  bpFrameGapValue.textContent = width.toFixed(1);
 }
-
-
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
 function bodyDistanceFactor(distanceMM,ratePercent){
@@ -2158,7 +2205,7 @@ function setAngle(angle){
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
   // Rebuild the complete connected frame ribbon for this angle.
-  rebuildOuterFrameGeometry(outer);
+  rebuildOuterFrameGeometry(model,outer);
 
 mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
@@ -2358,8 +2405,10 @@ function displayTechnicalState(){
     outerFrameBody:{
       name:bpOuterFrameMesh.name,
       geometry:"continuous perimeter ribbon",
-      widthMM:bpFrameGapMM,
-      physicalThicknessMM:0,
+      thicknessMM:bpFrameGapMM,
+      minimumThicknessMM:4.5,
+      geometry:"solid four-face perimeter rails with end closures",
+      heightSource:"live display-to-body-interface separation",
       followsDisplayAngle:true,
       closedPerimeter:true
     },
@@ -2531,13 +2580,13 @@ byId("bodyDistanceRateSlider").addEventListener("input",e=>{
   applyBodyControls();
 });
 bpFrameGapSlider.addEventListener("input",e=>{
-  bpFrameGapMM=THREE.MathUtils.clamp(Number(e.target.value),0,12);
+  bpFrameGapMM=THREE.MathUtils.clamp(Number(e.target.value),4.5,12);
 
   bpFrameGapValue.textContent =
     bpFrameGapMM.toFixed(1);
 
-  if(bpLastOuterSurface){
-    rebuildOuterFrameGeometry(bpLastOuterSurface);
+  if(bpLastOuterSurface && bpLastFrameModel){
+    rebuildOuterFrameGeometry(bpLastFrameModel,bpLastOuterSurface);
   }
 
   queue();
