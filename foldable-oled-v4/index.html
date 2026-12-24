@@ -820,10 +820,10 @@ button:disabled {
     </summary>
     <div class="workflowMasterContent">
       <div class="workflowSection">
-        <div class="workflowSectionTitle">FRAME SPACING</div>
+        <div class="workflowSectionTitle">OUTER FRAME BODY WIDTH</div>
 
         <label class="sectionLabel" for="bpFrameGapSlider">
-          GAP / APPARENT FRAME WIDTH ·
+          CONTINUOUS FRAME WIDTH ·
           <output id="bpFrameGapValue">2.0</output> mm
         </label>
 
@@ -843,8 +843,7 @@ button:disabled {
         </div>
 
         <div class="workflowNote">
-          Moves the second zero-thickness outline outward.
-          Four corner connectors keep both outlines visually joined.
+          Controls the width of the continuous frame surface surrounding the display and body. The frame follows the complete perimeter as the display angle changes.
         </div>
       </div>
     </div>
@@ -1866,44 +1865,29 @@ const bpOuterBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMate
 bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
-// BLUCKY V4 — zero-thickness perimeter outline.
-const bpOuterOutlineMaterial = new THREE.LineBasicMaterial({
-  color: 0xd7dde5,
-  toneMapped: false,
-  transparent: true,
-  opacity: 1,
-  depthTest: true,
-  depthWrite: false
+
+// BLUCKY V4 — continuous, zero-thickness outer frame surface.
+// This is a connected ribbon mesh, not two independent lines.
+const bpOuterFrameMaterial = new THREE.MeshStandardMaterial({
+  color: 0xaebdce,
+  metalness: 0.78,
+  roughness: 0.24,
+  side: THREE.DoubleSide,
+  transparent: false,
+  depthWrite: true,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1
 });
-const bpOuterOutline = new THREE.LineLoop(
-  new THREE.BufferGeometry(),
-  bpOuterOutlineMaterial
-);
-bpOuterOutline.name = "BP_V4_ZERO_THICKNESS_OUTER_OUTLINE";
-bpOuterOutline.renderOrder = 2;
-scene.add(bpOuterOutline);
 
-// Second zero-thickness outline and four corner connectors.
-const bpOuterOutline2Material = bpOuterOutlineMaterial.clone();
-bpOuterOutline2Material.color.setHex(0xaebdce);
-
-const bpOuterOutline2 = new THREE.LineLoop(
+const bpOuterFrameMesh = new THREE.Mesh(
   new THREE.BufferGeometry(),
-  bpOuterOutline2Material
+  bpOuterFrameMaterial
 );
 
-bpOuterOutline2.name = "BP_V4_ZERO_THICKNESS_OUTER_OUTLINE_2";
-bpOuterOutline2.renderOrder = 2;
-scene.add(bpOuterOutline2);
-
-const bpOuterFrameConnectors = new THREE.LineSegments(
-  new THREE.BufferGeometry(),
-  bpOuterOutline2Material
-);
-
-bpOuterFrameConnectors.name = "BP_V4_OUTER_FRAME_CORNER_CONNECTORS";
-bpOuterFrameConnectors.renderOrder = 2;
-scene.add(bpOuterFrameConnectors);
+bpOuterFrameMesh.name = "BP_V4_CONTINUOUS_OUTER_FRAME_BODY";
+bpOuterFrameMesh.renderOrder = 1;
+scene.add(bpOuterFrameMesh);
 
 let bpFrameGapMM = 2;
 let bpLastOuterSurface = null;
@@ -1923,87 +1907,123 @@ function rebuildOuterFrameGeometry(outer) {
     outer.p.length % 6 !== 0 ||
     outer.samples.length !== outer.p.length / 6
   ) {
-    throw Error(
-      "Invalid outer-body data for double-outline frame."
-    );
+    throw Error("Invalid outer-body data for continuous frame.");
   }
 
   const rows = outer.samples.length;
-  const positions = [];
-  const links = [];
+  const perimeter = [];
 
-  // First side of the second outline.
+  // Complete perimeter: first side A→D, opposite side D→A.
   for (let i = 0; i < rows; i++) {
     const k = i * 6;
-    const n = outer.samples[i].t;
-
-    positions.push(
-      outer.p[k] - n[0] * bpFrameGapMM,
-      outer.p[k + 1] - n[1] * bpFrameGapMM,
-      outer.p[k + 2]
-    );
+    perimeter.push({
+      row: i,
+      side: 0,
+      p: [outer.p[k], outer.p[k + 1], outer.p[k + 2]]
+    });
   }
 
-  // Opposite side of the second outline.
   for (let i = rows - 1; i >= 0; i--) {
     const k = i * 6 + 3;
-    const n = outer.samples[i].t;
-
-    positions.push(
-      outer.p[k] - n[0] * bpFrameGapMM,
-      outer.p[k + 1] - n[1] * bpFrameGapMM,
-      outer.p[k + 2]
-    );
+    perimeter.push({
+      row: i,
+      side: 1,
+      p: [outer.p[k], outer.p[k + 1], outer.p[k + 2]]
+    });
   }
 
-  // Connect the two outlines at all four outer corners.
-  for (const [row, side] of [
-    [0, 0],
-    [rows - 1, 0],
-    [0, 3],
-    [rows - 1, 3]
-  ]) {
-    const k = row * 6 + side;
-    const n = outer.samples[row].t;
+  const count = perimeter.length;
+  const positions = new Float32Array(count * 2 * 3);
+  const indices = [];
 
-    const x = outer.p[k];
-    const y = outer.p[k + 1];
-    const z = outer.p[k + 2];
+  for (let i = 0; i < count; i++) {
+    const prev = perimeter[(i + count - 1) % count].p;
+    const curr = perimeter[i].p;
+    const next = perimeter[(i + 1) % count].p;
 
-    links.push(
-      x, y, z,
-      x - n[0] * bpFrameGapMM,
-      y - n[1] * bpFrameGapMM,
-      z
-    );
+    // Local tangent along the closed perimeter.
+    let tx = next[0] - prev[0];
+    let ty = next[1] - prev[1];
+    let tz = next[2] - prev[2];
+
+    const tangentLength = Math.hypot(tx, ty, tz);
+
+    if (tangentLength < 1e-9) {
+      throw Error("Degenerate frame perimeter tangent.");
+    }
+
+    tx /= tangentLength;
+    ty /= tangentLength;
+    tz /= tangentLength;
+
+    // Surface normal of the existing outer-body sheet.
+    const centerT = outer.samples[perimeter[i].row].t;
+
+    const snx = centerT[1];
+    const sny = -centerT[0];
+    const snz = 0;
+
+    // Tangent × surface normal gives the outward direction
+    // within the existing body surface.
+    let ox = ty * snz - tz * sny;
+    let oy = tz * snx - tx * snz;
+    let oz = tx * sny - ty * snx;
+
+    const offsetLength = Math.hypot(ox, oy, oz);
+
+    if (offsetLength < 1e-9) {
+      throw Error("Degenerate frame offset direction.");
+    }
+
+    ox /= offsetLength;
+    oy /= offsetLength;
+    oz /= offsetLength;
+
+    // Inner boundary vertex.
+    const base = i * 6;
+
+    positions[base] = curr[0];
+    positions[base + 1] = curr[1];
+    positions[base + 2] = curr[2];
+
+    // Outer boundary vertex.
+    positions[base + 3] =
+      curr[0] + ox * bpFrameGapMM;
+
+    positions[base + 4] =
+      curr[1] + oy * bpFrameGapMM;
+
+    positions[base + 5] =
+      curr[2] + oz * bpFrameGapMM;
+
+    // Join every adjacent pair around the complete perimeter.
+    const j = (i + 1) % count;
+
+    const a = i * 2;
+    const b = a + 1;
+    const c = j * 2;
+    const d = c + 1;
+
+    indices.push(a, c, d, a, d, b);
   }
 
-  const secondGeometry = new THREE.BufferGeometry();
+  const geometry = new THREE.BufferGeometry();
 
-  secondGeometry.setAttribute(
+  geometry.setAttribute(
     "position",
-    new THREE.Float32BufferAttribute(positions, 3)
+    new THREE.BufferAttribute(positions, 3)
   );
 
-  secondGeometry.computeBoundingSphere();
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
 
-  const connectorGeometry = new THREE.BufferGeometry();
-
-  connectorGeometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(links, 3)
-  );
-
-  connectorGeometry.computeBoundingSphere();
-
-  bpOuterOutline2.geometry.dispose();
-  bpOuterOutline2.geometry = secondGeometry;
-
-  bpOuterFrameConnectors.geometry.dispose();
-  bpOuterFrameConnectors.geometry = connectorGeometry;
+  bpOuterFrameMesh.geometry.dispose();
+  bpOuterFrameMesh.geometry = geometry;
 
   bpLastOuterSurface = outer;
 }
+
 
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
@@ -2137,39 +2157,7 @@ function setAngle(angle){
   outerGeometry.userData.bodyOffsetsMM=outer.offsets;
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
-  // Trace the outer body's complete perimeter: A-to-D on one side,
-  // then D-to-A on the opposite side. LineLoop closes both ends.
-  if (!outer.p || outer.p.length < 12 || outer.p.length % 6 !== 0) {
-    throw Error("Invalid outer-body perimeter for zero-thickness outline.");
-  }
-
-  const outlinePositions = [];
-  const outlineRows = outer.p.length / 6;
-
-  for (let i = 0; i < outlineRows; i++) {
-    const k = i * 6;
-    outlinePositions.push(
-      outer.p[k], outer.p[k + 1], outer.p[k + 2]
-    );
-  }
-
-  for (let i = outlineRows - 1; i >= 0; i--) {
-    const k = i * 6 + 3;
-    outlinePositions.push(
-      outer.p[k], outer.p[k + 1], outer.p[k + 2]
-    );
-  }
-
-  const outlineGeometry = new THREE.BufferGeometry();
-  outlineGeometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(outlinePositions, 3)
-  );
-  outlineGeometry.computeBoundingSphere();
-
-  bpOuterOutline.geometry.dispose();
-  bpOuterOutline.geometry = outlineGeometry;
-
+  // Rebuild the complete connected frame ribbon for this angle.
   rebuildOuterFrameGeometry(outer);
 
 mesh.geometry.dispose();mesh.geometry=g;
@@ -2367,17 +2355,13 @@ function displayTechnicalState(){
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpOuterBodyMesh.visible},
-    outerOutline:{name:bpOuterOutline.name,thicknessMM:0,followsOuterBody:true},
-    outerOutline2:{
-      name:bpOuterOutline2.name,
-      thicknessMM:0,
-      spacingMM:bpFrameGapMM,
-      followsOuterBody:true
-    },
-    outerFrameConnectors:{
-      name:bpOuterFrameConnectors.name,
-      count:4,
-      thicknessMM:0
+    outerFrameBody:{
+      name:bpOuterFrameMesh.name,
+      geometry:"continuous perimeter ribbon",
+      widthMM:bpFrameGapMM,
+      physicalThicknessMM:0,
+      followsDisplayAngle:true,
+      closedPerimeter:true
     },
     totalDisplayAndBodyMeshes:2};
 }
@@ -2607,13 +2591,8 @@ window.addEventListener("pagehide",e=>{
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
-  bpOuterOutline.geometry.dispose();
-  bpOuterOutlineMaterial.dispose();
-
-  bpOuterOutline2.geometry.dispose();
-  bpOuterOutline2Material.dispose();
-
-  bpOuterFrameConnectors.geometry.dispose();
+  bpOuterFrameMesh.geometry.dispose();
+  bpOuterFrameMaterial.dispose();
   bpCurvedBodyMaterial.dispose();
   if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
   bpStudioEnvironmentTarget.dispose();
