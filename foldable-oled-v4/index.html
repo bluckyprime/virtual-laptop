@@ -1551,6 +1551,7 @@ button:disabled {
 <script id="bpV4OLEDModule" type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const S = Object.freeze({width:400,length:38.5,plateLength:215.625,thickness:0,gap:0.1,
   pivot:20,segments:160,ratio:0.278});
@@ -1920,6 +1921,17 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,
   preserveDrawingBuffer:true,powerPreference:"low-power"});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
+
+// BLUCKY V4 — neutral studio environment reflections.
+const bpStudioRoom = new RoomEnvironment();
+const bpStudioPMREMGenerator = new THREE.PMREMGenerator(renderer);
+const bpStudioEnvironmentTarget =
+  bpStudioPMREMGenerator.fromScene(bpStudioRoom,0.04);
+
+scene.environment = bpStudioEnvironmentTarget.texture;
+
+bpStudioRoom.dispose();
+bpStudioPMREMGenerator.dispose();
 Object.assign(renderer.domElement.style,{position:"absolute",inset:"0",
   width:"100%",height:"100%",display:"block",touchAction:"none"});
 viewport.appendChild(renderer.domElement);
@@ -2073,8 +2085,8 @@ screenMaterial.onBeforeCompile=shader=>{
 screenMaterial.customProgramCacheKey=()=>"BP_V4_VIDEO_BACKSIDE_02";
 const mesh=new THREE.Mesh(new THREE.BufferGeometry(),screenMaterial);
 mesh.name="BP_V4_UNIFIED_AB_OLED_CD_GLASS_0MM";
-scene.add(mesh,new THREE.HemisphereLight(0xdceeff,0x15243a,1.8));
-for(const [color,power,x,y,z] of [[0xffffff,2,180,260,240],[0x4b9dff,1.1,-220,100,-260]]){
+scene.add(mesh,new THREE.HemisphereLight(0xe8edf5,0x263244,1.25));
+for(const [color,power,x,y,z] of [[0xffffff,1.7,180,260,240],[0xdbe5f2,0.75,-220,100,-260]]){
   const light=new THREE.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
 }
 let frame=0,dirty=true,requested=0,applied=-1;
@@ -2513,7 +2525,10 @@ window.addEventListener("pagehide",e=>{
   bpOuterBodyMesh.geometry.dispose();
   bpSideWallMesh.geometry.dispose();
   bpNickelOutlineMaterial.dispose();
-  bpCurvedBodyMaterial.dispose();renderer.dispose();
+  bpCurvedBodyMaterial.dispose();
+  if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
+  bpStudioEnvironmentTarget.dispose();
+  renderer.dispose();
 },{once:true});
 
 </script>
