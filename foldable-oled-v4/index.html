@@ -1952,14 +1952,14 @@ bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
 
-// One lightweight polished nickel-silver outer frame material.
-// Existing frame mesh is reused; no additional mesh or light.
+// BLUCKY V4 — neutral polished nickel-silver.
+ // Existing frame mesh, geometry and lighting are unchanged.
 const bpNickelOutlineMaterial = new THREE.MeshStandardMaterial({
-  color: 0xc4d0df,
-  metalness: 0.62,
-  roughness: 0.22,
-  emissive: 0x26384d,
-  emissiveIntensity: 0.16,
+  color: 0xd7dde5,
+  metalness: 0.92,
+  roughness: 0.16,
+  emissive: 0x000000,
+  emissiveIntensity: 0.0,
   side: THREE.DoubleSide,
   transparent: false,
   opacity: 1,
