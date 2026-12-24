@@ -820,7 +820,7 @@ button:disabled {
     </summary>
     <div class="workflowMasterContent">
       <div class="workflowSection">
-        <div class="workflowSectionTitle">OUTWARD METAL FRAME THICKNESS</div>
+        <div class="workflowSectionTitle">OUTWARD FRAME THICKNESS</div>
 
         <label class="sectionLabel" for="bpFrameGapSlider">
           OUTER FRAME THICKNESS ·
@@ -843,10 +843,20 @@ button:disabled {
         </div>
 
         <div class="workflowNote">
-          Extends the solid white metallic frame outward from the
+          Extends the solid white frame outward from the
           display and body-interface perimeter. Frame height follows
           their live separation.
         </div>
+      </div>
+      <div class="workflowSection">
+        <div class="workflowSectionTitle">SHARED OUTER CORNER RADIUS</div>
+        <label class="sectionLabel" for="bpCornerRadiusSlider">
+          CORNER RADIUS · <output id="bpCornerRadiusValue">0.0</output> mm
+        </label>
+        <input id="bpCornerRadiusSlider" type="range" min="0" max="20" step="0.5" value="0"
+          style="width:100%;accent-color:#83bce9;touch-action:pan-y">
+        <div style="display:flex;justify-content:space-between;font-size:11px"><span>0 mm</span><span>20 mm</span></div>
+        <div class="workflowNote">One shared rounded outline for the display, body and outer frame.</div>
       </div>
     </div>
   </details>
@@ -1733,31 +1743,55 @@ function solveDisplay(angle){
   return {points:full,bend,joinB,joinC,startT,endT,angle,length:L,meshLength,gap,
     totalLength:2*S.plateLength+L,depth:r.depth,push:r.push,guideMaxY:maxY,safeY};
 }
+function bpRoundedHalfWidth(distanceFromEnd,radius,halfWidth){
+  const r=THREE.MathUtils.clamp(Number(radius)||0,0,40);
+  const d=Math.max(0,Number(distanceFromEnd)||0);
+  if(r<=1e-9||d>=r)return halfWidth;
+  return halfWidth-r+Math.sqrt(Math.max(0,r*r-(r-d)*(r-d)));
+}
+function bpRoundedPathRows(points,startT,endT,joinB,joinC,radius){
+  const cumulative=[0];
+  for(let i=1;i<points.length;i++)cumulative.push(cumulative[i-1]+dist(points[i-1],points[i]));
+  const total=cumulative[cumulative.length-1],r=THREE.MathUtils.clamp(Number(radius)||0,0,20);
+  const targets=new Set(cumulative);
+  if(r>0){
+    const steps=Math.max(8,Math.ceil(r/1.25));
+    for(let k=1;k<steps;k++){targets.add(r*k/steps);targets.add(total-r*k/steps);}
+  }
+  const distances=[...targets].sort((a,b)=>a-b),rows=[];
+  function at(d){
+    let lo=0,hi=cumulative.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1;if(cumulative[mid]<d)lo=mid+1;else hi=mid;}
+    const i=Math.max(1,lo),a=cumulative[i-1],b=cumulative[i],f=b>a?(d-a)/(b-a):0;
+    const exact=Math.abs(cumulative[i]-d)<1e-9?i:(Math.abs(a-d)<1e-9?i-1:-1);
+    return {q:[points[i-1][0]+(points[i][0]-points[i-1][0])*f,points[i-1][1]+(points[i][1]-points[i-1][1])*f],exact};
+  }
+  for(const d of distances){
+    const v=at(d);let t;
+    if(v.exact>=0){const i=v.exact;t=i<=joinB?startT:i>=joinC?endT:unit(sub(points[i+1],points[i-1]));}
+    else if(d<=cumulative[joinB]+1e-8)t=startT;
+    else if(d>=cumulative[joinC]-1e-8)t=endT;
+    else{const a=at(Math.max(0,d-0.01)).q,b=at(Math.min(total,d+0.01)).q;t=unit(sub(b,a));}
+    rows.push({q:v.q,d,t});
+  }
+  return rows;
+}
 function unifiedSurface(m){
-  // One indexed, open, double-sided strip. No extra OLED or plate meshes.
-  // Both joins share the same vertices, indices and normals as their neighbors.
+  // One continuous indexed strip; endpoint rows form shared rounded corners.
   const p=[],ix=[],normals=[],uvs=[];
-  let lengthAlong=0;
-  const nominal=2*S.plateLength+S.length;
-  for(let i=0;i<m.points.length;i++){
-    const q=m.points[i];
-    if(i>0)lengthAlong+=dist(m.points[i-1],q);
-    let u;
-    if(i===0)u=0;
-    else if(i===m.points.length-1)u=1;
-    else u=(S.plateLength+(lengthAlong-S.plateLength)*S.length/m.meshLength)/nominal;
-    const t=i<=m.joinB?m.startT:i>=m.joinC?m.endT:
-      unit(sub(m.points[i+1],m.points[i-1]));
-    for(const z of [-S.width/2,S.width/2]){
+  const rows=bpRoundedPathRows(m.points,m.startT,m.endT,m.joinB,m.joinC,bpCornerRadiusMM);
+  const nominal=2*S.plateLength+S.length,total=rows[rows.length-1].d;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],q=row.q,d=row.d,t=row.t;
+    const u=i===0?0:i===rows.length-1?1:
+      (S.plateLength+(d-S.plateLength)*S.length/m.meshLength)/nominal;
+    const half=bpRoundedHalfWidth(Math.min(d,total-d),bpCornerRadiusMM,S.width/2);
+    for(const z of [-half,half]){
       p.push(q[0],q[1],z);normals.push(-t[1],t[0],0);
-      // V3's rotated UV mapping: one image spans A through D.
       uvs.push(z/S.width+0.5,u);
     }
   }
-  for(let i=0;i<m.points.length-1;i++){
-    const a=2*i,b=a+1,c=a+2,d=a+3;
-    ix.push(a,b,d,a,d,c);
-  }
+  for(let i=0;i<rows.length-1;i++){const a=2*i,b=a+1,c=a+2,d=a+3;ix.push(a,b,d,a,d,c);}
   return {p,ix,normals,uvs};
 }
 
@@ -1803,6 +1837,21 @@ function outerBodySurface(m){
     samples.push(b);
   }
 
+  const cornerRadius=THREE.MathUtils.clamp(Number(bpCornerRadiusMM)||0,0,20);
+  if(cornerRadius>0){
+    const extra=[],steps=Math.max(8,Math.ceil(cornerRadius/1.25));
+    for(let k=1;k<steps;k++){extra.push(-S.plateLength+cornerRadius*k/steps);extra.push(open-cornerRadius*k/steps);}
+    const all=[...samples];
+    for(const target of extra){
+      let i=1;while(i<samples.length&&samples[i].s<target)i++;
+      if(i>=samples.length)continue;
+      const a=samples[i-1],b=samples[i];
+      if(Math.abs(a.s-target)<1e-9||Math.abs(b.s-target)<1e-9)continue;
+      const f=(target-a.s)/(b.s-a.s);
+      all.push({s:target,p:add(a.p,mul(sub(b.p,a.p),f)),t:unit(add(mul(a.t,1-f),mul(b.t,f)))});
+    }
+    all.sort((a,b)=>a.s-b.s);samples.length=0;samples.push(...all);
+  }
   const p=[],ix=[],uvs=[],centers=[],offsets=[];
   for(const row of samples){
     // Smooth taper ends at 1 mm with zero slope.
@@ -1813,7 +1862,9 @@ function outerBodySurface(m){
     const normal=[-row.t[1],row.t[0]];
     const q=sub(row.p,mul(normal,offset));
     centers.push(q);offsets.push(offset);
-    for(const z of [-S.width/2,S.width/2]){
+    const cornerDistance=Math.min(row.s+S.plateLength,open-row.s);
+    const half=bpRoundedHalfWidth(cornerDistance,bpCornerRadiusMM,S.width/2);
+    for(const z of [-half,half]){
       p.push(q[0],q[1],z);uvs.push(z/S.width+0.5,(row.s+S.plateLength)/(open+S.plateLength));
     }
   }
@@ -1870,13 +1921,12 @@ scene.add(bpOuterBodyMesh);
 
 // BLUCKY V4 — structural white-metal frame connecting the display
 // to the lower body interface. Height comes from their actual separation.
-const bpOuterFrameMaterial = new THREE.MeshStandardMaterial({
-  color: 0xf1f3f5,
-  metalness: 0.82,
-  roughness: 0.22,
+const bpOuterFrameMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
   side: THREE.DoubleSide,
   transparent: false,
-  depthWrite: true
+  depthWrite: true,
+  toneMapped: false
 });
 
 const bpOuterFrameMesh = new THREE.Mesh(
@@ -1891,6 +1941,7 @@ bpOuterFrameMesh.renderOrder = 2;
 scene.add(bpOuterFrameMesh);
 
 let bpFrameGapMM = 1;
+let bpCornerRadiusMM = 0;
 let bpLastOuterSurface = null;
 let bpLastFrameModel = null;
 
@@ -1899,6 +1950,8 @@ const bpFrameGapSlider =
 
 const bpFrameGapValue =
   document.getElementById("bpFrameGapValue");
+const bpCornerRadiusSlider=document.getElementById("bpCornerRadiusSlider");
+const bpCornerRadiusValue=document.getElementById("bpCornerRadiusValue");
 
 
 function rebuildOuterFrameGeometry(model, outer) {
@@ -1966,6 +2019,7 @@ function rebuildOuterFrameGeometry(model, outer) {
 
   const positions = [];
   const indices = [];
+  const cornerRadius=THREE.MathUtils.clamp(Number(bpCornerRadiusMM)||0,0,20);
 
   // Two continuous side rails.
   // Their inner edges remain fixed.
@@ -1984,12 +2038,15 @@ function rebuildOuterFrameGeometry(model, outer) {
       const bx = outer.p[k + edgeOffset];
       const by = outer.p[k + edgeOffset + 1];
 
+      const cornerDistance=Math.min(outer.samples[i].s+S.plateLength,total-(outer.samples[i].s+S.plateLength));
+      const innerHalf=bpRoundedHalfWidth(cornerDistance,cornerRadius,half);
+      const outerHalfAtRow=cornerRadius===0?half+thickness:bpRoundedHalfWidth(cornerDistance,cornerRadius+thickness,half+thickness);
       positions.push(
-        top[0], top[1], side * half,
-        top[0], top[1], side * (half + thickness),
+        top[0], top[1], side * innerHalf,
+        top[0], top[1], side * outerHalfAtRow,
 
-        bx, by, side * half,
-        bx, by, side * (half + thickness)
+        bx, by, side * innerHalf,
+        bx, by, side * outerHalfAtRow
       );
     }
 
@@ -2026,10 +2083,9 @@ function rebuildOuterFrameGeometry(model, outer) {
   // Two additional solid cross-rails close the remaining sides.
   // These span the complete expanded width and connect to both
   // side rails. Each cross-rail has six solid faces.
-  const outerHalf = half + thickness;
-
   for (const row of [0, outer.samples.length - 1]) {
     const k = row * 6;
+    const outerHalf=cornerRadius===0?half+thickness:bpRoundedHalfWidth(0,cornerRadius+thickness,half+thickness);
     const sample = outer.samples[row];
 
     const top = displayAt(
@@ -2463,6 +2519,9 @@ function displayTechnicalState(){
       name:bpOuterFrameMesh.name,
       
       thicknessMM:bpFrameGapMM,
+      cornerRadiusMM:bpCornerRadiusMM,
+      cornerRadiusRangeMM:[0,20],
+      material:"plain white",
       minimumThicknessMM:1,
       maximumThicknessMM:10,
       thicknessDirection:"outward from the display/body perimeter",
@@ -2640,14 +2699,15 @@ byId("bodyDistanceRateSlider").addEventListener("input",e=>{
 });
 bpFrameGapSlider.addEventListener("input",e=>{
   bpFrameGapMM=THREE.MathUtils.clamp(Number(e.target.value),1,10);
-
-  bpFrameGapValue.textContent =
-    bpFrameGapMM.toFixed(1);
-
-  if(bpLastOuterSurface && bpLastFrameModel){
-    rebuildOuterFrameGeometry(bpLastFrameModel,bpLastOuterSurface);
-  }
-
+  bpFrameGapValue.textContent=bpFrameGapMM.toFixed(1);
+  if(bpLastOuterSurface&&bpLastFrameModel)rebuildOuterFrameGeometry(bpLastFrameModel,bpLastOuterSurface);
+  queue();
+});
+bpCornerRadiusSlider.addEventListener("input",e=>{
+  bpCornerRadiusMM=THREE.MathUtils.clamp(Number(e.target.value),0,20);
+  bpCornerRadiusValue.textContent=bpCornerRadiusMM.toFixed(1);
+  requested=applied>=0?applied:requested;
+  applied=-1;
   queue();
 });
 document.addEventListener("visibilitychange",()=>{syncPlayback();if(!document.hidden)queue();});
