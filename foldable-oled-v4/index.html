@@ -1755,7 +1755,7 @@ function unifiedSurface(m){
     }
   }
   for(let i=0;i<rows.length-1;i++){const a=2*i,b=a+1,c=a+2,d=a+3;ix.push(a,b,d,a,d,c);}
-  return {p,ix,normals,uvs};
+  return {p,ix,normals,uvs,rows};
 }
 
 // BP V4 unified outer interface: flat A-B at 4.5 mm, tapered B-to-junction, then 1 mm to D.
@@ -1839,6 +1839,125 @@ function outerBodySurface(m){
 }
 
 
+function bpBuildOuterWallSurface(displayRows,outer,model){
+  if(!displayRows || displayRows.length < 2)
+    throw new Error("Outer wall: insufficient display boundary rows.");
+
+  if(!outer.samples || !outer.centers ||
+     outer.samples.length !== outer.centers.length ||
+     outer.samples.length < 2)
+    throw new Error("Outer wall: invalid body boundary samples.");
+
+  const total=displayRows[displayRows.length-1].d;
+  const bodySamples=outer.samples;
+  const bodyCenters=outer.centers;
+
+  function displayDistanceToBodyS(d){
+    const local=d-S.plateLength;
+
+    if(local<=0) return local;
+
+    if(local<=model.meshLength)
+      return local*S.length/model.meshLength;
+
+    return S.length+(local-model.meshLength);
+  }
+
+  function bodyCenterAt(s){
+    let lo=0,hi=bodySamples.length-1;
+
+    if(s<=bodySamples[0].s)
+      return bodyCenters[0].slice();
+
+    if(s>=bodySamples[hi].s)
+      return bodyCenters[hi].slice();
+
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+      if(bodySamples[mid].s<=s) lo=mid;
+      else hi=mid;
+    }
+
+    const a=bodySamples[lo],b=bodySamples[hi];
+    const span=b.s-a.s;
+
+    if(span<=1e-12)
+      throw new Error("Outer wall: invalid body sample interval.");
+
+    const f=(s-a.s)/span;
+    const A=bodyCenters[lo],B=bodyCenters[hi];
+
+    return [
+      A[0]+(B[0]-A[0])*f,
+      A[1]+(B[1]-A[1])*f
+    ];
+  }
+
+  const displayLoop=[];
+  const bodyLoop=[];
+
+  function addBoundaryPair(row,side){
+    const half=bpRoundedHalfWidth(
+      Math.min(row.d,total-row.d),
+      bpCornerRadiusMM,
+      S.width/2
+    );
+
+    const z=side*half;
+    const bodyS=displayDistanceToBodyS(row.d);
+    const body=bodyCenterAt(bodyS);
+
+    displayLoop.push([row.q[0],row.q[1],z]);
+    bodyLoop.push([body[0],body[1],z]);
+  }
+
+  // First long side: negative width edge.
+  for(let i=0;i<displayRows.length;i++)
+    addBoundaryPair(displayRows[i],-1);
+
+  // Far end cross-edge.
+  addBoundaryPair(displayRows[displayRows.length-1],1);
+
+  // Opposite long side: positive width edge, reverse direction.
+  for(let i=displayRows.length-2;i>=0;i--)
+    addBoundaryPair(displayRows[i],1);
+
+  const count=displayLoop.length;
+
+  if(count!==bodyLoop.length || count<4)
+    throw new Error("Outer wall: perimeter correspondence failed.");
+
+  const p=[];
+  for(const v of displayLoop) p.push(v[0],v[1],v[2]);
+  for(const v of bodyLoop) p.push(v[0],v[1],v[2]);
+
+  const ix=[];
+
+  // Join every consecutive perimeter segment, including closure.
+  // This creates one continuous closed boundary band.
+  for(let i=0;i<count;i++){
+    const j=(i+1)%count;
+    const bi=count+i;
+    const bj=count+j;
+
+    ix.push(i,j,bj, i,bj,bi);
+  }
+
+  if(p.some(v=>!Number.isFinite(v)))
+    throw new Error("Outer wall: non-finite vertex detected.");
+
+  if(ix.some(v=>v<0 || v>=count*2))
+    throw new Error("Outer wall: invalid triangle index.");
+
+  return {
+    p,
+    ix,
+    loopCount:count
+  };
+}
+
+
+
 
 
 const viewport=document.getElementById("viewport");
@@ -1880,7 +1999,28 @@ bpCurvedBodyMaterial.vertexColors=true;
 const bpOuterBodyMesh=new THREE.Mesh(new THREE.BufferGeometry(),bpCurvedBodyMaterial);
 bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
+
 scene.add(bpOuterBodyMesh);
+
+// One unlit, pure-white, zero-thickness continuous perimeter surface.
+const bpOuterWallMaterial = new THREE.MeshBasicMaterial({
+  color:0xffffff,
+  side:THREE.DoubleSide,
+  transparent:false,
+  depthWrite:true,
+  toneMapped:false
+});
+
+const bpOuterWallMesh = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  bpOuterWallMaterial
+);
+
+bpOuterWallMesh.name =
+  "BP_V4_CONTINUOUS_ZERO_THICKNESS_OUTER_WALL";
+
+bpOuterWallMesh.renderOrder=1;
+scene.add(bpOuterWallMesh);
 
 let bpCornerRadiusMM = 0;
 const bpCornerRadiusSlider=document.getElementById("bpCornerRadiusSlider");
@@ -2016,7 +2156,28 @@ function setAngle(angle){
   outerGeometry.userData.constantOffsetLengthMM=outer.flatLength;
   outerGeometry.userData.bodyOffsetsMM=outer.offsets;
   updateBodyDistanceColors(outerGeometry);
-  bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
+
+  // Match the display perimeter to the actual body-interface perimeter.
+  const wall=bpBuildOuterWallSurface(data.rows,outer,model);
+  const wallGeometry=new THREE.BufferGeometry();
+
+  wallGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(wall.p,3)
+  );
+
+  wallGeometry.setIndex(wall.ix);
+  wallGeometry.computeVertexNormals();
+  wallGeometry.computeBoundingSphere();
+
+  wallGeometry.userData.boundaryPairs=wall.loopCount;
+  wallGeometry.userData.surfaceThicknessMM=0;
+
+  bpOuterWallMesh.geometry.dispose();
+  bpOuterWallMesh.geometry=wallGeometry;
+
+  bpOuterBodyMesh.geometry.dispose();
+  bpOuterBodyMesh.geometry=outerGeometry;
 mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
@@ -2212,7 +2373,7 @@ function displayTechnicalState(){
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpOuterBodyMesh.visible},
-    totalDisplayAndBodyMeshes:2};
+    totalDisplayAndBodyMeshes:2,totalVisibleGeometryMeshes:3,outerWall:{name:bpOuterWallMesh.name,continuous:true,surfaceThicknessMM:0,colorHex:"#ffffff",boundaryPairs:bpOuterWallMesh.geometry.userData.boundaryPairs||0,triangleCount:bpOuterWallMesh.geometry.index?.count/3||0,angleDegrees:applied,cornerRadiusMM:bpCornerRadiusMM}};
 }
 function refreshControls(){
   powerButton.textContent=displayPowerOn?"TURN DISPLAY OFF":"TURN DISPLAY ON";
@@ -2436,6 +2597,8 @@ window.addEventListener("pagehide",e=>{
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
   bpCurvedBodyMaterial.dispose();
+  bpOuterWallMesh.geometry.dispose();
+  bpOuterWallMaterial.dispose();
   if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
   bpStudioEnvironmentTarget.dispose();
   renderer.dispose();
