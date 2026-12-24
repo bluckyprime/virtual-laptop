@@ -810,56 +810,19 @@ button:disabled {
         <div class="workflowNote">0% rate = uniform transparency. Higher rate = clearer thin areas.</div>
         <div class="workflowNote">1 mm: <output id="bodyNearTransparencyValue">91.0</output>% · 4.5 mm: <output id="bodyFarTransparencyValue">48.0</output>% transparent</div>
       </div>
-    </div>
-  </details>
-
-  <details id="bpOuterFrameControls" class="panel workflowPanel" style="margin-top:10px">
-    <summary class="workflowMasterSummary">
-      <span>OUTER FRAME CONTROLS</span>
-      <span class="workflowMasterHint">OPEN / CLOSE</span>
-    </summary>
-    <div class="workflowMasterContent">
       <div class="workflowSection">
-        <div class="workflowSectionTitle">OUTWARD FRAME THICKNESS</div>
-
-        <label class="sectionLabel" for="bpFrameGapSlider">
-          OUTER FRAME THICKNESS ·
-          <output id="bpFrameGapValue">1.0</output> mm
-        </label>
-
-        <input
-          id="bpFrameGapSlider"
-          type="range"
-          min="1"
-          max="10"
-          step="0.1"
-          value="1"
-          style="width:100%;accent-color:#83bce9;touch-action:pan-y"
-        >
-
-        <div style="display:flex;justify-content:space-between;font-size:11px">
-          <span>1 mm</span>
-          <span>10 mm</span>
-        </div>
-
-        <div class="workflowNote">
-          Extends the solid white frame outward from the
-          display and body-interface perimeter. Frame height follows
-          their live separation.
-        </div>
-      </div>
-      <div class="workflowSection">
-        <div class="workflowSectionTitle">SHARED OUTER CORNER RADIUS</div>
+        <div class="workflowSectionTitle">DISPLAY + BODY CORNER RADIUS</div>
         <label class="sectionLabel" for="bpCornerRadiusSlider">
           CORNER RADIUS · <output id="bpCornerRadiusValue">0.0</output> mm
         </label>
         <input id="bpCornerRadiusSlider" type="range" min="0" max="20" step="0.5" value="0"
           style="width:100%;accent-color:#83bce9;touch-action:pan-y">
         <div style="display:flex;justify-content:space-between;font-size:11px"><span>0 mm</span><span>20 mm</span></div>
-        <div class="workflowNote">One shared rounded outline for the display, body and outer frame.</div>
+        <div class="workflowNote">Shared rounded outline for the display and body interface.</div>
       </div>
     </div>
   </details>
+
 
   </section>
 
@@ -1919,272 +1882,9 @@ bpOuterBodyMesh.name="bpOuterBodyMesh";
 bpOuterBodyMesh.renderOrder=-1;
 scene.add(bpOuterBodyMesh);
 
-// BLUCKY V4 — structural white-metal frame connecting the display
-// to the lower body interface. Height comes from their actual separation.
-const bpOuterFrameMaterial = new THREE.MeshBasicMaterial({
-  color: 0xffffff,
-  side: THREE.DoubleSide,
-  transparent: false,
-  depthWrite: true,
-  toneMapped: false
-});
-
-const bpOuterFrameMesh = new THREE.Mesh(
-  new THREE.BufferGeometry(),
-  bpOuterFrameMaterial
-);
-
-bpOuterFrameMesh.name =
-  "BP_V4_DISPLAY_TO_BODY_STRUCTURAL_OUTER_FRAME";
-
-bpOuterFrameMesh.renderOrder = 2;
-scene.add(bpOuterFrameMesh);
-
-let bpFrameGapMM = 1;
 let bpCornerRadiusMM = 0;
-let bpLastOuterSurface = null;
-let bpLastFrameModel = null;
-
-const bpFrameGapSlider =
-  document.getElementById("bpFrameGapSlider");
-
-const bpFrameGapValue =
-  document.getElementById("bpFrameGapValue");
 const bpCornerRadiusSlider=document.getElementById("bpCornerRadiusSlider");
 const bpCornerRadiusValue=document.getElementById("bpCornerRadiusValue");
-
-
-function rebuildOuterFrameGeometry(model, outer) {
-  if (
-    !model ||
-    !Array.isArray(model.points) ||
-    !outer ||
-    !Array.isArray(outer.p) ||
-    !Array.isArray(outer.samples) ||
-    outer.p.length !== outer.samples.length * 6 ||
-    outer.samples.length < 2
-  ) {
-    throw Error("Invalid display/body interface geometry for outer frame.");
-  }
-
-  const cumulative = [0];
-
-  for (let i = 1; i < model.points.length; i++) {
-    cumulative.push(
-      cumulative[i - 1] +
-      dist(model.points[i - 1], model.points[i])
-    );
-  }
-
-  const total = cumulative[cumulative.length - 1];
-  const half = S.width / 2;
-
-  const thickness = THREE.MathUtils.clamp(
-    bpFrameGapMM, 1, 10
-  );
-
-  if (!(total > 0)) {
-    throw Error("Invalid display centerline length.");
-  }
-
-  function displayAt(distance) {
-    const d = THREE.MathUtils.clamp(distance, 0, total);
-
-    let lo = 0;
-    let hi = cumulative.length - 1;
-
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-
-      if (cumulative[mid] < d) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
-    }
-
-    const i = Math.max(1, lo);
-    const a = cumulative[i - 1];
-    const b = cumulative[i];
-    const t = b > a ? (d - a) / (b - a) : 0;
-
-    return [
-      model.points[i - 1][0] +
-        (model.points[i][0] - model.points[i - 1][0]) * t,
-
-      model.points[i - 1][1] +
-        (model.points[i][1] - model.points[i - 1][1]) * t
-    ];
-  }
-
-  const positions = [];
-  const indices = [];
-  const cornerRadius=THREE.MathUtils.clamp(Number(bpCornerRadiusMM)||0,0,20);
-
-  // Two continuous side rails.
-  // Their inner edges remain fixed.
-  // Their outer edges expand by the selected thickness.
-  for (const side of [-1, 1]) {
-    const start = positions.length / 3;
-    const edgeOffset = side < 0 ? 0 : 3;
-
-    for (let i = 0; i < outer.samples.length; i++) {
-      const k = i * 6;
-
-      const top = displayAt(
-        outer.samples[i].s + S.plateLength
-      );
-
-      const bx = outer.p[k + edgeOffset];
-      const by = outer.p[k + edgeOffset + 1];
-
-      const cornerDistance=Math.min(outer.samples[i].s+S.plateLength,total-(outer.samples[i].s+S.plateLength));
-      const innerHalf=bpRoundedHalfWidth(cornerDistance,cornerRadius,half);
-      const outerHalfAtRow=cornerRadius===0?half+thickness:bpRoundedHalfWidth(cornerDistance,cornerRadius+thickness,half+thickness);
-      positions.push(
-        top[0], top[1], side * innerHalf,
-        top[0], top[1], side * outerHalfAtRow,
-
-        bx, by, side * innerHalf,
-        bx, by, side * outerHalfAtRow
-      );
-    }
-
-    for (let i = 0; i < outer.samples.length - 1; i++) {
-      const a = start + i * 4;
-      const b = a + 4;
-
-      // Outward-facing wall
-      indices.push(
-        a, a + 2, b + 2,
-        a, b + 2, b
-      );
-
-      // Inward-facing wall
-      indices.push(
-        a + 1, b + 1, b + 3,
-        a + 1, b + 3, a + 3
-      );
-
-      // Display-side surface
-      indices.push(
-        a, b, b + 1,
-        a, a + 1, b + 1
-      );
-
-      // Body-interface-side surface
-      indices.push(
-        a + 2, a + 3, b + 3,
-        a + 2, b + 3, b + 2
-      );
-    }
-  }
-
-  // Two additional solid cross-rails close the remaining sides.
-  // These span the complete expanded width and connect to both
-  // side rails. Each cross-rail has six solid faces.
-  for (const row of [0, outer.samples.length - 1]) {
-    const k = row * 6;
-    const outerHalf=cornerRadius===0?half+thickness:bpRoundedHalfWidth(0,cornerRadius+thickness,half+thickness);
-    const sample = outer.samples[row];
-
-    const top = displayAt(
-      sample.s + S.plateLength
-    );
-
-    const bottom = [
-      outer.p[k],
-      outer.p[k + 1]
-    ];
-
-    const tangent = sample.t;
-
-    if (!Array.isArray(tangent) || tangent.length < 2) {
-      throw Error("Missing endpoint tangent for perimeter cross-rail.");
-    }
-
-    // First endpoint extends opposite to path direction.
-    // Last endpoint extends along path direction.
-    const outwardSign = row === 0 ? -1 : 1;
-
-    const dx = tangent[0] * outwardSign * thickness;
-    const dy = tangent[1] * outwardSign * thickness;
-
-    const base = positions.length / 3;
-
-    // Inner face: top-left, top-right, bottom-left, bottom-right.
-    // Outer face: same four corners shifted outward.
-    positions.push(
-      top[0], top[1], -outerHalf,
-      top[0], top[1],  outerHalf,
-
-      bottom[0], bottom[1], -outerHalf,
-      bottom[0], bottom[1],  outerHalf,
-
-      top[0] + dx, top[1] + dy, -outerHalf,
-      top[0] + dx, top[1] + dy,  outerHalf,
-
-      bottom[0] + dx, bottom[1] + dy, -outerHalf,
-      bottom[0] + dx, bottom[1] + dy,  outerHalf
-    );
-
-    // Inner face
-    indices.push(
-      base, base + 1, base + 3,
-      base, base + 3, base + 2
-    );
-
-    // Outer face
-    indices.push(
-      base + 4, base + 6, base + 7,
-      base + 4, base + 7, base + 5
-    );
-
-    // Top face
-    indices.push(
-      base, base + 4, base + 5,
-      base, base + 5, base + 1
-    );
-
-    // Bottom face
-    indices.push(
-      base + 2, base + 3, base + 7,
-      base + 2, base + 7, base + 6
-    );
-
-    // Left end face
-    indices.push(
-      base, base + 2, base + 6,
-      base, base + 6, base + 4
-    );
-
-    // Right end face
-    indices.push(
-      base + 1, base + 5, base + 7,
-      base + 1, base + 7, base + 3
-    );
-  }
-
-  const geometry = new THREE.BufferGeometry();
-
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-
-  bpOuterFrameMesh.geometry.dispose();
-  bpOuterFrameMesh.geometry = geometry;
-  bpOuterFrameMesh.visible = true;
-
-  bpLastOuterSurface = outer;
-  bpLastFrameModel = model;
-
-  bpFrameGapValue.textContent = thickness.toFixed(1);
-}
 
 let bodyBlueIntensity=50,bodyTransparency=48,bodyDistanceRate=50;
 function bodyDistanceFactor(distanceMM,ratePercent){
@@ -2317,9 +2017,6 @@ function setAngle(angle){
   outerGeometry.userData.bodyOffsetsMM=outer.offsets;
   updateBodyDistanceColors(outerGeometry);
   bpOuterBodyMesh.geometry.dispose();bpOuterBodyMesh.geometry=outerGeometry;
-  // Rebuild the complete closed four-sided structural frame for this angle.
-  rebuildOuterFrameGeometry(model,outer);
-
 mesh.geometry.dispose();mesh.geometry=g;
   frontSideOffUniform.value=angle===0?1:0;
   applied=angle;value.textContent=angle+"°";status.textContent="";
@@ -2515,21 +2212,6 @@ function displayTechnicalState(){
       transparencyAt4_5MMPercent:bodyTransparencyAt(OUTER_START_MM),
       opacity:bpCurvedBodyMaterial.opacity,colorHex:"#"+bpCurvedBodyMaterial.color.getHexString(),
       visible:bpOuterBodyMesh.visible},
-    outerFrameBody:{
-      name:bpOuterFrameMesh.name,
-      
-      thicknessMM:bpFrameGapMM,
-      cornerRadiusMM:bpCornerRadiusMM,
-      cornerRadiusRangeMM:[0,20],
-      material:"plain white",
-      minimumThicknessMM:1,
-      maximumThicknessMM:10,
-      thicknessDirection:"outward from the display/body perimeter",
-      geometry:"four solid perimeter rails with full-width six-face end cross-rails",
-      heightSource:"live display-to-body-interface separation",
-      followsDisplayAngle:true,
-      closedPerimeter:true
-    },
     totalDisplayAndBodyMeshes:2};
 }
 function refreshControls(){
@@ -2697,12 +2379,6 @@ byId("bodyDistanceRateSlider").addEventListener("input",e=>{
   bodyDistanceRate=THREE.MathUtils.clamp(Number(e.target.value),0,100);
   applyBodyControls();
 });
-bpFrameGapSlider.addEventListener("input",e=>{
-  bpFrameGapMM=THREE.MathUtils.clamp(Number(e.target.value),1,10);
-  bpFrameGapValue.textContent=bpFrameGapMM.toFixed(1);
-  if(bpLastOuterSurface&&bpLastFrameModel)rebuildOuterFrameGeometry(bpLastFrameModel,bpLastOuterSurface);
-  queue();
-});
 bpCornerRadiusSlider.addEventListener("input",e=>{
   bpCornerRadiusMM=THREE.MathUtils.clamp(Number(e.target.value),0,20);
   bpCornerRadiusValue.textContent=bpCornerRadiusMM.toFixed(1);
@@ -2759,8 +2435,6 @@ window.addEventListener("pagehide",e=>{
   blurQuad.geometry.dispose();blurMaterial.dispose();targets.forEach(t=>t.dispose());
   mesh.geometry.dispose();material.dispose();
   bpOuterBodyMesh.geometry.dispose();
-  bpOuterFrameMesh.geometry.dispose();
-  bpOuterFrameMaterial.dispose();
   bpCurvedBodyMaterial.dispose();
   if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
   bpStudioEnvironmentTarget.dispose();
