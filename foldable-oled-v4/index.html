@@ -811,6 +811,21 @@ button:disabled {
         <div class="workflowNote">1 mm: <output id="bodyNearTransparencyValue">91.0</output>% · 4.5 mm: <output id="bodyFarTransparencyValue">48.0</output>% transparent</div>
       </div>
       <div class="workflowSection">
+        <div class="workflowSectionTitle">CONTINUOUS OUTER FRAME</div>
+        <label class="sectionLabel" for="bpFrameWidthSlider">
+          OUTER FRAME WIDTH · <output id="bpFrameWidthValue">0.0</output> mm
+        </label>
+        <input id="bpFrameWidthSlider" type="range" min="0" max="10" step="0.5" value="0"
+          style="width:100%;accent-color:#83bce9;touch-action:pan-y">
+        <div style="display:flex;justify-content:space-between;font-size:11px">
+          <span>0 mm</span><span>10 mm</span>
+        </div>
+        <div class="workflowNote">
+          Expands outward from both display and body-interface edges.
+          Hollow centre, one continuous frame mesh.
+        </div>
+      </div>
+      <div class="workflowSection">
         <div class="workflowSectionTitle">DISPLAY + BODY CORNER RADIUS</div>
         <label class="sectionLabel" for="bpCornerRadiusSlider">
           CORNER RADIUS · <output id="bpCornerRadiusValue">0.0</output> mm
@@ -1839,14 +1854,15 @@ function outerBodySurface(m){
 }
 
 
+
 function bpBuildOuterWallSurface(displayRows,outer,model){
-  if(!displayRows || displayRows.length < 2)
-    throw new Error("Outer wall: insufficient display boundary rows.");
+  if(!displayRows || displayRows.length<2)
+    throw new Error("Outer frame: insufficient display rows.");
 
   if(!outer.samples || !outer.centers ||
-     outer.samples.length !== outer.centers.length ||
-     outer.samples.length < 2)
-    throw new Error("Outer wall: invalid body boundary samples.");
+     outer.samples.length!==outer.centers.length ||
+     outer.samples.length<2)
+    throw new Error("Outer frame: invalid body samples.");
 
   const total=displayRows[displayRows.length-1].d;
   const bodySamples=outer.samples;
@@ -1855,7 +1871,7 @@ function bpBuildOuterWallSurface(displayRows,outer,model){
   function displayDistanceToBodyS(d){
     const local=d-S.plateLength;
 
-    if(local<=0) return local;
+    if(local<=0)return local;
 
     if(local<=model.meshLength)
       return local*S.length/model.meshLength;
@@ -1864,28 +1880,45 @@ function bpBuildOuterWallSurface(displayRows,outer,model){
   }
 
   function bodyCenterAt(s){
-    let lo=0,hi=bodySamples.length-1;
+    const last=bodySamples.length-1;
 
-    if(s<=bodySamples[0].s)
-      return bodyCenters[0].slice();
+    if(s<=bodySamples[0].s){
+      const k=s-bodySamples[0].s;
+      const t=bodySamples[0].t;
 
-    if(s>=bodySamples[hi].s)
-      return bodyCenters[hi].slice();
+      return [
+        bodyCenters[0][0]+t[0]*k,
+        bodyCenters[0][1]+t[1]*k
+      ];
+    }
+
+    if(s>=bodySamples[last].s){
+      const k=s-bodySamples[last].s;
+      const t=bodySamples[last].t;
+
+      return [
+        bodyCenters[last][0]+t[0]*k,
+        bodyCenters[last][1]+t[1]*k
+      ];
+    }
+
+    let lo=0,hi=last;
 
     while(hi-lo>1){
       const mid=(lo+hi)>>1;
-      if(bodySamples[mid].s<=s) lo=mid;
+
+      if(bodySamples[mid].s<=s)lo=mid;
       else hi=mid;
     }
 
-    const a=bodySamples[lo],b=bodySamples[hi];
-    const span=b.s-a.s;
+    const A=bodyCenters[lo];
+    const B=bodyCenters[hi];
+    const span=bodySamples[hi].s-bodySamples[lo].s;
 
     if(span<=1e-12)
-      throw new Error("Outer wall: invalid body sample interval.");
+      throw new Error("Outer frame: invalid body sample interval.");
 
-    const f=(s-a.s)/span;
-    const A=bodyCenters[lo],B=bodyCenters[hi];
+    const f=(s-bodySamples[lo].s)/span;
 
     return [
       A[0]+(B[0]-A[0])*f,
@@ -1893,69 +1926,290 @@ function bpBuildOuterWallSurface(displayRows,outer,model){
     ];
   }
 
-  const displayLoop=[];
-  const bodyLoop=[];
+  function displayPointAt(d){
+    const last=displayRows.length-1;
 
-  function addBoundaryPair(row,side){
+    if(d<=displayRows[0].d){
+      const r=displayRows[0];
+      const k=d-r.d;
+
+      return [
+        r.q[0]+r.t[0]*k,
+        r.q[1]+r.t[1]*k
+      ];
+    }
+
+    if(d>=displayRows[last].d){
+      const r=displayRows[last];
+      const k=d-r.d;
+
+      return [
+        r.q[0]+r.t[0]*k,
+        r.q[1]+r.t[1]*k
+      ];
+    }
+
+    let lo=0,hi=last;
+
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+
+      if(displayRows[mid].d<=d)lo=mid;
+      else hi=mid;
+    }
+
+    const A=displayRows[lo];
+    const B=displayRows[hi];
+    const span=B.d-A.d;
+
+    if(span<=1e-12)
+      throw new Error("Outer frame: invalid display interval.");
+
+    const f=(d-A.d)/span;
+
+    return [
+      A.q[0]+(B.q[0]-A.q[0])*f,
+      A.q[1]+(B.q[1]-A.q[1])*f
+    ];
+  }
+
+  // Build the original perimeter in its local (length, width) plane.
+  const localLoop=[];
+
+  function addLocal(row,side){
     const half=bpRoundedHalfWidth(
       Math.min(row.d,total-row.d),
       bpCornerRadiusMM,
       S.width/2
     );
 
-    const z=side*half;
-    const bodyS=displayDistanceToBodyS(row.d);
-    const body=bodyCenterAt(bodyS);
-
-    displayLoop.push([row.q[0],row.q[1],z]);
-    bodyLoop.push([body[0],body[1],z]);
+    localLoop.push([row.d,side*half]);
   }
 
-  // First long side: negative width edge.
   for(let i=0;i<displayRows.length;i++)
-    addBoundaryPair(displayRows[i],-1);
+    addLocal(displayRows[i],-1);
 
-  // Far end cross-edge.
-  addBoundaryPair(displayRows[displayRows.length-1],1);
+  addLocal(displayRows[displayRows.length-1],1);
 
-  // Opposite long side: positive width edge, reverse direction.
   for(let i=displayRows.length-2;i>=0;i--)
-    addBoundaryPair(displayRows[i],1);
+    addLocal(displayRows[i],1);
 
-  const count=displayLoop.length;
+  // Remove zero-length edges produced by zero-width rounded endpoints.
+  for(let i=localLoop.length-1;i>0;i--){
+    const a=localLoop[i];
+    const b=localLoop[i-1];
 
-  if(count!==bodyLoop.length || count<4)
-    throw new Error("Outer wall: perimeter correspondence failed.");
+    if(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-9)
+      localLoop.splice(i,1);
+  }
 
+  if(localLoop.length>2){
+    const first=localLoop[0];
+    const last=localLoop[localLoop.length-1];
+
+    if(Math.hypot(
+      first[0]-last[0],
+      first[1]-last[1]
+    )<1e-9){
+      localLoop.pop();
+    }
+  }
+
+  if(localLoop.length<4)
+    throw new Error("Outer frame: perimeter is too small.");
+
+  // Offset a closed 2D perimeter using adjacent edge normals.
+  // Miter length is limited to prevent sharp spikes.
+  function offsetLoop(loop,distance){
+    const n=loop.length;
+
+    const area=loop.reduce((v,p,i)=>{
+      const q=loop[(i+1)%n];
+
+      return v+p[0]*q[1]-q[0]*p[1];
+    },0)*0.5;
+
+    if(Math.abs(area)<1e-8)
+      throw new Error("Outer frame: invalid perimeter area.");
+
+    const sign=area>0?1:-1;
+    const out=[];
+
+    for(let i=0;i<n;i++){
+      const p=loop[i];
+      const prev=loop[(i+n-1)%n];
+      const next=loop[(i+1)%n];
+
+      const e0=[
+        p[0]-prev[0],
+        p[1]-prev[1]
+      ];
+
+      const e1=[
+        next[0]-p[0],
+        next[1]-p[1]
+      ];
+
+      const l0=Math.hypot(e0[0],e0[1]);
+      const l1=Math.hypot(e1[0],e1[1]);
+
+      if(l0<1e-9 || l1<1e-9)
+        throw new Error("Outer frame: duplicate perimeter point.");
+
+      const n0=[
+        sign*e0[1]/l0,
+        -sign*e0[0]/l0
+      ];
+
+      const n1=[
+        sign*e1[1]/l1,
+        -sign*e1[0]/l1
+      ];
+
+      const dot=Math.max(
+        -0.9999,
+        Math.min(0.9999,n0[0]*n1[0]+n0[1]*n1[1])
+      );
+
+      let mx=n0[0]+n1[0];
+      let my=n0[1]+n1[1];
+
+      const ml=Math.hypot(mx,my);
+
+      if(ml<1e-8){
+        mx=n0[0];
+        my=n0[1];
+      }
+
+      let ox=mx*distance/Math.max(0.0001,1+dot);
+      let oy=my*distance/Math.max(0.0001,1+dot);
+
+      const ol=Math.hypot(ox,oy);
+      const limit=distance*4;
+
+      if(ol>limit){
+        ox*=limit/ol;
+        oy*=limit/ol;
+      }
+
+      out.push([
+        p[0]+ox,
+        p[1]+oy
+      ]);
+    }
+
+    return out;
+  }
+
+  const width=THREE.MathUtils.clamp(
+    Number(bpFrameWidthMM)||0,
+    0,
+    10
+  );
+
+  const expanded=width>1e-9
+    ?offsetLoop(localLoop,width)
+    :localLoop.map(p=>p.slice());
+
+  const count=localLoop.length;
+
+  const displayInner=[];
+  const displayOuter=[];
+  const bodyInner=[];
+  const bodyOuter=[];
+
+  // Map the local perimeter back onto the actual curved display/body paths.
+  for(let i=0;i<count;i++){
+    const d=localLoop[i][0];
+    const z=localLoop[i][1];
+
+    const od=expanded[i][0];
+    const oz=expanded[i][1];
+
+    const dp=displayPointAt(d);
+    const odp=displayPointAt(od);
+
+    const bc=bodyCenterAt(displayDistanceToBodyS(d));
+    const obc=bodyCenterAt(displayDistanceToBodyS(od));
+
+    displayInner.push([dp[0],dp[1],z]);
+    displayOuter.push([odp[0],odp[1],oz]);
+
+    bodyInner.push([bc[0],bc[1],z]);
+    bodyOuter.push([obc[0],obc[1],oz]);
+  }
+
+  // Four boundary loops inside ONE BufferGeometry:
+  // inner display, outer display, inner body, outer body.
   const p=[];
-  for(const v of displayLoop) p.push(v[0],v[1],v[2]);
-  for(const v of bodyLoop) p.push(v[0],v[1],v[2]);
-
   const ix=[];
 
-  // Join every consecutive perimeter segment, including closure.
-  // This creates one continuous closed boundary band.
-  for(let i=0;i<count;i++){
-    const j=(i+1)%count;
-    const bi=count+i;
-    const bj=count+j;
-
-    ix.push(i,j,bj, i,bj,bi);
+  for(const loop of [
+    displayInner,
+    displayOuter,
+    bodyInner,
+    bodyOuter
+  ]){
+    for(const v of loop)
+      p.push(v[0],v[1],v[2]);
   }
 
-  if(p.some(v=>!Number.isFinite(v)))
-    throw new Error("Outer wall: non-finite vertex detected.");
+  const di=0;
+  const doo=count;
+  const bi=count*2;
+  const bo=count*3;
 
-  if(ix.some(v=>v<0 || v>=count*2))
-    throw new Error("Outer wall: invalid triangle index.");
+  function quad(a,b,c,d){
+    ix.push(a,b,c,a,c,d);
+  }
+
+  for(let i=0;i<count;i++){
+    const j=(i+1)%count;
+
+    // One continuous outside wall between the two expanded outlines.
+    quad(
+      doo+i,
+      doo+j,
+      bo+j,
+      bo+i
+    );
+
+    if(width>1e-9){
+      // Display-side annular surface.
+      quad(
+        di+i,
+        di+j,
+        doo+j,
+        doo+i
+      );
+
+      // Body-interface-side annular surface.
+      quad(
+        bi+i,
+        bo+i,
+        bo+j,
+        bi+j
+      );
+    }
+  }
+
+  if(
+    p.some(v=>!Number.isFinite(v)) ||
+    ix.some(v=>!Number.isInteger(v)||v<0||v>=count*4)
+  ){
+    throw new Error("Outer frame: invalid geometry data.");
+  }
 
   return {
     p,
     ix,
-    loopCount:count
+    loopCount:count,
+    offsetWidthMM:width,
+    topRingTriangles:width>1e-9?count*2:0,
+    bottomRingTriangles:width>1e-9?count*2:0,
+    outerWallTriangles:count*2
   };
 }
-
 
 
 
@@ -2002,7 +2256,7 @@ bpOuterBodyMesh.renderOrder=-1;
 
 scene.add(bpOuterBodyMesh);
 
-// One unlit, pure-white, zero-thickness continuous perimeter surface.
+// One unlit pure-white continuous hollow outer frame.
 const bpOuterWallMaterial = new THREE.MeshBasicMaterial({
   color:0xffffff,
   side:THREE.DoubleSide,
@@ -2017,12 +2271,15 @@ const bpOuterWallMesh = new THREE.Mesh(
 );
 
 bpOuterWallMesh.name =
-  "BP_V4_CONTINUOUS_ZERO_THICKNESS_OUTER_WALL";
+  "BP_V4_CONTINUOUS_HOLLOW_OUTER_FRAME";
 
 bpOuterWallMesh.renderOrder=1;
 scene.add(bpOuterWallMesh);
 
 let bpCornerRadiusMM = 0;
+let bpFrameWidthMM = 0;
+const bpFrameWidthSlider=document.getElementById("bpFrameWidthSlider");
+const bpFrameWidthValue=document.getElementById("bpFrameWidthValue");
 const bpCornerRadiusSlider=document.getElementById("bpCornerRadiusSlider");
 const bpCornerRadiusValue=document.getElementById("bpCornerRadiusValue");
 
@@ -2172,6 +2429,9 @@ function setAngle(angle){
 
   wallGeometry.userData.boundaryPairs=wall.loopCount;
   wallGeometry.userData.surfaceThicknessMM=0;
+  wallGeometry.userData.frameWidthMM=wall.offsetWidthMM;
+  wallGeometry.userData.topRingTriangles=wall.topRingTriangles;
+  wallGeometry.userData.bottomRingTriangles=wall.bottomRingTriangles;
 
   bpOuterWallMesh.geometry.dispose();
   bpOuterWallMesh.geometry=wallGeometry;
@@ -2187,6 +2447,11 @@ mesh.geometry.dispose();mesh.geometry=g;
     fullDevelopedLengthMM:model.totalLength,fullNominalLengthMM:2*S.plateLength+S.length,
     fullMeshPolylineLengthMM:2*S.plateLength+model.meshLength,
     joinBContinuous:true,joinCContinuous:true,plateFlexMM:0,
+    outerFrameWidthMM:wall.offsetWidthMM,
+    outerFrameContinuous:true,outerFrameHollow:true,
+    outerFrameSingleMesh:true,
+    outerFrameTopRingTriangles:wall.topRingTriangles,
+    outerFrameBottomRingTriangles:wall.bottomRingTriangles,
     transparentGlass:true,glassOpacity:material.opacity,
     thicknessMM:S.thickness,endGapMM:model.gap,closedGapTargetMM:S.gap,
     endFaceGapMM:angle===0?model.gap:null,
@@ -2539,6 +2804,13 @@ byId("bodyTransparencySlider").addEventListener("input",e=>{
 byId("bodyDistanceRateSlider").addEventListener("input",e=>{
   bodyDistanceRate=THREE.MathUtils.clamp(Number(e.target.value),0,100);
   applyBodyControls();
+});
+bpFrameWidthSlider.addEventListener("input",e=>{
+  bpFrameWidthMM=THREE.MathUtils.clamp(Number(e.target.value),0,10);
+  bpFrameWidthValue.textContent=bpFrameWidthMM.toFixed(1);
+  requested=applied>=0?applied:requested;
+  applied=-1;
+  queue();
 });
 bpCornerRadiusSlider.addEventListener("input",e=>{
   bpCornerRadiusMM=THREE.MathUtils.clamp(Number(e.target.value),0,20);
