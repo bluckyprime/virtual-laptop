@@ -813,9 +813,9 @@ button:disabled {
       <div class="workflowSection">
         <div class="workflowSectionTitle">CONTINUOUS OUTER FRAME</div>
         <label class="sectionLabel" for="bpFrameWidthSlider">
-          OUTER FRAME WIDTH · <output id="bpFrameWidthValue">0.0</output> mm
+          OUTER FRAME WIDTH · <output id="bpFrameWidthValue">5.0</output> mm
         </label>
-        <input id="bpFrameWidthSlider" type="range" min="0" max="10" step="0.5" value="0"
+        <input id="bpFrameWidthSlider" type="range" min="0" max="10" step="0.5" value="5"
           style="width:100%;accent-color:#83bce9;touch-action:pan-y">
         <div style="display:flex;justify-content:space-between;font-size:11px">
           <span>0 mm</span><span>10 mm</span>
@@ -838,10 +838,10 @@ button:disabled {
       <div class="workflowSection">
         <div class="workflowSectionTitle">OUTER FRAME JOINT FILLET</div>
         <label class="sectionLabel" for="bpFrameJointRadiusSlider">
-          JOINT RADIUS · <output id="bpFrameJointRadiusValue">0.00</output> mm
+          JOINT RADIUS · <output id="bpFrameJointRadiusValue">3.00</output> mm
         </label>
         <input id="bpFrameJointRadiusSlider" type="range"
-          min="0" max="5" step="0.25" value="0"
+          min="0" max="5" step="0.25" value="3"
           style="width:100%;accent-color:#83bce9;touch-action:pan-y">
         <div style="display:flex;justify-content:space-between;font-size:11px">
           <span>0 mm · Sharp</span><span>5 mm · Rounded</span>
@@ -2384,8 +2384,8 @@ bpOuterWallMesh.renderOrder=1;
 scene.add(bpOuterWallMesh);
 
 let bpCornerRadiusMM = 0;
-let bpFrameWidthMM = 0;
-let bpFrameJointRadiusMM = 0;
+let bpFrameWidthMM = 5;
+let bpFrameJointRadiusMM = 3;
 const bpFrameWidthSlider=document.getElementById("bpFrameWidthSlider");
 const bpFrameWidthValue=document.getElementById("bpFrameWidthValue");
 const bpCornerRadiusSlider=document.getElementById("bpCornerRadiusSlider");
@@ -2546,6 +2546,7 @@ function setAngle(angle){
   wallGeometry.userData.requestedJointRadiusMM=wall.requestedJointRadiusMM;
   wallGeometry.userData.filletSegments=wall.filletSegments;
   wallGeometry.userData.filletTrianglesPerJoint=wall.filletTrianglesPerJoint;
+  bpFrameJointRadiusValue.textContent=wall.jointRadiusMM.toFixed(2);
 
   bpOuterWallMesh.geometry.dispose();
   bpOuterWallMesh.geometry=wallGeometry;
