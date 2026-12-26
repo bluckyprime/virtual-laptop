@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050b14">
 
 <title>BLUCKY PRIME — Virtual Laptop V4</title>
-<meta name="bp-release" content="v4-outer-body-interface-05">
+<meta name="bp-release" content="v4-nickel-frame-studio-01">
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -810,7 +810,19 @@ button:disabled {
         <div class="workflowNote">0% rate = uniform transparency. Higher rate = clearer thin areas.</div>
         <div class="workflowNote">1 mm: <output id="bodyNearTransparencyValue">91.0</output>% · 4.5 mm: <output id="bodyFarTransparencyValue">48.0</output>% transparent</div>
       </div>
-      <div class="workflowSection">
+      
+      
+      
+    </div>
+  </details>
+
+  <details id="bpStudioGeometry" class="panel workflowPanel" style="margin-top:10px">
+    <summary class="workflowMasterSummary">
+      <span>GEOMETRY</span>
+      <span class="workflowMasterHint">FRAME DIMENSIONS</span>
+    </summary>
+    <div class="workflowMasterContent">
+<div class="workflowSection">
         <div class="workflowSectionTitle">CONTINUOUS OUTER FRAME</div>
         <label class="sectionLabel" for="bpFrameWidthSlider">
           OUTER FRAME WIDTH · <output id="bpFrameWidthValue">5.0</output> mm
@@ -825,7 +837,7 @@ button:disabled {
           Hollow centre, one continuous frame mesh.
         </div>
       </div>
-      <div class="workflowSection">
+<div class="workflowSection">
         <div class="workflowSectionTitle">DISPLAY + BODY CORNER RADIUS</div>
         <label class="sectionLabel" for="bpCornerRadiusSlider">
           CORNER RADIUS · <output id="bpCornerRadiusValue">0.0</output> mm
@@ -835,13 +847,13 @@ button:disabled {
         <div style="display:flex;justify-content:space-between;font-size:11px"><span>0 mm</span><span>20 mm</span></div>
         <div class="workflowNote">Shared rounded outline for the display and body interface.</div>
       </div>
-      <div class="workflowSection">
+<div class="workflowSection">
         <div class="workflowSectionTitle">OUTER FRAME JOINT FILLET</div>
         <label class="sectionLabel" for="bpFrameJointRadiusSlider">
-          JOINT RADIUS · <output id="bpFrameJointRadiusValue">3.00</output> mm
+          JOINT RADIUS · <output id="bpFrameJointRadiusValue">0.00</output> mm
         </label>
         <input id="bpFrameJointRadiusSlider" type="range"
-          min="0" max="5" step="0.25" value="3"
+          min="0" max="5" step="0.25" value="0"
           style="width:100%;accent-color:#83bce9;touch-action:pan-y">
         <div style="display:flex;justify-content:space-between;font-size:11px">
           <span>0 mm · Sharp</span><span>5 mm · Rounded</span>
@@ -854,6 +866,129 @@ button:disabled {
     </div>
   </details>
 
+
+  <details id="bpStudioMaterial" class="panel workflowPanel" style="margin-top:10px">
+    <summary class="workflowMasterSummary">
+      <span>MATERIAL</span>
+      <span class="workflowMasterHint">NICKEL FINISH</span>
+    </summary>
+    <div class="workflowMasterContent">
+      <div class="workflowSection">
+        <label class="sectionLabel" for="bpStudioColor">BASE COLOR</label>
+        <input id="bpStudioColor" type="color" value="#9aa5b1"
+          style="width:100%;height:38px">
+
+        <label class="sectionLabel" for="bpStudioMetalness">
+          METALNESS · <output id="bpStudioMetalnessValue">0.88</output>
+        </label>
+        <input id="bpStudioMetalness" type="range"
+          min="0" max="1" step="0.01" value="0.88"
+          style="width:100%;accent-color:#83bce9">
+
+        <label class="sectionLabel" for="bpStudioRoughness">
+          ROUGHNESS · <output id="bpStudioRoughnessValue">0.27</output>
+        </label>
+        <input id="bpStudioRoughness" type="range"
+          min="0.02" max="1" step="0.01" value="0.27"
+          style="width:100%;accent-color:#83bce9">
+
+        <label class="sectionLabel" for="bpStudioClearcoat">
+          CLEARCOAT · <output id="bpStudioClearcoatValue">0.00</output>
+        </label>
+        <input id="bpStudioClearcoat" type="range"
+          min="0" max="1" step="0.01" value="0"
+          style="width:100%;accent-color:#83bce9">
+
+        <div class="workflowNote">
+          Adjust the physical nickel surface response without changing frame geometry.
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <details id="bpStudioLighting" class="panel workflowPanel" style="margin-top:10px">
+    <summary class="workflowMasterSummary">
+      <span>LIGHTING</span>
+      <span class="workflowMasterHint">STUDIO REFLECTIONS</span>
+    </summary>
+    <div class="workflowMasterContent">
+      <div class="workflowSection">
+
+        <label class="sectionLabel" for="bpStudioEnvironment">
+          ENVIRONMENT REFLECTION · <output id="bpStudioEnvironmentValue">1.15</output>
+        </label>
+        <input id="bpStudioEnvironment" type="range"
+          min="0" max="2.5" step="0.05" value="1.15"
+          style="width:100%;accent-color:#83bce9">
+
+        <label class="sectionLabel" for="bpStudioKey">
+          KEY LIGHT · <output id="bpStudioKeyValue">1.70</output>
+        </label>
+        <input id="bpStudioKey" type="range"
+          min="0" max="3" step="0.05" value="1.7"
+          style="width:100%;accent-color:#83bce9">
+
+        <label class="sectionLabel" for="bpStudioFill">
+          FILL LIGHT · <output id="bpStudioFillValue">0.75</output>
+        </label>
+        <input id="bpStudioFill" type="range"
+          min="0" max="2" step="0.05" value="0.75"
+          style="width:100%;accent-color:#83bce9">
+
+        <label class="sectionLabel" for="bpStudioHemisphere">
+          AMBIENT LIGHT · <output id="bpStudioHemisphereValue">1.25</output>
+        </label>
+        <input id="bpStudioHemisphere" type="range"
+          min="0" max="2.5" step="0.05" value="1.25"
+          style="width:100%;accent-color:#83bce9">
+
+      </div>
+    </div>
+  </details>
+
+  <details id="bpStudioAdvanced" class="panel workflowPanel" style="margin-top:10px">
+    <summary class="workflowMasterSummary">
+      <span>ADVANCED</span>
+      <span class="workflowMasterHint">SURFACE &amp; PRESETS</span>
+    </summary>
+    <div class="workflowMasterContent">
+
+      <div class="workflowSection">
+        <label class="sectionLabel" for="bpStudioBrush">
+          BRUSHED METAL MICROTEXTURE
+        </label>
+        <input id="bpStudioBrush" type="checkbox"
+          style="width:20px;height:20px;accent-color:#83bce9">
+
+        <label class="sectionLabel" for="bpStudioGrain">
+          GRAIN DENSITY · <output id="bpStudioGrainValue">32</output>
+        </label>
+        <input id="bpStudioGrain" type="range"
+          min="8" max="96" step="4" value="32"
+          style="width:100%;accent-color:#83bce9">
+
+        <div class="workflowNote">
+          Subtle procedural bump texture. Frame geometry remains unchanged.
+        </div>
+      </div>
+
+      <div class="workflowSection">
+        <button id="bpStudioReset" type="button" class="secondaryButton">
+          RESET ORIGINAL NICKEL
+        </button>
+        <button id="bpStudioSave" type="button" class="secondaryButton">
+          SAVE PRESET
+        </button>
+        <button id="bpStudioLoad" type="button" class="secondaryButton">
+          LOAD PRESET
+        </button>
+        <div class="workflowNote" id="bpStudioPresetStatus" role="status">
+          ORIGINAL NICKEL · READY
+        </div>
+      </div>
+
+    </div>
+  </details>
 
   </section>
 
@@ -2365,11 +2500,13 @@ scene.add(bpOuterBodyMesh);
 
 // BLUCKY V4 — Polished nickel continuous hollow outer frame.
 // Uses the existing neutral studio environment and scene lighting.
-const bpOuterWallMaterial = new THREE.MeshStandardMaterial({
+const bpOuterWallMaterial = new THREE.MeshPhysicalMaterial({
   color:0x9aa5b1,
   metalness:0.88,
   roughness:0.27,
   envMapIntensity:1.15,
+  clearcoat:0,
+  clearcoatRoughness:0.18,
   side:THREE.DoubleSide,
   transparent:false,
   depthWrite:true
@@ -2388,7 +2525,7 @@ scene.add(bpOuterWallMesh);
 
 let bpCornerRadiusMM = 0;
 let bpFrameWidthMM = 5;
-let bpFrameJointRadiusMM = 3;
+let bpFrameJointRadiusMM = 0;
 const bpFrameWidthSlider=document.getElementById("bpFrameWidthSlider");
 const bpFrameWidthValue=document.getElementById("bpFrameWidthValue");
 const bpCornerRadiusSlider=document.getElementById("bpCornerRadiusSlider");
@@ -2503,10 +2640,16 @@ screenMaterial.onBeforeCompile=shader=>{
 screenMaterial.customProgramCacheKey=()=>"BP_V4_VIDEO_BACKSIDE_02";
 const mesh=new THREE.Mesh(new THREE.BufferGeometry(),screenMaterial);
 mesh.name="BP_V4_UNIFIED_AB_OLED_CD_GLASS_0MM";
-scene.add(mesh,new THREE.HemisphereLight(0xe8edf5,0x263244,1.25));
-for(const [color,power,x,y,z] of [[0xffffff,1.7,180,260,240],[0xdbe5f2,0.75,-220,100,-260]]){
-  const light=new THREE.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
-}
+const bpStudioHemisphereLight=new THREE.HemisphereLight(0xe8edf5,0x263244,1.25);
+scene.add(mesh,bpStudioHemisphereLight);
+
+const bpStudioKeyLight=new THREE.DirectionalLight(0xffffff,1.7);
+bpStudioKeyLight.position.set(180,260,240);
+scene.add(bpStudioKeyLight);
+
+const bpStudioFillLight=new THREE.DirectionalLight(0xdbe5f2,0.75);
+bpStudioFillLight.position.set(-220,100,-260);
+scene.add(bpStudioFillLight);
 let frame=0,dirty=true,requested=0,applied=-1;
 const cache=new Map();
 function setAngle(angle){
@@ -2931,6 +3074,297 @@ byId("bodyDistanceRateSlider").addEventListener("input",e=>{
   bodyDistanceRate=THREE.MathUtils.clamp(Number(e.target.value),0,100);
   applyBodyControls();
 });
+
+/* BLUCKY V4 — NICKEL FRAME STUDIO CONTROLS */
+
+const bpStudioEl=id=>document.getElementById(id);
+let bpStudioBrushTexture=null;
+
+function bpStudioRead(){
+  return {
+    color:bpStudioEl("bpStudioColor").value,
+    metalness:Number(bpStudioEl("bpStudioMetalness").value),
+    roughness:Number(bpStudioEl("bpStudioRoughness").value),
+    clearcoat:Number(bpStudioEl("bpStudioClearcoat").value),
+    environment:Number(bpStudioEl("bpStudioEnvironment").value),
+    key:Number(bpStudioEl("bpStudioKey").value),
+    fill:Number(bpStudioEl("bpStudioFill").value),
+    hemisphere:Number(bpStudioEl("bpStudioHemisphere").value),
+    brush:bpStudioEl("bpStudioBrush").checked,
+    grain:Number(bpStudioEl("bpStudioGrain").value),
+    frameWidth:bpFrameWidthMM,
+    cornerRadius:bpCornerRadiusMM,
+    jointRadius:bpFrameJointRadiusMM
+  };
+}
+
+function bpStudioOutput(id,value,digits=2){
+  bpStudioEl(id).textContent=Number(value).toFixed(digits);
+}
+
+function bpStudioApplyMaterial(){
+  const p=bpStudioRead();
+  const coatWasEnabled=bpOuterWallMaterial.clearcoat>0;
+
+  bpOuterWallMaterial.color.set(p.color);
+  bpOuterWallMaterial.metalness=p.metalness;
+  bpOuterWallMaterial.roughness=p.roughness;
+  bpOuterWallMaterial.clearcoat=p.clearcoat;
+  bpOuterWallMaterial.envMapIntensity=p.environment;
+
+  if(coatWasEnabled!==(p.clearcoat>0)){
+    bpOuterWallMaterial.needsUpdate=true;
+  }
+
+  bpStudioOutput("bpStudioMetalnessValue",p.metalness);
+  bpStudioOutput("bpStudioRoughnessValue",p.roughness);
+  bpStudioOutput("bpStudioClearcoatValue",p.clearcoat);
+  bpStudioOutput("bpStudioEnvironmentValue",p.environment);
+  bpStudioOutput("bpStudioKeyValue",p.key);
+  bpStudioOutput("bpStudioFillValue",p.fill);
+  bpStudioOutput("bpStudioHemisphereValue",p.hemisphere);
+
+  bpStudioKeyLight.intensity=p.key;
+  bpStudioFillLight.intensity=p.fill;
+  bpStudioHemisphereLight.intensity=p.hemisphere;
+}
+
+function bpStudioMakeBrushTexture(density){
+  const canvas=document.createElement("canvas");
+  canvas.width=512;
+  canvas.height=128;
+
+  const c=canvas.getContext("2d");
+  c.fillStyle="rgb(128,128,128)";
+  c.fillRect(0,0,512,128);
+
+  let seed=0x51f15e;
+  const rand=()=>{
+    seed=(seed*1664525+1013904223)>>>0;
+    return seed/4294967296;
+  };
+
+  for(let i=0;i<density*8;i++){
+    const x=Math.floor(rand()*512);
+    const v=Math.floor(105+rand()*46);
+
+    c.strokeStyle="rgb("+v+","+v+","+v+")";
+    c.globalAlpha=0.16+rand()*0.24;
+    c.lineWidth=0.5+rand()*1.2;
+    c.beginPath();
+    c.moveTo(x,0);
+    c.lineTo(x+(rand()-0.5)*2,128);
+    c.stroke();
+  }
+
+  c.globalAlpha=1;
+
+  const tex=new THREE.CanvasTexture(canvas);
+  tex.wrapS=THREE.RepeatWrapping;
+  tex.wrapT=THREE.RepeatWrapping;
+  tex.repeat.set(4,1);
+  tex.anisotropy=Math.min(
+    4,
+    renderer.capabilities.getMaxAnisotropy()
+  );
+  tex.needsUpdate=true;
+
+  return tex;
+}
+
+function bpStudioApplyBrush(){
+  const enabled=bpStudioEl("bpStudioBrush").checked;
+  const density=Number(bpStudioEl("bpStudioGrain").value);
+  const hadMap=!!bpOuterWallMaterial.bumpMap;
+
+  if(bpStudioBrushTexture){
+    bpStudioBrushTexture.dispose();
+    bpStudioBrushTexture=null;
+  }
+
+  if(enabled){
+    bpStudioBrushTexture=bpStudioMakeBrushTexture(density);
+    bpOuterWallMaterial.bumpMap=bpStudioBrushTexture;
+    bpOuterWallMaterial.bumpScale=0.035;
+  }else{
+    bpOuterWallMaterial.bumpMap=null;
+    bpOuterWallMaterial.bumpScale=0;
+  }
+
+  if(hadMap!==enabled){
+    bpOuterWallMaterial.needsUpdate=true;
+  }
+
+  bpStudioOutput("bpStudioGrainValue",density,0);
+}
+
+function bpStudioRefreshGeometry(){
+  bpFrameWidthValue.textContent=bpFrameWidthMM.toFixed(1);
+  bpCornerRadiusValue.textContent=bpCornerRadiusMM.toFixed(1);
+  bpFrameJointRadiusValue.textContent=bpFrameJointRadiusMM.toFixed(2);
+
+  bpFrameWidthSlider.value=String(bpFrameWidthMM);
+  bpCornerRadiusSlider.value=String(bpCornerRadiusMM);
+  bpFrameJointRadiusSlider.value=String(bpFrameJointRadiusMM);
+
+  requested=applied>=0?applied:requested;
+  applied=-1;
+  queue();
+}
+
+function bpStudioSet(p){
+  const keys=[
+    "color","metalness","roughness","clearcoat",
+    "environment","key","fill","hemisphere",
+    "brush","grain","frameWidth","cornerRadius","jointRadius"
+  ];
+
+  if(!p || keys.some(k=>!(k in p))){
+    throw Error("Preset fields are incomplete");
+  }
+
+  const numericKeys=keys.filter(k=>k!=="color" && k!=="brush");
+
+  if(numericKeys.some(k=>!Number.isFinite(Number(p[k])))){
+    throw Error("Preset contains invalid numbers");
+  }
+
+  if(!/^#[0-9a-f]{6}$/i.test(String(p.color))){
+    throw Error("Preset color is invalid");
+  }
+
+  bpStudioEl("bpStudioColor").value=p.color;
+
+  bpStudioEl("bpStudioMetalness").value=String(
+    THREE.MathUtils.clamp(Number(p.metalness),0,1)
+  );
+
+  bpStudioEl("bpStudioRoughness").value=String(
+    THREE.MathUtils.clamp(Number(p.roughness),0.02,1)
+  );
+
+  bpStudioEl("bpStudioClearcoat").value=String(
+    THREE.MathUtils.clamp(Number(p.clearcoat),0,1)
+  );
+
+  bpStudioEl("bpStudioEnvironment").value=String(
+    THREE.MathUtils.clamp(Number(p.environment),0,2.5)
+  );
+
+  bpStudioEl("bpStudioKey").value=String(
+    THREE.MathUtils.clamp(Number(p.key),0,3)
+  );
+
+  bpStudioEl("bpStudioFill").value=String(
+    THREE.MathUtils.clamp(Number(p.fill),0,2)
+  );
+
+  bpStudioEl("bpStudioHemisphere").value=String(
+    THREE.MathUtils.clamp(Number(p.hemisphere),0,2.5)
+  );
+
+  bpStudioEl("bpStudioBrush").checked=!!p.brush;
+
+  bpStudioEl("bpStudioGrain").value=String(
+    THREE.MathUtils.clamp(Number(p.grain),8,96)
+  );
+
+  bpFrameWidthMM=THREE.MathUtils.clamp(Number(p.frameWidth),0,10);
+  bpCornerRadiusMM=THREE.MathUtils.clamp(Number(p.cornerRadius),0,20);
+  bpFrameJointRadiusMM=THREE.MathUtils.clamp(Number(p.jointRadius),0,5);
+
+  bpStudioApplyMaterial();
+  bpStudioApplyBrush();
+  bpStudioRefreshGeometry();
+}
+
+function bpStudioOriginal(){
+  bpStudioSet({
+    color:"#9aa5b1",
+    metalness:0.88,
+    roughness:0.27,
+    clearcoat:0,
+    environment:1.15,
+    key:1.7,
+    fill:0.75,
+    hemisphere:1.25,
+    brush:false,
+    grain:32,
+    frameWidth:5,
+    cornerRadius:0,
+    jointRadius:0
+  });
+}
+
+[
+  "bpStudioColor",
+  "bpStudioMetalness",
+  "bpStudioRoughness",
+  "bpStudioClearcoat",
+  "bpStudioEnvironment",
+  "bpStudioKey",
+  "bpStudioFill",
+  "bpStudioHemisphere"
+].forEach(id=>{
+  bpStudioEl(id).addEventListener("input",bpStudioApplyMaterial);
+});
+
+bpStudioEl("bpStudioBrush").addEventListener(
+  "change",
+  bpStudioApplyBrush
+);
+
+bpStudioEl("bpStudioGrain").addEventListener("input",()=>{
+  bpStudioOutput(
+    "bpStudioGrainValue",
+    bpStudioEl("bpStudioGrain").value,
+    0
+  );
+
+  if(bpStudioEl("bpStudioBrush").checked){
+    bpStudioApplyBrush();
+  }
+});
+
+bpStudioEl("bpStudioReset").addEventListener("click",()=>{
+  bpStudioOriginal();
+  bpStudioEl("bpStudioPresetStatus").textContent=
+    "ORIGINAL NICKEL RESTORED";
+});
+
+bpStudioEl("bpStudioSave").addEventListener("click",()=>{
+  try{
+    localStorage.setItem(
+      "bpV4NickelStudioPreset",
+      JSON.stringify(bpStudioRead())
+    );
+
+    bpStudioEl("bpStudioPresetStatus").textContent=
+      "PRESET SAVED ON THIS DEVICE";
+  }catch(e){
+    bpStudioEl("bpStudioPresetStatus").textContent=
+      "SAVE UNAVAILABLE IN THIS BROWSER";
+  }
+});
+
+bpStudioEl("bpStudioLoad").addEventListener("click",()=>{
+  try{
+    const raw=localStorage.getItem("bpV4NickelStudioPreset");
+
+    if(!raw)throw Error("No saved preset");
+
+    bpStudioSet(JSON.parse(raw));
+
+    bpStudioEl("bpStudioPresetStatus").textContent=
+      "PRESET LOADED";
+  }catch(e){
+    bpStudioEl("bpStudioPresetStatus").textContent=
+      "NO VALID SAVED PRESET";
+  }
+});
+
+window.getV4NickelStudioState=bpStudioRead;
+
 bpFrameWidthSlider.addEventListener("input",e=>{
   bpFrameWidthMM=THREE.MathUtils.clamp(Number(e.target.value),0,10);
   bpFrameWidthValue.textContent=bpFrameWidthMM.toFixed(1);
@@ -2987,7 +3421,9 @@ function resize(){
 orbit.addEventListener("change",queue);
 slider.addEventListener("input",()=>{requested=Number(slider.value);queue();});
 window.getV4OLEDTechnicalState=()=>({
-  ...window.__bpV4OLEDState,...displayTechnicalState()
+  ...window.__bpV4OLEDState,
+  ...displayTechnicalState(),
+  nickelStudio:bpStudioRead()
 });
 const prev=window.getV4TechnicalState;
 if(typeof prev==="function")window.getV4TechnicalState=()=>{
@@ -3007,6 +3443,10 @@ window.addEventListener("pagehide",e=>{
   bpOuterBodyMesh.geometry.dispose();
   bpCurvedBodyMaterial.dispose();
   bpOuterWallMesh.geometry.dispose();
+  if(bpStudioBrushTexture){
+    bpStudioBrushTexture.dispose();
+    bpStudioBrushTexture=null;
+  }
   bpOuterWallMaterial.dispose();
   if(scene.environment===bpStudioEnvironmentTarget.texture)scene.environment=null;
   bpStudioEnvironmentTarget.dispose();
